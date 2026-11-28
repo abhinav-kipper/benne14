@@ -15,6 +15,7 @@ import {
 
 const PROMOS = ['ghee-podi-thatte-idli', 'ghee-podi-benne-dosa', 'medu-vada'];
 const PREP_MAX = 12; // orders being made that fit the narrow column; past that the last tile says "+N more"
+const SIDE_MAX = 2; // ready dishes listed beside the number on a small ticket, before "+N more ready"
 const DONE_MAX = 5; // collected numbers that fit under it
 const MINI_MAX = 24; // ready orders shown besides the big one; past that the last tile says "+N"
 
@@ -183,7 +184,7 @@ export default function Board() {
             Fresh orders are being made.<small>Ready order numbers appear here. Keep an eye on the screen.</small>
           </div>
         )}
-        <div className={`more ${shown.some(isPartReady) ? 'hasparts' : ''}`}>
+        <div className="more">
           {/* The same ticket as before (number, tear line with notches, name) at every size: only its scale changes. */}
           {shown.map((o) => {
             const pr = isPartReady(o) ? parts(o) : null;
@@ -194,26 +195,37 @@ export default function Board() {
                 data-testid={`board-ready-${o.token}`}
                 data-part={pr ? '1' : undefined}
               >
-                {pr && <div className="tag">Part</div>}
-                <div className="num">{o.token}</div>
+                {pr ? (
+                  // Part ready: what can be collected sits beside the number, where the ticket has room.
+                  <div className="numrow">
+                    <div className="num">{o.token}</div>
+                    <div className="side">
+                      <div className="tag">Part ready</div>
+                      {/* every dish that is ready while there is room; a count on the smallest tickets */}
+                      {pr.ready.slice(0, SIDE_MAX).map((l, i) => (
+                        <div className="got" key={i}>
+                          <i>
+                            <Tick />
+                          </i>
+                          <span>
+                            {l.qty} × {l.name}
+                          </span>
+                        </div>
+                      ))}
+                      {pr.ready.length > SIDE_MAX && (
+                        <div className="rest">+{pr.ready.length - SIDE_MAX} more ready</div>
+                      )}
+                      <div className="count">
+                        {pr.ready.length} of {pr.ready.length + pr.coming.length} ready
+                      </div>
+                      {pr.coming.length > 0 && <div className="rest coming">{pr.coming.length} more coming</div>}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="num">{o.token}</div>
+                )}
                 <div className="perf" />
                 <div className="nm">{o.customerName ?? (o.type === 'dine_in' ? 'Table order' : 'Takeaway')}</div>
-                {pr && (
-                  <div className="got">
-                    <i>
-                      <Tick />
-                    </i>
-                    {/* room for the dish at the two larger sizes; a count when the tickets are small */}
-                    <span className="what">
-                      {pr.ready[0].qty} × {pr.ready[0].name}
-                      {pr.ready.length > 1 ? ` + ${pr.ready.length - 1} more ready` : ''}
-                    </span>
-                    <span className="count">
-                      {pr.ready.length} of {pr.ready.length + pr.coming.length} ready
-                    </span>
-                    {pr.ready.length === 1 && <small>· {pr.coming.length} more coming</small>}
-                  </div>
-                )}
               </div>
             );
           })}

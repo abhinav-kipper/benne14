@@ -381,114 +381,88 @@
   background: none;
   border: 2.5px dashed var(--cream-3);
 }
-/* The small tickets. While any of them is part ready, every ticket keeps room for the one line
-   under the name (--g), so a row stays level and the notches stay on the tear line. */
-.board .more {
-  --g: 44px;
-  --gf: 22px;
-}
-.board .ready:not(.t0) .more {
-  --g: calc(var(--u) * 4.6);
-  --gf: calc(var(--u) * 3);
-}
-.board .more.hasparts .tkt {
-  padding-bottom: var(--g);
-}
-.board .more.hasparts .tkt::before,
-.board .more.hasparts .tkt::after {
-  bottom: calc(70px + var(--g));
-}
-.board .ready:not(.t0) .more.hasparts .tkt::before,
-.board .ready:not(.t0) .more.hasparts .tkt::after {
-  bottom: calc(var(--u) * 7 + var(--g));
-}
-.board .more .tkt .tag {
-  right: 14px;
-  top: 14px;
-  font-size: 15px;
-  padding: 4px 9px;
-  border-radius: 6px;
-}
-.board .ready.t2 .more .tkt .tag,
-.board .ready.t3 .more .tkt .tag {
-  right: 8px;
-  top: 8px;
-  font-size: 11px;
-  padding: 3px 6px;
-  border-radius: 4px;
-}
-.board .more .got {
-  position: absolute;
-  left: 30px;
-  right: 16px;
-  bottom: 14px;
-  height: calc(var(--g) - 10px);
+/* The small tickets: what is ready is listed beside the number, in the room the ticket already has,
+   so a part-ready ticket is the same size as any other and the tear line stays where it was. */
+.board .more .tkt .numrow {
   display: flex;
   align-items: center;
-  gap: 8px;
+  min-width: 0;
+}
+.board .more .tkt .numrow .num {
+  flex: none;
+}
+.board .more .side {
+  --sf: 22px;
+  flex: 1;
+  min-width: 0;
+  padding-right: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  justify-items: start;
   font-family: var(--body);
+  font-size: var(--sf);
   font-weight: 700;
-  font-size: var(--gf);
+  line-height: 1.15;
+}
+.board .more .side > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.board .ready:not(.t0) .more .side {
+  --sf: calc(var(--u) * 3);
+  padding-right: calc(var(--u) * 2.4);
+  gap: calc(var(--u) * 0.5);
+}
+.board .more .side .tag {
+  position: static;
+  font-size: 0.7em;
+  padding: 0.25em 0.6em;
+  border-radius: 0.4em;
+  margin-bottom: 0.15em;
+}
+.board .more .side .got {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  max-width: 100%;
+}
+.board .more .side .got span {
   white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
-.board .ready:not(.t0) .more .got {
-  left: calc(var(--u) * 3);
-  right: calc(var(--u) * 1.6);
-  bottom: calc(var(--u) * 1.6);
-  height: calc(var(--g) - var(--u) * 1.2);
+.board .more .side .got i {
+  width: 1.05em;
+  height: 1.05em;
 }
-.board .more .got i {
-  width: calc(var(--gf) * 1.05);
-  height: calc(var(--gf) * 1.05);
-}
-.board .more .got i svg {
+.board .more .side .got i svg {
   width: 60%;
   height: 60%;
 }
-.board .more .got .what {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.board .more .got small {
+.board .more .side .rest {
   font-weight: 500;
-  font-size: 0.82em;
+  font-size: 0.86em;
   color: var(--cream-2);
-}
-/* Small tickets have no room for another row: the count sits on the name's own line, at its right. */
-.board .ready.t2 .more,
-.board .ready.t3 .more {
-  --g: 0px;
-  --gf: calc(var(--u) * 2.6);
-}
-.board .ready.t2 .more .got,
-.board .ready.t3 .more .got {
-  left: auto;
-  right: calc(var(--u) * 2.4);
-  bottom: calc(var(--u) * 2);
-  height: calc(var(--u) * 3.4);
-  gap: calc(var(--u) * 0.8);
-}
-.board .ready.t2 .more .tkt.part .nm,
-.board .ready.t3 .more .tkt.part .nm {
-  padding-right: calc(var(--u) * 19);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-/* small tickets: "1 of 3 ready" in place of the dish */
-.board .more .got .count {
+.board .ready.t2 .more .side {
+  gap: 1px;
+}
+.board .ready.t2 .more .side .tag {
+  margin-bottom: 0;
+}
+/* the smallest tickets: a count in place of the dishes */
+.board .more .side .count {
+  display: none;
+  white-space: nowrap;
+}
+.board .ready.t3 .more .side .got,
+.board .ready.t3 .more .side .rest {
   display: none;
 }
-.board .ready.t2 .more .got .what,
-.board .ready.t3 .more .got .what,
-.board .ready.t2 .more .got small,
-.board .ready.t3 .more .got small {
-  display: none;
-}
-.board .ready.t2 .more .got .count,
-.board .ready.t3 .more .got .count {
-  display: inline;
+.board .ready.t3 .more .side .count {
+  display: block;
 }
 .board .promo {
   grid-column: 1/3;
