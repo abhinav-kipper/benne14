@@ -376,9 +376,13 @@ test('card at the counter: staff say not paid and the customer picks again; canc
 
   // staff tap Paid a moment before the customer taps Cancel: the payment stands, and the customer
   // gets their number instead of an empty start screen
+  // (The kiosk also checks the order every second and a half; held back here, so that it is the
+  // customer's own tap that finds the payment and not that check getting there first.)
+  await page.route(`**/api/orders/${kept}`, (r) => (r.request().method() === 'GET' ? r.abort() : r.continue()));
   await request.post(`/api/orders/${kept}/status`, { data: { to: 'new' }, headers: H });
   await page.getByTestId('counter-cancel').click();
   await expect(page.getByTestId('token')).toContainText('Paid ₹');
+  await page.unroute(`**/api/orders/${kept}`);
   expect(await statusOf(kept)).toBe('new');
 });
 
