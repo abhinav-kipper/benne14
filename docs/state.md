@@ -51,7 +51,7 @@ section A are open.
 
 ## Done
 
-- 2026-11-28 — Orders go out in parts: in the kitchen one tap ticks a whole dish as ready (a second tap takes it back; the last tick makes the order ready), and the TV lists that order under Ready with a "Part ready" tag, what can be collected and what is coming. The newest change is the big ticket; small tickets list the ready dishes beside the number (a count on the smallest). Ready now has about 70% of the TV; "On the tawa" is a narrow column of up to twelve compact cards (`parts`, `isPartReady`, `readySince` in `lib/orders.ts`).
+- 2026-11-28 — Orders go out in parts: in the kitchen one tap ticks a whole dish as ready (a second tap takes it back; the last tick makes the order ready), and the TV lists that order under Ready with a "Part ready" tag, what can be collected and what is coming. The newest change is the big ticket; small tickets carry the tag on their top edge and list every dish beside the number, ready ones ticked and the rest marked as coming (a count on the smallest). Ready now has about 70% of the TV; "On the tawa" is a narrow column of up to twelve compact cards (`parts`, `isPartReady`, `readySince` in `lib/orders.ts`).
 
 - 2026-11-28 — So customers wait for their number after a UPI payment: a dark band under the QR says "After paying, wait for your order number"; the QR card no longer shows the order number before payment; and while the QR is being fetched the screen no longer shows the "I've paid" button meant for the other way of paying. The TV shows up to twelve orders being made (smaller cards past six) before counting the rest.
 

@@ -15,7 +15,7 @@ import {
 
 const PROMOS = ['ghee-podi-thatte-idli', 'ghee-podi-benne-dosa', 'medu-vada'];
 const PREP_MAX = 12; // orders being made that fit the narrow column; past that the last tile says "+N more"
-const SIDE_MAX = 3; // ready dishes listed beside the number on a small ticket, before "+N more ready"
+const SIDE_MAX = 4; // lines beside the number on a small ticket; a longer order ends in "+N more"
 const DONE_MAX = 5; // collected numbers that fit under it
 const MINI_MAX = 24; // ready orders shown besides the big one; past that the last tile says "+N"
 
@@ -43,6 +43,13 @@ const Flame = () => (
     <path fill="currentColor" d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z" />
   </svg>
 );
+
+// A small part-ready ticket's list: every dish, the ready ones first, cut to what fits.
+type SideLine = { qty: number; name: string; ready: boolean } | { more: number };
+function sideLines(p: ReturnType<typeof parts>): SideLine[] {
+  const all = [...p.ready.map((l) => ({ ...l, ready: true })), ...p.coming.map((l) => ({ ...l, ready: false }))];
+  return all.length <= SIDE_MAX ? all : [...all.slice(0, SIDE_MAX - 1), { more: all.length - (SIDE_MAX - 1) }];
+}
 
 export default function Board() {
   const { orders, online } = useLiveOrders(1500);
@@ -199,31 +206,31 @@ export default function Board() {
                   // Part ready: the number, tear line and name keep to the left like a stub, and what
                   // can be collected has the full height of the ticket beside them.
                   <>
+                    <div className="tag">Part ready</div>
                     <div className="stub">
                       <div className="num">{o.token}</div>
                       <div className="perf" />
                       <div className="nm">{o.customerName ?? (o.type === 'dine_in' ? 'Table order' : 'Takeaway')}</div>
                     </div>
                     <div className="side">
-                      <div className="tag">Part ready</div>
-                      {/* every dish that is ready while there is room; a count on the smallest tickets */}
-                      {pr.ready.slice(0, SIDE_MAX).map((l, i) => (
-                        <div className="got" key={i}>
-                          <i>
-                            <Tick />
-                          </i>
-                          <span>
-                            {l.qty} × {l.name}
-                          </span>
-                        </div>
-                      ))}
-                      {pr.ready.length > SIDE_MAX && (
-                        <div className="rest">+{pr.ready.length - SIDE_MAX} more ready</div>
+                      {/* the dishes themselves, ready ones first; a count on the smallest tickets */}
+                      {sideLines(pr).map((l, i) =>
+                        'more' in l ? (
+                          <div className="rest" key={i}>
+                            +{l.more} more
+                          </div>
+                        ) : (
+                          <div className={`got ${l.ready ? '' : 'wait'}`} key={i}>
+                            <i>{l.ready && <Tick />}</i>
+                            <span>
+                              {l.qty} × {l.name}
+                            </span>
+                          </div>
+                        ),
                       )}
                       <div className="count">
                         {pr.ready.length} of {pr.ready.length + pr.coming.length} ready
                       </div>
-                      {pr.coming.length > 0 && <div className="rest coming">{pr.coming.length} more coming</div>}
                     </div>
                   </>
                 ) : (
