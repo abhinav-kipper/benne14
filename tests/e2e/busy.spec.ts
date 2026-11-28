@@ -163,6 +163,31 @@ test('TV board: many part-ready orders at once all fit, each marked, on any size
       await request.post(`/api/orders/${o.id}/status`, { data: { to }, headers: H });
 });
 
+test('TV board: the Collected row shows whole numbers only, never one cut off at the edge', async ({
+  page,
+  request,
+}) => {
+  // the tests above have handed over far more orders than the row holds
+  expect((await (await request.get('/api/orders?view=collected')).json()).length).toBe(8);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/board');
+  const row = page.getByTestId('board-done');
+  await expect(row.locator('.dn').first()).toBeVisible({ timeout: 8000 });
+  const seen = await row.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return [...el.querySelectorAll('.dn')].map((d) => {
+      const r = d.getBoundingClientRect();
+      const inside =
+        r.left >= box.left && r.right <= box.right + 0.5 && r.top >= box.top && r.bottom <= box.bottom + 0.5;
+      const outside = r.top >= box.bottom || r.left >= box.right;
+      return inside ? 'whole' : outside ? 'hidden' : 'cut';
+    });
+  });
+  expect(seen).not.toContain('cut');
+  expect(seen.filter((s) => s === 'whole').length).toBeGreaterThanOrEqual(4);
+  expect(await row.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(1920);
+});
+
 test('TV board shows every ready order, however many', async ({ page, request }) => {
   const orders = [];
   for (let i = 0; i < 9; i++) orders.push(await paidOrder(request, 'ready'));
