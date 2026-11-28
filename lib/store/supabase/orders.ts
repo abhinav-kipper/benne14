@@ -15,6 +15,7 @@ import {
   type OrderStatus,
   type PlaceOrderInput,
   unticked,
+  waitedMs,
 } from '../../orders';
 import { StoreError } from '../memory';
 import { missing, storeError, toOrder, type Db, type Row } from './shared';
@@ -100,13 +101,17 @@ export async function listToday(db: Db) {
 export async function listCollected(db: Db, limit: number) {
   const { data, error } = await db
     .from('orders')
-    .select('id,token')
+    .select('id,token,ready_at,updated_at')
     .eq('token_day', istDay())
     .eq('status', 'handed_over')
     .order('updated_at', { ascending: false })
     .limit(limit);
   if (error) throw new StoreError(error.message, 500);
-  return (data as { id: string; token: string }[]).map((r) => ({ id: r.id, token: plainToken(r.token) }));
+  return (data as { id: string; token: string; ready_at: string | null; updated_at: string }[]).map((r) => ({
+    id: r.id,
+    token: plainToken(r.token),
+    waited: waitedMs({ readyAt: r.ready_at, updatedAt: r.updated_at }),
+  }));
 }
 
 export async function setStatus(db: Db, id: string, to: OrderStatus, from?: OrderStatus) {

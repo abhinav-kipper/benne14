@@ -21,6 +21,7 @@ import {
   financialYear,
   invoiceNumber,
   unticked,
+  waitedMs,
 } from '../orders';
 import { DEFAULT_SETTINGS, type Customer, type DiscountCode, type KioskSettings } from '../discounts';
 import { optionKey, type CustomItem, type ExtrasLayout, type Overrides, type SectionsLayout } from '../menu';
@@ -181,7 +182,7 @@ export class MemoryStore {
       .filter((o) => o.tokenDay === day && o.status === 'handed_over')
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .slice(0, limit)
-      .map((o) => ({ id: o.id, token: o.token }));
+      .map((o) => ({ id: o.id, token: o.token, waited: waitedMs(o) }));
   }
 
   async setStatus(id: string, to: OrderStatus, from?: OrderStatus) {

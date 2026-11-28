@@ -82,7 +82,8 @@ export default defineConfig({
       url: 'http://localhost:3101',
       timeout: 60_000,
       reuseExistingServer: false,
-      env: { ...safeEnv, TEST_MODE: '1' },
+      // ready orders move to Collected after 4 s here (15 minutes in the shop), so a test can watch it
+      env: { ...safeEnv, TEST_MODE: '1', AUTO_COLLECT_S: '4' },
     },
     {
       command: 'npx next start -p 3103',

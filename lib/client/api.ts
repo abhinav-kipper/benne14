@@ -54,7 +54,7 @@ export const api = {
   order: (id: string) => call<Order>(`/api/orders/${id}`),
   live: () => call<Order[]>('/api/orders'),
   today: () => call<Order[]>('/api/orders?view=today'),
-  collected: () => call<{ id: string; token: string }[]>('/api/orders?view=collected'),
+  collected: () => call<{ id: string; token: string; auto?: boolean }[]>('/api/orders?view=collected'),
   menu: () => call<Overrides>('/api/menu'),
   checkPin: (pin: string, who: 'staff' | 'owner' = 'staff') =>
     call<{ ok: true }>(`/api/staff${who === 'owner' ? '?for=owner' : ''}`, {

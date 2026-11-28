@@ -158,7 +158,7 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
         cancelled.id,
       ]);
       expect(await s.listRange('2000-01-01', '2000-01-02')).toEqual([]);
-      expect(await s.listCollected(8)).toEqual([{ id: gone.id, token: gone.token }]);
+      expect(await s.listCollected(8)).toEqual([{ id: gone.id, token: gone.token, waited: expect.any(Number) }]);
     });
 
     it("keeps each order's own history: placed, every change of state, the refund", async () => {

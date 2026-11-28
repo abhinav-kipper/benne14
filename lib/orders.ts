@@ -180,6 +180,19 @@ export const UPI_OPEN_MIN = 15;
 export const LIVE_HOURS = 6;
 // How long a handed-over order stays in the live list (for undo and the "collected" moment).
 export const HANDED_MIN = 10;
+// A ready order nobody marks as handed over moves to Collected by itself after this long, so the
+// TV's Ready side holds only orders still on the counter. Part-ready orders are still being made
+// and never move this way.
+export const AUTO_COLLECT_MIN = 15;
+export const dueForCollection = <T extends Pick<Order, 'status' | 'readyAt'>>(
+  orders: T[],
+  now: number,
+  afterMs: number,
+) => orders.filter((o) => o.status === 'ready' && !!o.readyAt && now - Date.parse(o.readyAt) >= afterMs);
+// How long a collected order sat ready before it was handed over (0 when unknown). An order that
+// waited the full time was moved by the clock, not by a person: the TV shows those in another colour.
+export const waitedMs = (o: Pick<Order, 'readyAt' | 'updatedAt'>) =>
+  o.readyAt ? Math.max(0, Date.parse(o.updatedAt) - Date.parse(o.readyAt)) : 0;
 
 export function istDay(d = new Date()): string {
   return new Date(d.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);

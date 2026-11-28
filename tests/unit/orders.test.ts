@@ -7,6 +7,9 @@ import {
   isPartReady,
   istDay,
   parts,
+  AUTO_COLLECT_MIN,
+  dueForCollection,
+  waitedMs,
   unticked,
   plainToken,
   readySince,
@@ -33,6 +36,25 @@ describe('kitchen ticks', () => {
     expect(unticked(at([3, 0], 'ready'), 'cooking')).toBe(false);
     expect(unticked(at([3, 1], 'ready'), 'handed_over')).toBe(false);
     expect(unticked(at([3, 1], 'cooking'), 'ready')).toBe(false);
+  });
+  it('picks the ready orders left on the counter too long, and nothing else', () => {
+    const now = Date.parse('2026-11-28T10:20:00Z');
+    const at = (status: Order['status'], readyAt: string | null) => ({ status, readyAt });
+    const MIN15 = 15 * 60_000;
+    const list = [
+      at('ready', '2026-11-28T10:04:59Z'), // 15 min and a second
+      at('ready', '2026-11-28T10:05:01Z'), // a second short
+      at('cooking', '2026-11-28T09:00:00Z'), // part ready or not, still being made
+      at('ready', null),
+      at('handed_over', '2026-11-28T09:00:00Z'),
+    ];
+    expect(dueForCollection(list, now, MIN15)).toEqual([list[0]]);
+    expect(AUTO_COLLECT_MIN).toBe(15);
+  });
+  it('knows how long a collected order sat ready', () => {
+    expect(waitedMs({ readyAt: '2026-11-28T10:00:00Z', updatedAt: '2026-11-28T10:15:02Z' })).toBe(902_000);
+    expect(waitedMs({ readyAt: null, updatedAt: '2026-11-28T10:15:02Z' })).toBe(0);
+    expect(waitedMs({ readyAt: '2026-11-28T10:00:00Z', updatedAt: '2026-11-28T09:59:00Z' })).toBe(0);
   });
   it('splits an order into what can be collected and what is coming', () => {
     const o = (given: unknown, status: Order['status'] = 'cooking') =>
