@@ -42,6 +42,30 @@
   color: var(--chilli);
   font-weight: 600;
 }
+.board .snd {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--cream-2);
+  background: var(--s1);
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 9px 16px;
+}
+.board .snd:not(.on) {
+  color: var(--cream);
+  border-color: var(--cream);
+}
+.board .snd svg {
+  width: 22px;
+  height: 22px;
+}
+.board .snd + .clock {
+  margin-left: 0;
+}
 .board .clock {
   margin-left: auto;
   font-family: var(--display);
@@ -172,7 +196,8 @@
   }
   50% {
     box-shadow:
-      0 0 0 18px rgba(245, 197, 66, 0.25),
+      0 0 0 10px rgba(245, 197, 66, 0.45),
+      0 0 0 26px rgba(245, 197, 66, 0.2),
       0 40px 90px -20px rgba(160, 110, 0, 0.6);
   }
 }
@@ -663,4 +688,15 @@
 }
 .board .ready:not(.t0) .callout {
   font-size: 44px;
+}
+
+/* Part ready stands apart from fully ready at a glance: a white ticket with a dark edge. */
+.board .ready .more .tkt.part {
+  background: var(--s1);
+  box-shadow:
+    inset 0 0 0 calc(var(--u, 5px) * 0.8) var(--benne-ink),
+    0 14px 30px -18px rgba(60, 45, 20, 0.5);
+}
+.board .ready .more .tkt.part::before {
+  background: var(--benne-ink);
 }

@@ -12,6 +12,7 @@ import {
   useNightlyReload,
   useWatch,
 } from '@/lib/client';
+import { useBoardSound } from './sound';
 
 const PROMOS = ['ghee-podi-thatte-idli', 'ghee-podi-benne-dosa', 'medu-vada'];
 const PREP_MAX = 12; // orders being made that fit the narrow column; past that the last tile says "+N more"
@@ -38,6 +39,19 @@ const Tick = () => (
     <path d="M5 12.5l4.5 4.5L19 7.5" />
   </svg>
 );
+const Speaker = ({ on }: { on: boolean }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M11 5 6 9H3v6h3l5 4z" />
+    {on ? <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}
+  </svg>
+);
 const Flame = () => (
   <svg viewBox="0 0 24 24">
     <path fill="currentColor" d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z" />
@@ -54,6 +68,7 @@ function sideLines(p: ReturnType<typeof parts>): SideLine[] {
 export default function Board() {
   const { orders, online } = useLiveOrders(1500);
   const done = useCollected(10_000);
+  const sound = useBoardSound(orders);
   useAutoReload(); // nothing is typed on the TV, so it can reload the moment a new version is out
   useNightlyReload();
   useAwake();
@@ -117,6 +132,12 @@ export default function Board() {
           <small>AUTHENTIC BANGALORE DOSA</small>
         </div>
         {!online && <span className="net">● reconnecting</span>}
+        {sound !== null && (
+          <span className={`snd ${sound ? 'on' : ''}`} data-testid="board-sound">
+            <Speaker on={sound} />
+            {sound ? 'Sound on' : 'Press OK on the remote for sound'}
+          </span>
+        )}
         <div className="clock">{clock}</div>
       </div>
 
