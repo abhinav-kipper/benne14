@@ -1708,10 +1708,14 @@ test('the kitchen’s PIN does not open the owner app; the owner PIN does everyt
     (await request.post('/api/admin/menu', { data: { itemId: 'masala-tea', price: 1 }, headers: staff })).status(),
   ).toBe(401);
   expect((await request.get('/api/admin/system', { headers: H })).status()).toBe(200);
-  // the kitchen still works with the staff PIN, and the owner PIN works there too
+  // the kitchen still works with the staff PIN (saying an order is paid is the owner's), and the
+  // owner PIN works there too
   const o = await (await order(request, 'masala-tea')).json();
-  expect((await request.post(`/api/orders/${o.id}/status`, { data: { to: 'new' }, headers: staff })).ok()).toBe(true);
-  expect((await request.post(`/api/orders/${o.id}/status`, { data: { to: 'cooking' }, headers: H })).ok()).toBe(true);
+  expect((await request.post(`/api/orders/${o.id}/status`, { data: { to: 'new' }, headers: H })).ok()).toBe(true);
+  expect((await request.post(`/api/orders/${o.id}/status`, { data: { to: 'cooking' }, headers: staff })).ok()).toBe(
+    true,
+  );
+  expect((await request.post(`/api/orders/${o.id}/status`, { data: { to: 'ready' }, headers: H })).ok()).toBe(true);
   expect(await (await request.get('/api/staff')).json()).toEqual({ staffDigits: 4, ownerDigits: 6 });
 
   // the owner app's PIN pad takes six digits and refuses the kitchen's PIN
@@ -1898,4 +1902,56 @@ test('a dish given its own extras while a customer is paying: they keep their pi
   const mine = placed.find((o) => o.token === token)!;
   expect(mine.lines[0].mods.map((m) => m.name).sort()).toEqual(['Extra benne', 'Potato stuffing on the side']);
   expect(mine.lines[0].notes).toEqual([]);
+});
+
+test('only the owner can say an order is paid: the kitchen’s PIN is refused, and an open UPI QR takes two taps', async ({
+  page,
+  request,
+}) => {
+  const staff = { 'x-staff-pin': STAFF_PIN };
+  const status = async (id: string) => (await (await request.get(`/api/orders/${id}`)).json()).status;
+  const cash = await (await order(request, 'medu-vada')).json(); // waits at the counter
+  const upi = await (await order(request, 'masala-tea', 'upi')).json(); // QR open on the kiosk
+  expect(cash.status).toBe('awaiting_cash');
+  expect(upi.status).toBe('pending_payment');
+  // the kitchen tablet's PIN cannot send either through as paid…
+  for (const o of [cash, upi]) {
+    const r = await request.post(`/api/orders/${o.id}/status`, { data: { to: 'new' }, headers: staff });
+    expect(r.status()).toBe(403);
+    expect((await r.json()).error).toContain('owner app');
+  }
+  expect(await status(cash.id)).toBe('awaiting_cash');
+  expect(await status(upi.id)).toBe('pending_payment');
+  // …and the kitchen screen has no Paid button and no payment shelf
+  const kitchen = await page.context().newPage();
+  await kitchen.addInitScript((pin) => localStorage.setItem('benne14.staffPin', pin), STAFF_PIN);
+  await kitchen.setViewportSize({ width: 1280, height: 800 });
+  await kitchen.goto('/kitchen');
+  await expect(kitchen.getByTestId('pass')).toBeVisible();
+  await expect(kitchen.getByRole('button', { name: 'Paid' })).toHaveCount(0);
+  await expect(kitchen.getByTestId('pass')).not.toContainText('Collect payment');
+  await kitchen.close();
+  // the kitchen can still do its own work with that PIN
+  const made = await (await order(request, 'medu-vada')).json();
+  await request.post(`/api/orders/${made.id}/status`, { data: { to: 'new' }, headers: H });
+  expect(
+    (await request.post(`/api/orders/${made.id}/status`, { data: { to: 'cooking' }, headers: staff })).status(),
+  ).toBe(200);
+
+  // the owner: an open QR is confirmed by the provider, so doing it by hand asks twice
+  await owner(page);
+  await page.getByTestId('tab-orders').click();
+  await page.getByTestId(`ord-${upi.token}`).click();
+  const paid = page.getByTestId('sheet-paid');
+  await expect(paid).toContainText('Mark as paid without the QR');
+  await paid.click();
+  expect(await status(upi.id)).toBe('pending_payment'); // one tap does nothing yet
+  await expect(paid).toContainText(`Yes, ₹${upi.total}`);
+  await paid.click();
+  await expect.poll(() => status(upi.id)).toBe('new');
+  // tidy up: the cash order is cancelled, the others finished
+  await request.post(`/api/orders/${cash.id}/status`, { data: { to: 'cancelled' }, headers: staff });
+  for (const o of [upi, made])
+    for (const to of ['cooking', 'ready', 'handed_over'])
+      await request.post(`/api/orders/${o.id}/status`, { data: { to }, headers: H });
 });

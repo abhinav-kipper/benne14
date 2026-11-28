@@ -117,6 +117,7 @@ function OrderSheet(p: Ctx & { o: Order; close: () => void; changed: (o: Order) 
   const [reason, setReason] = useState<string | null>(null);
   const [other, setOther] = useState('');
   const [sure, setSure] = useState(false);
+  const [surePaid, setSurePaid] = useState(false); // a UPI QR still open is normally confirmed by the provider: ask twice
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const act = async (f: () => Promise<Order>) => {
@@ -126,6 +127,7 @@ function OrderSheet(p: Ctx & { o: Order; close: () => void; changed: (o: Order) 
       p.changed(await f());
       setRefunding(false);
       setSure(false);
+      setSurePaid(false);
     } catch (e) {
       p.onAuthError(e);
       setErr(e instanceof ApiError ? e.message : 'No internet. Try again.');
@@ -260,10 +262,18 @@ function OrderSheet(p: Ctx & { o: Order; close: () => void; changed: (o: Order) 
             <button
               className="btn y"
               disabled={busy}
-              onClick={() => act(() => api.setStatus(o.id, 'new', p.pin, o.status))}
+              onClick={() =>
+                o.status === 'pending_payment' && !surePaid
+                  ? setSurePaid(true)
+                  : act(() => api.setStatus(o.id, 'new', p.pin, o.status))
+              }
               data-testid="sheet-paid"
             >
-              Paid
+              {o.status === 'pending_payment'
+                ? surePaid
+                  ? `Yes, ${inr2(o.total)} arrived`
+                  : 'Mark as paid without the QR…'
+                : 'Paid'}
             </button>
           )}
           {unpaid && (

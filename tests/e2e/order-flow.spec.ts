@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { counterPaid } from '../support/kiosk';
+import { counterPaid, ownerPaid } from '../support/kiosk';
 
 const PIN = '2468';
 const H = { 'x-staff-pin': PIN };
@@ -182,9 +182,12 @@ test('cash order waits for the counter before reaching the rail', async ({ brows
   const kitchen = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await staff(kitchen);
   await kitchen.goto('/kitchen');
-  await expect(kitchen.getByTestId(`due-${token}`)).toBeVisible({ timeout: 5000 });
+  // the kitchen sees nothing of an unpaid order: no chit, and nowhere to say "paid"
+  await expect(kitchen.getByTestId('pass')).toBeVisible();
   await expect(kitchen.getByTestId(`chit-${token}`)).toHaveCount(0);
-  await kitchen.getByTestId(`due-${token}`).getByRole('button', { name: 'Paid' }).click();
+  await expect(kitchen.getByRole('button', { name: 'Paid' })).toHaveCount(0);
+  await expect(kitchen.getByTestId('pass')).not.toContainText('Collect payment');
+  await ownerPaid(kitchen.request, id); // the owner confirms the cash in the owner app
   await expect(kitchen.getByTestId(`chit-${token}`)).toBeVisible({ timeout: 5000 });
   // only now does the customer get their number, on a ticket that says it is paid
   await expect(kiosk.getByTestId('token').locator('.num')).toHaveText(token, { timeout: 5000 });
@@ -243,7 +246,7 @@ test('kitchen PIN is checked when typed and remembered after that', async ({ bro
   await expect(page.getByTestId('pin-gate')).toHaveCount(0); // not asked again
 });
 
-test("UPI: customer taps I've paid, counter confirms on the soundbox", async ({ browser }) => {
+test("UPI: customer taps I've paid, the owner confirms on the soundbox", async ({ browser }) => {
   const kiosk = await browser.newPage({ viewport: { width: 800, height: 1280 } });
   await kiosk.goto('/kiosk');
   await kiosk.getByTestId('start').click();
@@ -259,13 +262,15 @@ test("UPI: customer taps I've paid, counter confirms on the soundbox", async ({ 
   const kitchen = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await staff(kitchen);
   await kitchen.goto('/kitchen');
-  await expect(kitchen.getByTestId(`due-${token}`)).toContainText('QR still open', { timeout: 5000 });
+  await expect(kitchen.getByTestId('pass')).toBeVisible();
+  await expect(kitchen.getByRole('button', { name: 'Paid' })).toHaveCount(0); // an open QR is not the kitchen's to confirm
 
   await kiosk.getByTestId('i-paid').click();
   await expect(kiosk.locator('.paid.due')).toContainText('Checking your UPI payment');
-  await expect(kitchen.getByTestId(`due-${token}`)).toContainText('listen for the soundbox', { timeout: 5000 });
   await expect(kitchen.getByTestId(`chit-${token}`)).toHaveCount(0);
-  await kitchen.getByTestId(`due-${token}`).getByRole('button', { name: 'Paid' }).click();
+  await expect(kitchen.getByRole('button', { name: 'Paid' })).toHaveCount(0);
+  const live = await (await kiosk.request.get('/api/orders')).json();
+  await ownerPaid(kiosk.request, live.find((o: { token: string }) => o.token === token).id); // the owner checks the soundbox
   await expect(kitchen.getByTestId(`chit-${token}`)).toBeVisible({ timeout: 5000 });
   await expect(kiosk.locator('.paid:not(.due)')).toContainText('Payment received', { timeout: 6000 });
 
@@ -278,7 +283,7 @@ test("UPI: customer taps I've paid, counter confirms on the soundbox", async ({ 
     .click({ timeout: 5000 });
 });
 
-test('UPI: cancelling at the kiosk clears it from the payment shelf', async ({ browser }) => {
+test('UPI: cancelling at the kiosk drops the open order; the kitchen never saw it', async ({ browser }) => {
   const kiosk = await browser.newPage({ viewport: { width: 800, height: 1280 } });
   await kiosk.goto('/kiosk');
   await kiosk.getByTestId('start').click();
@@ -292,9 +297,13 @@ test('UPI: cancelling at the kiosk clears it from the payment shelf', async ({ b
   const kitchen = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await staff(kitchen);
   await kitchen.goto('/kitchen');
-  await expect(kitchen.getByTestId(`due-${token}`)).toBeVisible({ timeout: 5000 });
+  const open = async () =>
+    (await (await kiosk.request.get('/api/orders')).json()).some((o: { token: string }) => o.token === token);
+  await expect.poll(open).toBe(true);
+  await expect(kitchen.getByTestId('pass')).toBeVisible();
+  await expect(kitchen.getByTestId(`chit-${token}`)).toHaveCount(0); // unpaid: the kitchen never sees it
   await kiosk.getByRole('button', { name: 'Cancel order' }).click();
-  await expect(kitchen.getByTestId(`due-${token}`)).toHaveCount(0, { timeout: 5000 });
+  await expect.poll(open).toBe(false);
 });
 
 test('card at the counter: staff say not paid and the customer picks again; cancelling or walking off drops the order', async ({
