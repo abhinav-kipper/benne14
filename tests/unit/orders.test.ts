@@ -7,6 +7,7 @@ import {
   isPartReady,
   istDay,
   parts,
+  counterNote,
   AUTO_COLLECT_MIN,
   dueForCollection,
   waitedMs,
@@ -55,6 +56,14 @@ describe('kitchen ticks', () => {
     expect(waitedMs({ readyAt: '2026-11-28T10:00:00Z', updatedAt: '2026-11-28T10:15:02Z' })).toBe(902_000);
     expect(waitedMs({ readyAt: null, updatedAt: '2026-11-28T10:15:02Z' })).toBe(0);
     expect(waitedMs({ readyAt: '2026-11-28T10:00:00Z', updatedAt: '2026-11-28T09:59:00Z' })).toBe(0);
+  });
+  it('tells the owner which payment is waiting for them', () => {
+    const card = counterNote({ id: 'abc', payMethod: 'card', total: 313, itemCount: 2 });
+    expect(card.title).toBe('Card ₹313 to confirm');
+    expect(card.body).toContain('2 items waiting at the counter');
+    expect(card.tag).toBe('pay-abc');
+    expect(counterNote({ id: 'x', payMethod: 'cash', total: 89, itemCount: 1 }).body).toContain('1 item waiting');
+    expect(counterNote({ id: 'x', payMethod: 'upi', total: 89, itemCount: 1 }).body).toContain('soundbox');
   });
   it('splits an order into what can be collected and what is coming', () => {
     const o = (given: unknown, status: Order['status'] = 'cooking') =>

@@ -5,6 +5,7 @@ import { itemById, mergeCatalog } from '@/lib/menu';
 import { createHash } from 'node:crypto';
 import {
   AUTO_COLLECT_MIN,
+  counterNote,
   cleanName,
   dueForCollection,
   isCheckoutKey,
@@ -17,6 +18,7 @@ import {
 import { after } from 'next/server';
 import { closeQr, ordersToRecheck, recheck } from '@/lib/gateway';
 import { getStore } from '@/lib/store';
+import { pushToAll } from '@/lib/push';
 import { fail, gatewayOn, json, kioskOk, limited, readJson, timed } from '@/lib/server';
 import { isTestMode } from '@/lib/testmode';
 
@@ -135,6 +137,11 @@ async function place(req: Request) {
     // Test mode: treat cash as paid so the whole flow can be tried without the counter step.
     if (isTestMode() && order.payMethod === 'cash' && order.status === 'awaiting_cash')
       order = await store.setStatus(order.id, 'new');
+    // Card or cash: only the owner can say it is paid, so their phone is told an order is waiting.
+    if (order.status === 'awaiting_cash') {
+      const waiting = order;
+      after(() => pushToAll(store, counterNote(waiting)).catch(() => {}));
+    }
     return json(order, 201);
   } catch (e) {
     return fail(e);

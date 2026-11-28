@@ -36,10 +36,8 @@ export function useKitchenSound(orders: Order[] | null) {
   const seen = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!orders) return;
-    // Chime + flash for new kitchen orders and for UPI "I've paid" claims the counter must check.
-    const fresh = orders
-      .filter((o) => o.status === 'new' || o.status === 'awaiting_cash')
-      .map((o) => `${o.id}:${o.status}`);
+    // Chime + flash for new kitchen orders. Payments waiting at the counter are the owner app's business.
+    const fresh = orders.filter((o) => o.status === 'new').map((o) => `${o.id}:${o.status}`);
     if (seen.current && fresh.some((id) => !seen.current!.has(id))) {
       if (soundOn) chime(audio.current);
       setFlash((n) => n + 1);

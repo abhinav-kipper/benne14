@@ -121,6 +121,20 @@ export interface PlaceOrderInput {
   > & { discountShort?: number };
 }
 
+// The note sent to the owner's phone when an order starts waiting for them to confirm its money:
+// the kitchen cannot do it, so without this a card or cash customer waits on a pocketed phone.
+export function counterNote(o: Pick<Order, 'id' | 'payMethod' | 'total' | 'itemCount'>) {
+  const how = o.payMethod === 'upi' ? 'UPI' : o.payMethod === 'card' ? 'Card' : 'Cash';
+  return {
+    title: `${how} ₹${o.total} to confirm`,
+    body:
+      o.payMethod === 'upi'
+        ? 'The customer says they paid. Check the soundbox, then tap Paid in the owner app.'
+        : `${o.itemCount} ${o.itemCount === 1 ? 'item' : 'items'} waiting at the counter. Take the payment, then tap Paid in the owner app.`,
+    tag: `pay-${o.id}`,
+  };
+}
+
 // Which status changes staff may make from which status.
 export const NEXT: Record<OrderStatus, OrderStatus[]> = {
   pending_payment: ['new', 'awaiting_cash', 'cancelled'], // awaiting_cash: customer says "I've paid", staff checks
@@ -171,7 +185,7 @@ export const canMove = (from: OrderStatus, to: OrderStatus) => NEXT[from].includ
 // Orders the kitchen and the board care about.
 export const LIVE: OrderStatus[] = ['awaiting_cash', 'new', 'cooking', 'ready'];
 
-// A UPI QR the customer hasn't confirmed yet still shows on the kitchen's payment shelf for this long,
+// A UPI QR the customer hasn't confirmed yet is still checked with the gateway, and listed for the owner, for this long,
 // so staff can match a soundbox announcement even if the customer forgot to tap "I've paid".
 export const UPI_OPEN_MIN = 15;
 

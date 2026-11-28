@@ -16,12 +16,16 @@ export function Today(
   const due = p.live.filter((o) => o.status === 'awaiting_cash');
   const count = (st: OrderStatus) => p.live.filter((o) => o.status === st).length;
   const [busy, setBusy] = useState<string | null>(null);
+  const [paidErr, setPaidErr] = useState<string | null>(null);
   const paid = async (o: Order) => {
     setBusy(o.id);
+    setPaidErr(null);
     try {
       await api.setStatus(o.id, 'new', p.pin, o.status);
     } catch (e) {
       p.onAuthError(e);
+      // this is the only place a card or cash payment is confirmed: a refusal must be seen
+      setPaidErr(e instanceof Error && e.message ? e.message : 'Could not mark it paid. Try again.');
     }
     setBusy(null);
     p.refreshLive();
@@ -78,6 +82,11 @@ export function Today(
               All orders →
             </button>
           </div>
+          {paidErr && (
+            <div className="vs down" data-testid="need-error">
+              {paidErr}
+            </div>
+          )}
           {due.map((o) => (
             <div className="need" key={o.id} data-testid={`need-${o.token}`}>
               <span className="tok">{o.token}</span>

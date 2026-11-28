@@ -131,6 +131,8 @@ function pinCheck(req: Request, ok: (r: Request) => boolean): 'ok' | 'bad' | 'lo
 }
 export const staffCheck = (req: Request) => pinCheck(req, staffOk);
 export const ownerCheck = (req: Request) => pinCheck(req, ownerOk);
+// For a request whose staff PIN was already accepted: is it the owner's? (Not counted as a wrong PIN.)
+export const isOwner = (req: Request) => ownerOk(req);
 
 // Is this request from a tablet staff have set up as the kiosk? (lib/kioskkey.ts)
 const keyExtra = () => process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';

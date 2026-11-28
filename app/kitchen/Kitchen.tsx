@@ -136,11 +136,6 @@ export default function Kitchen() {
   const ready = list
     .filter((o) => o.status === 'ready')
     .sort((a, b) => (b.readyAt ?? '').localeCompare(a.readyAt ?? ''));
-  // Payment shelf: claimed / counter payments first, then UPI QRs still open on the kiosk.
-  const due = [
-    ...list.filter((o) => o.status === 'awaiting_cash'),
-    ...list.filter((o) => o.status === 'pending_payment'),
-  ];
   const [showHistory, setShowHistory] = useState(false);
 
   const { railRef, hidden, countHidden, scrollRail } = useRailOverflow(rail.length);
@@ -227,7 +222,7 @@ export default function Kitchen() {
       </div>
       {flash > 0 && <div className="flash" key={flash} />}
 
-      <Pass due={due} ready={ready} now={now} isFresh={isFresh} onMove={move} />
+      <Pass ready={ready} now={now} isFresh={isFresh} onMove={move} />
 
       <Tray rail={rail} dishes={dishes} menu={menu}>
         {toast && (
