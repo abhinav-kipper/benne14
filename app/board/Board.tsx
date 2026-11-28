@@ -64,6 +64,11 @@ function sideLines(p: ReturnType<typeof parts>): SideLine[] {
   const all = [...p.ready.map((l) => ({ ...l, ready: true })), ...p.coming.map((l) => ({ ...l, ready: false }))];
   return all.length <= SIDE_MAX ? all : [...all.slice(0, SIDE_MAX - 1), { more: all.length - (SIDE_MAX - 1) }];
 }
+// The big ticket's list: the same, cut to the lines that fit beside it at this size.
+function heroLines(p: ReturnType<typeof parts>, max: number): SideLine[] {
+  const all = [...p.ready.map((l) => ({ ...l, ready: true })), ...p.coming.map((l) => ({ ...l, ready: false }))];
+  return all.length <= max ? all : [...all.slice(0, max - 1), { more: all.length - (max - 1) }];
+}
 
 export default function Board() {
   const { orders, online } = useLiveOrders(1500);
@@ -154,7 +159,7 @@ export default function Board() {
             {/* key on the token so the pop animation replays for every newly ready order */}
             <div
               className={`tkt pop ${heroParts ? 'part' : ''}`}
-              key={`${hero.id}:${heroParts ? heroParts.ready.length : 'all'}`}
+              key={`${hero.id}:${heroParts && heroParts.coming.length ? heroParts.ready.length : 'all'}`}
               data-testid="board-hero"
             >
               {heroParts && <div className="tag">Part ready</div>}
@@ -174,22 +179,29 @@ export default function Board() {
                   )}{' '}
                   of your order is <b>ready</b>
                   <div className="lines" data-testid="board-hero-lines">
-                    {heroParts.ready.map((l, i) => (
-                      <div key={`r${i}`}>
-                        <i>
-                          <Tick />
-                        </i>
-                        {l.qty} × {l.name}
-                      </div>
-                    ))}
-                    {heroParts.coming
-                      .slice(0, heroParts.ready.length + heroParts.coming.length > 5 ? 2 : 4)
-                      .map((l, i) => (
-                        <div className="wait" key={`c${i}`}>
-                          <i />
-                          {l.qty} × {l.name} · coming
+                    {heroLines(heroParts, tier >= 2 ? 4 : 5).map((l, i) =>
+                      'more' in l ? (
+                        <div className="wait" key={i}>
+                          <i />+{l.more} more
                         </div>
-                      ))}
+                      ) : l.ready ? (
+                        <div key={i}>
+                          <i>
+                            <Tick />
+                          </i>
+                          <span>
+                            {l.qty} × {l.name}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="wait" key={i}>
+                          <i />
+                          <span>
+                            {l.qty} × {l.name} · coming
+                          </span>
+                        </div>
+                      ),
+                    )}
                   </div>
                 </>
               ) : (

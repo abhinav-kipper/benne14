@@ -1055,3 +1055,45 @@ test('TV: one key press switches sound on, then every newly ready dish and order
   await expect.poll(notes, { timeout: 5000 }).toBeGreaterThanOrEqual(quiet + 2);
   await tv.close();
 });
+
+test('a dish ticked by mistake on a one-dish order: Undo takes the order off the TV’s Ready side', async ({
+  page,
+  request,
+  browser,
+}) => {
+  const o = await (
+    await request.post('/api/orders', {
+      data: {
+        key: `untick-${Date.now()}`,
+        type: 'dine_in',
+        name: 'Oops',
+        payMethod: 'cash',
+        lines: [{ itemId: 'medu-vada', qty: 2, choices: {}, notes: [] }],
+      },
+    })
+  ).json();
+  await request.post(`/api/orders/${o.id}/status`, { data: { to: 'new' }, headers: { 'x-staff-pin': PIN } });
+  const tv = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  await tv.goto('/board');
+  await expect(tv.getByTestId(`board-prep-${o.token}`)).toBeVisible({ timeout: 5000 });
+  const onTv = tv.locator(`[data-testid="board-hero"], [data-testid="board-ready-${o.token}"]`).filter({
+    has: tv.locator('.num', { hasText: new RegExp(`^${o.token}$`) }),
+  });
+
+  await staff(page);
+  await page.goto('/kitchen');
+  await page.getByTestId(`ln-${o.token}-0`).click(); // its only dish: the order is ready
+  await expect.poll(async () => (await (await request.get(`/api/orders/${o.id}`)).json()).status).toBe('ready');
+  await expect(onTv).toBeVisible({ timeout: 5000 });
+  await page.locator('.toast button', { hasText: 'Undo' }).click();
+  await expect
+    .poll(async () => {
+      const now = await (await request.get(`/api/orders/${o.id}`)).json();
+      return `${now.status}:${(now.given ?? []).join(',')}`;
+    })
+    .toBe('cooking:'); // back to being made, with nothing ticked
+  await expect(tv.getByTestId(`board-prep-${o.token}`)).toBeVisible({ timeout: 5000 });
+  await expect(onTv).toHaveCount(0);
+  await expect(page.getByTestId(`ln-${o.token}-0`)).not.toHaveClass(/given/);
+  await tv.close();
+});

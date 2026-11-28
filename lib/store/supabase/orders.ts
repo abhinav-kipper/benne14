@@ -14,6 +14,7 @@ import {
   type OrderEvent,
   type OrderStatus,
   type PlaceOrderInput,
+  unticked,
 } from '../../orders';
 import { StoreError } from '../memory';
 import { missing, storeError, toOrder, type Db, type Row } from './shared';
@@ -119,6 +120,7 @@ export async function setStatus(db: Db, id: string, to: OrderStatus, from?: Orde
   if (to === 'new' && !cur.paidAt) patch.paid_at = now;
   if (to === 'ready') patch.ready_at = now;
   if (to === 'cooking') patch.ready_at = null;
+  if (unticked(cur, to)) patch.given = [];
   // Conditional on the status we read, so two taps on two tablets can't both win.
   const { data, error } = await db
     .from('orders')

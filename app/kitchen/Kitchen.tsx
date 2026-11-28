@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { givenOf, type Order, type OrderStatus } from '@/lib/orders';
+import { allGiven, givenOf, type Order, type OrderStatus } from '@/lib/orders';
 import { PinGate } from '@/components/PinGate';
 import {
   api,
@@ -117,15 +117,17 @@ export default function Kitchen() {
     const next: Order = { ...o, given, status: 'cooking' };
     noteLocalChange();
     setOrders((cur) => cur?.map((x) => (x.id === o.id ? next : x)) ?? cur);
+    let saved: Order;
     try {
-      await api.setGiven(o.id, line, given[line], pin);
+      saved = await api.setGiven(o.id, line, given[line], pin);
       noteLocalChange();
     } catch (e) {
       failed(e);
       refresh();
       return;
     }
-    if (given.every((n, i) => n === o.lines[i].qty)) await move(next, 'ready');
+    // By the server's ticks, not this tablet's: another tablet may have ticked or unticked a line.
+    if (allGiven(saved)) await move(saved, 'ready');
     else refresh();
   };
 

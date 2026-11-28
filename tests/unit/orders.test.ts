@@ -7,6 +7,7 @@ import {
   isPartReady,
   istDay,
   parts,
+  unticked,
   plainToken,
   readySince,
   tickProblem,
@@ -25,6 +26,13 @@ describe('kitchen ticks', () => {
   it('knows when the whole order has gone out', () => {
     expect(allGiven(order([3, 0]))).toBe(false);
     expect(allGiven(order([3, 1]))).toBe(true);
+  });
+  it('an order sent back from ready loses its ticks only when every dish was ticked', () => {
+    const at = (given: number[], status: Order['status']) => ({ ...order(given), status }) as Order;
+    expect(unticked(at([3, 1], 'ready'), 'cooking')).toBe(true);
+    expect(unticked(at([3, 0], 'ready'), 'cooking')).toBe(false);
+    expect(unticked(at([3, 1], 'ready'), 'handed_over')).toBe(false);
+    expect(unticked(at([3, 1], 'cooking'), 'ready')).toBe(false);
   });
   it('splits an order into what can be collected and what is coming', () => {
     const o = (given: unknown, status: Order['status'] = 'cooking') =>

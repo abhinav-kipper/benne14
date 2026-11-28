@@ -3,7 +3,8 @@ import { fail, isOrderId, json, notFound, readJson, staffCheck, staffDenied } fr
 
 export const dynamic = 'force-dynamic';
 
-// Kitchen: `count` of line number `line` have been given to the customer (a long order goes out in parts).
+// Kitchen: `count` of line number `line` are ready to collect (a long order goes out in parts; the
+// kitchen screen sends all of the line or none).
 // The count is the new total for the line, not "one more", so a retried request can't tick twice.
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const pin = staffCheck(req);

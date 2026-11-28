@@ -125,6 +125,17 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       expect((await s.getOrder(o.id))!.total).toBe(o.total); // the bill is untouched
       await s.setStatus(o.id, 'ready');
       await expect(s.setGiven(o.id, 0, 2)).rejects.toMatchObject({ status: 409 }); // off the rail
+      // "not ready after all": part ticks stay…
+      expect((await s.setStatus(o.id, 'cooking')).given).toEqual([1]);
+      // …a tick moves the order's "last changed" time (the TV orders part-ready tickets by it)…
+      const before = (await s.getOrder(o.id))!.updatedAt;
+      await new Promise((r) => setTimeout(r, 5));
+      const full = await s.setGiven(o.id, 0, 2);
+      expect(full.updatedAt > before).toBe(true);
+      // …and an order with every dish ticked loses its ticks, so the TV stops calling for it
+      await s.setStatus(o.id, 'ready');
+      expect((await s.setStatus(o.id, 'cooking')).given ?? []).toEqual([]);
+      await s.setStatus(o.id, 'ready');
       await expect(s.setGiven('00000000-0000-0000-0000-000000000000', 0, 1)).rejects.toMatchObject({ status: 404 });
     });
 

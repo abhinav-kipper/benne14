@@ -96,8 +96,23 @@ test('TV board: many part-ready orders at once all fit, each marked, on any size
   };
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/board');
+  // Nothing runs into anything: the big ticket's list ends above the small tickets, the small tickets
+  // end inside the Ready side, and the promo strip is whole at the bottom of the screen.
   const fits = async () =>
-    expect(await page.getByTestId('board-ready').evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+    expect(
+      await page.evaluate(() => {
+        const box = (q: string) => document.querySelector(q)?.getBoundingClientRect();
+        const ready = box('[data-testid="board-ready"]')!;
+        const lines = box('[data-testid="board-hero-lines"]');
+        const more = box('.board .more')!;
+        const promo = box('.board .promo');
+        return {
+          list: !lines || lines.bottom <= more.top + 1,
+          tickets: more.bottom <= ready.bottom + 1,
+          promo: !promo || promo.bottom <= 1080 + 1,
+        };
+      }),
+    ).toEqual({ list: true, tickets: true, promo: true });
   for (const n of [3, 7, 14]) {
     while (made.length < n) await part();
     const last = made[made.length - 1];
@@ -111,6 +126,38 @@ test('TV board: many part-ready orders at once all fit, each marked, on any size
     }
     await fits();
   }
+  // A long order, nearly all of it ticked, as the big ticket among fourteen others: its list is cut
+  // to what fits ("+N more"), and nothing is pushed off the screen.
+  const ids = [
+    'ghee-podi-benne-dosa',
+    'masala-dosa',
+    'plain-benne-dosa',
+    'plain-dosa',
+    'mallige-idli',
+    'thatte-idli',
+    'ghee-podi-thatte-idli',
+    'medu-vada',
+    'filter-coffee',
+  ];
+  const long = await (
+    await request.post('/api/orders', {
+      data: {
+        key: `part-long-${Date.now()}`,
+        type: 'dine_in',
+        name: 'A very long family order',
+        payMethod: 'cash',
+        lines: ids.map((itemId) => ({ itemId, qty: 2, choices: {}, notes: [] })),
+      },
+    })
+  ).json();
+  expect(long.lines.length).toBeGreaterThanOrEqual(7);
+  await request.post(`/api/orders/${long.id}/status`, { data: { to: 'new' }, headers: H });
+  for (let i = 0; i < long.lines.length - 1; i++)
+    await request.post(`/api/orders/${long.id}/given`, { data: { line: i, count: 2 }, headers: H });
+  made.push(long);
+  await expect(page.getByTestId('board-hero')).toContainText(long.token, { timeout: 8000 });
+  await expect(page.getByTestId('board-hero-lines')).toContainText(`+${long.lines.length - 3} more`);
+  await fits();
   for (const o of made)
     for (const to of ['ready', 'handed_over'])
       await request.post(`/api/orders/${o.id}/status`, { data: { to }, headers: H });

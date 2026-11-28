@@ -5,7 +5,7 @@
   display: grid;
   /* Ready carries what to collect, so it gets most of the screen; being made needs a number and a name. */
   grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr);
-  grid-template-rows: 96px 1fr 150px;
+  grid-template-rows: 96px minmax(0, 1fr) 150px; /* content never pushes the promo strip off the screen */
   overflow: hidden;
   background: var(--bg);
 }
@@ -699,4 +699,11 @@
 }
 .board .ready .more .tkt.part::before {
   background: var(--benne-ink);
+}
+
+.board .callout .lines span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

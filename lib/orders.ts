@@ -138,6 +138,10 @@ export const NEXT: Record<OrderStatus, OrderStatus[]> = {
 export const givenOf = (o: Pick<Order, 'lines' | 'given'>): number[] =>
   o.lines.map((l, i) => Math.max(0, Math.min(l.qty, Math.trunc(Number(o.given?.[i]) || 0))));
 export const allGiven = (o: Pick<Order, 'lines' | 'given'>) => givenOf(o).every((g, i) => g === o.lines[i].qty);
+// "Not ready after all": an order with every dish ticked that goes back to being made loses its ticks,
+// or the TV would go on calling the customer for all of it. Part ticks stay.
+export const unticked = (o: Pick<Order, 'lines' | 'given' | 'status'>, to: OrderStatus) =>
+  o.status === 'ready' && to === 'cooking' && allGiven(o);
 // A long order goes out in parts: the dishes the kitchen has ticked can be collected while the rest
 // is still being made. `ready` and `coming` are the order's lines split that way.
 export function parts(o: Pick<Order, 'lines' | 'given'>) {

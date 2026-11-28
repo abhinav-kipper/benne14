@@ -275,7 +275,7 @@
   color: var(--ink);
   box-shadow: inset 0 0 0 2px var(--ink);
 }
-/* Ticks: a tap on a line marks one more of it as given; a hold takes one back. */
+/* Ticks: a tap on a line marks that dish as ready; a second tap takes it back. */
 .chit .ln {
   cursor: pointer;
   user-select: none;
