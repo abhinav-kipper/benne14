@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { allGiven, cleanName, formatToken, givenOf, istDay, plainToken, tickProblem, type Order } from '@/lib/orders';
+import {
+  allGiven,
+  cleanName,
+  formatToken,
+  givenOf,
+  isPartReady,
+  istDay,
+  parts,
+  unticked,
+  plainToken,
+  readySince,
+  tickProblem,
+  type Order,
+} from '@/lib/orders';
 
 describe('kitchen ticks', () => {
   const order = (given: unknown, status: Order['status'] = 'cooking') =>
@@ -13,6 +26,41 @@ describe('kitchen ticks', () => {
   it('knows when the whole order has gone out', () => {
     expect(allGiven(order([3, 0]))).toBe(false);
     expect(allGiven(order([3, 1]))).toBe(true);
+  });
+  it('an order sent back from ready loses its ticks only when every dish was ticked', () => {
+    const at = (given: number[], status: Order['status']) => ({ ...order(given), status }) as Order;
+    expect(unticked(at([3, 1], 'ready'), 'cooking')).toBe(true);
+    expect(unticked(at([3, 0], 'ready'), 'cooking')).toBe(false);
+    expect(unticked(at([3, 1], 'ready'), 'handed_over')).toBe(false);
+    expect(unticked(at([3, 1], 'cooking'), 'ready')).toBe(false);
+  });
+  it('splits an order into what can be collected and what is coming', () => {
+    const o = (given: unknown, status: Order['status'] = 'cooking') =>
+      ({
+        status,
+        lines: [
+          { qty: 5, name: 'Masala Dosa' },
+          { qty: 2, name: 'Medu Vada' },
+        ],
+        given,
+        readyAt: '2026-11-28T10:05:00Z',
+        updatedAt: '2026-11-28T10:07:00Z',
+      }) as unknown as Order;
+    expect(parts(o([5, 0]))).toEqual({
+      ready: [{ qty: 5, name: 'Masala Dosa' }],
+      coming: [{ qty: 2, name: 'Medu Vada' }],
+    });
+    // a dish counts only when all of it is ticked (older orders may hold a part count)
+    expect(parts(o([4, 0])).ready).toEqual([]);
+    expect(isPartReady(o([5, 0]))).toBe(true);
+    expect(isPartReady(o([5, 0], 'new'))).toBe(true);
+    expect(isPartReady(o([0, 0]))).toBe(false);
+    expect(isPartReady(o([4, 1]))).toBe(false);
+    expect(isPartReady(o([5, 2], 'ready'))).toBe(false); // ready is ready, not part ready
+    expect(isPartReady(o([5, 0], 'handed_over'))).toBe(false);
+    // what the TV sorts by: when it became ready, or for a part-ready order its last tick
+    expect(readySince(o([5, 2], 'ready'))).toBe('2026-11-28T10:05:00Z');
+    expect(readySince(o([5, 0]))).toBe('2026-11-28T10:07:00Z');
   });
   it('refuses a tick that makes no sense', () => {
     expect(tickProblem(order([]), 0, 3)).toBeNull();

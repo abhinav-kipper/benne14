@@ -20,6 +20,7 @@ import {
   type PlaceOrderInput,
   financialYear,
   invoiceNumber,
+  unticked,
 } from '../orders';
 import { DEFAULT_SETTINGS, type Customer, type DiscountCode, type KioskSettings } from '../discounts';
 import { optionKey, type CustomItem, type ExtrasLayout, type Overrides, type SectionsLayout } from '../menu';
@@ -197,6 +198,7 @@ export class MemoryStore {
       paidAt: o.paidAt ?? (to === 'new' ? now : null),
       invoiceNo: o.invoiceNo ?? (to === 'new' && !o.paidAt ? this.invoice(now) : null),
       readyAt: to === 'ready' ? now : to === 'cooking' ? null : o.readyAt,
+      given: unticked(o, to) ? [] : o.given,
     };
     this.orders.set(id, next);
     this.log(id, { kind: 'status', from: o.status, to, note: null });

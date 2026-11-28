@@ -3,8 +3,9 @@
   width: 1920px;
   height: 1080px;
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  grid-template-rows: 96px 1fr 150px;
+  /* Ready carries what to collect, so it gets most of the screen; being made needs a number and a name. */
+  grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr);
+  grid-template-rows: 96px minmax(0, 1fr) 150px; /* content never pushes the promo strip off the screen */
   overflow: hidden;
   background: var(--bg);
 }
@@ -40,6 +41,30 @@
   font-size: 18px;
   color: var(--chilli);
   font-weight: 600;
+}
+.board .snd {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--cream-2);
+  background: var(--s1);
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 9px 16px;
+}
+.board .snd:not(.on) {
+  color: var(--cream);
+  border-color: var(--cream);
+}
+.board .snd svg {
+  width: 22px;
+  height: 22px;
+}
+.board .snd + .clock {
+  margin-left: 0;
 }
 .board .clock {
   margin-left: auto;
@@ -171,7 +196,8 @@
   }
   50% {
     box-shadow:
-      0 0 0 18px rgba(245, 197, 66, 0.25),
+      0 0 0 10px rgba(245, 197, 66, 0.45),
+      0 0 0 26px rgba(245, 197, 66, 0.2),
       0 40px 90px -20px rgba(160, 110, 0, 0.6);
   }
 }
@@ -237,7 +263,7 @@
   padding: 16px 30px 20px;
 }
 .board .prep {
-  padding: 40px 48px;
+  padding: 40px 32px;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -246,58 +272,56 @@
   background: rgba(209, 79, 43, 0.14);
   color: var(--chilli);
 }
+.board .prep .zh b {
+  font-size: 56px;
+  white-space: nowrap;
+}
 .board .grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 18px;
+  gap: 12px;
 }
 .board .pc {
-  height: 164px;
-  border-radius: 20px;
+  height: 84px;
+  border-radius: 14px;
   background: #ffffff;
   border: 1px solid var(--line);
   display: flex;
   align-items: center;
-  padding: 0 24px;
-  gap: 14px;
+  padding: 0 14px;
+  gap: 12px;
   min-width: 0;
   box-shadow: 0 8px 24px -16px rgba(60, 45, 20, 0.4);
 }
 .board .pc .num {
   font-family: var(--display);
   font-weight: 900;
-  font-size: 84px;
+  font-size: 56px;
   line-height: 0.8;
   color: var(--cream);
   white-space: nowrap;
 }
-/* The number with the customer's name under it, so someone waiting can find their order by name. */
-.board .pc .who {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+/* The customer's name beside the number, as large as the card allows, so someone waiting can find
+   their order by name. */
+.board .pc .name {
+  flex: 1;
   min-width: 0;
-}
-.board .pc .who b {
   font-family: var(--body);
-  font-size: 26px;
+  font-size: 27px;
   font-weight: 600;
   color: var(--cream-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.board .pc .who.named .num {
-  font-size: 76px;
-}
 .board .pc .dots {
   margin-left: auto;
   display: flex;
-  gap: 7px;
+  gap: 4px;
 }
 .board .pc .dots i {
-  width: 12px;
-  height: 12px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--s3);
 }
@@ -314,39 +338,172 @@
   justify-content: center;
   font-family: var(--display);
   font-weight: 900;
-  font-size: 60px;
+  font-size: 36px;
   color: var(--cream-3);
 }
-/* More than six being made: the same card, smaller and three across, so up to twelve fit. */
-.board .grid.dense {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+/* ---- Part ready: some dishes of an order can be collected while the rest is being made ---- */
+.board .tkt .tag {
+  position: absolute;
+  background: var(--benne-ink);
+  color: var(--benne);
+  font-family: var(--body);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
-.board .grid.dense .pc {
-  height: 120px;
-  border-radius: 16px;
-  padding: 0 16px;
-  gap: 8px;
+.board .hero .tkt .tag {
+  left: 50%;
+  top: -16px;
+  transform: translateX(-50%);
+  font-size: 18px;
+  padding: 6px 14px;
+  border-radius: 8px;
 }
-.board .grid.dense .pc .num,
-.board .grid.dense .pc .who.named .num {
-  font-size: 58px;
-}
-.board .grid.dense .pc .who {
+.board .callout .lines {
+  margin-top: 16px;
+  display: grid;
   gap: 6px;
+  font-family: var(--body);
 }
-.board .grid.dense .pc .who b {
-  font-size: 20px;
+.board .callout .lines div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--cream);
 }
-.board .grid.dense .pc .dots {
-  gap: 5px;
+.board .callout .lines div.wait {
+  color: var(--cream-3);
+  font-weight: 500;
 }
-.board .grid.dense .pc .dots i {
-  width: 9px;
-  height: 9px;
+.board .callout .lines i,
+.board .more .got i {
+  border-radius: 50%;
+  background: var(--leaf);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
 }
-.board .grid.dense .pc.extra {
-  font-size: 40px;
+.board .callout .lines i {
+  width: 26px;
+  height: 26px;
+}
+.board .callout .lines i svg {
+  width: 16px;
+  height: 16px;
+}
+.board .callout .lines div.wait i {
+  background: none;
+  border: 2.5px dashed var(--cream-3);
+}
+/* A part-ready small ticket: the number, tear line and name keep to the left like a stub, and what
+   is ready has the ticket's full height beside them. The ticket is the same size as any other. */
+.board .more .tkt.part {
+  display: flex;
+  align-items: stretch;
+}
+.board .more .tkt.part::after {
+  display: none; /* the tear line stops at the stub, so there is no notch on the far edge */
+}
+.board .more .tkt .stub {
+  flex: none;
+  min-width: 0;
+  max-width: 46%;
+  display: flex;
+  flex-direction: column;
+}
+.board .more .tkt .stub .nm {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.board .more .side {
+  --sf: 22px;
+  flex: 1;
+  min-width: 0;
+  padding: 16px 24px 16px 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 4px;
+  justify-items: start;
+  font-family: var(--body);
+  font-size: var(--sf);
+  font-weight: 700;
+  line-height: 1.15;
+}
+.board .more .side > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.board .ready:not(.t0) .more .side {
+  --sf: calc(var(--u) * 3.2);
+  padding: calc(var(--u) * 1.6) calc(var(--u) * 2.4) calc(var(--u) * 1.6) calc(var(--u) * 0.4);
+  gap: calc(var(--u) * 0.5);
+}
+/* "Part ready" heads the ticket, over its top edge, as on the big one. */
+.board .more .tkt .tag {
+  left: 16px;
+  top: -11px;
+  font-size: 14px;
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+.board .ready:not(.t0) .more .tkt .tag {
+  left: calc(var(--u) * 2.2);
+  top: calc(var(--u) * -2.2);
+  font-size: calc(var(--u) * 2.1);
+  padding: calc(var(--u) * 0.5) calc(var(--u) * 1.3);
+  border-radius: calc(var(--u) * 0.8);
+}
+.board .more .side .got {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  max-width: 100%;
+}
+.board .more .side .got span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.board .more .side .got i {
+  width: 1.05em;
+  height: 1.05em;
+}
+.board .more .side .got i svg {
+  width: 60%;
+  height: 60%;
+}
+.board .more .side .got.wait {
+  font-weight: 500;
+  color: var(--cream-2);
+}
+.board .more .side .got.wait i {
+  background: none;
+  border: 2px dashed var(--cream-3);
+}
+.board .more .side .rest {
+  font-weight: 500;
+  font-size: 0.86em;
+  color: var(--cream-2);
+  white-space: nowrap;
+}
+/* the smallest tickets: a count in place of the dishes */
+.board .more .side .count {
+  display: none;
+  white-space: nowrap;
+}
+.board .ready.t3 .more .side .got,
+.board .ready.t3 .more .side .rest {
+  display: none;
+}
+.board .ready.t3 .more .side .count {
+  display: block;
 }
 .board .promo {
   grid-column: 1/3;
@@ -531,4 +688,22 @@
 }
 .board .ready:not(.t0) .callout {
   font-size: 44px;
+}
+
+/* Part ready stands apart from fully ready at a glance: a white ticket with a dark edge. */
+.board .ready .more .tkt.part {
+  background: var(--s1);
+  box-shadow:
+    inset 0 0 0 calc(var(--u, 5px) * 0.8) var(--benne-ink),
+    0 14px 30px -18px rgba(60, 45, 20, 0.5);
+}
+.board .ready .more .tkt.part::before {
+  background: var(--benne-ink);
+}
+
+.board .callout .lines span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

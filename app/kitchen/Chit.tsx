@@ -1,6 +1,6 @@
 'use client';
-// One order on the rail: a paper chit with a line per dish, ticked as each dish is given.
-import { useEffect, useRef } from 'react';
+// One order on the rail: a paper chit with a line per dish. A tap ticks a dish as ready (all of it,
+// whatever the quantity); a second tap takes the tick back.
 import { isDishSet, noteTone, optionTone, type Catalog, type Tone } from '@/lib/menu';
 import { allGiven, givenOf, minutesSince, type Order } from '@/lib/orders';
 import { Bag, Check, Dine, Flame } from './icons';
@@ -8,7 +8,6 @@ import { Bag, Check, Dine, Flame } from './icons';
 const UNSTARTED_MIN = 3; // a new order nobody has started for this long flashes
 const WARN_MIN = 8;
 const LATE_MIN = 12;
-const HOLD_MS = 550;
 
 export function Chit({
   o,
@@ -22,19 +21,11 @@ export function Chit({
   now: number;
   fresh: boolean;
   onGo: () => void;
-  onTick: (line: number, by: 1 | -1) => void;
+  onTick: (line: number) => void;
   menu: Catalog;
 }) {
   const given = givenOf(o);
   const all = allGiven(o);
-  // A hold (not a tap) on a line takes one tick back. The tap that ends a hold is swallowed.
-  const hold = useRef<{ t: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
-  const held = useRef(false);
-  const endHold = () => {
-    if (hold.current) clearTimeout(hold.current.t);
-    hold.current = null;
-  };
-  useEffect(() => endHold, []);
   const m = minutesSince(o.paidAt ?? o.createdAt, now);
   const age = m >= LATE_MIN ? 'late' : m >= WARN_MIN ? 'warn' : '';
   return (
@@ -65,46 +56,22 @@ export function Chit({
           const tags = lineTags(l, menu);
           return (
             <div
-              className={`ln ${given[i] === l.qty ? 'given' : given[i] > 0 ? 'part' : ''}`}
+              className={`ln ${given[i] === l.qty ? 'given' : ''}`}
               key={i}
               role="button"
               tabIndex={0}
-              aria-label={`${l.name}: ${given[i]} of ${l.qty} given`}
+              aria-pressed={given[i] === l.qty}
+              aria-label={`${l.qty} ${l.name}: ${given[i] === l.qty ? 'ready' : 'not ready yet'}`}
               data-testid={`ln-${o.token}-${i}`}
-              onClick={() => {
-                if (held.current) held.current = false;
-                else onTick(i, 1);
-              }}
-              onKeyDown={(e) => e.key === 'Enter' && onTick(i, 1)}
-              onPointerDown={(e) => {
-                endHold();
-                held.current = false;
-                hold.current = {
-                  x: e.clientX,
-                  y: e.clientY,
-                  t: setTimeout(() => {
-                    hold.current = null;
-                    if (given[i] === 0) return;
-                    held.current = true;
-                    onTick(i, -1);
-                  }, HOLD_MS),
-                };
-              }}
-              onPointerMove={(e) => {
-                const h = hold.current; // a finger that moves is scrolling, not holding
-                if (h && Math.abs(e.clientX - h.x) + Math.abs(e.clientY - h.y) > 12) endHold();
-              }}
-              onPointerUp={endHold}
-              onPointerLeave={endHold}
-              onPointerCancel={endHold}
-              onContextMenu={(e) => e.preventDefault()}
+              onClick={() => onTick(i)}
+              onKeyDown={(e) => e.key === 'Enter' && onTick(i)}
             >
               <span className={`qty ${l.qty === 1 ? 'one' : ''}`}>{given[i] === l.qty ? <Check /> : l.qty}</span>
               <div>
                 <div className="nm">{l.name}</div>
-                {given[i] > 0 && given[i] < l.qty && (
+                {given[i] === l.qty && (
                   <div className="gv" data-testid={`gv-${o.token}-${i}`}>
-                    {given[i]} of {l.qty} given
+                    On the TV
                   </div>
                 )}
                 {tags.length > 0 && (

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { givenOf, type Order, type OrderStatus } from '@/lib/orders';
+import { allGiven, givenOf, type Order, type OrderStatus } from '@/lib/orders';
 import { PinGate } from '@/components/PinGate';
 import {
   api,
@@ -107,27 +107,28 @@ export default function Kitchen() {
     setToast({ text: e instanceof ApiError ? e.message : 'No internet. Tap again.', err: true });
   };
 
-  // A long order goes out in parts: a tap on a line counts one more of it as given, a hold takes one
-  // back. Kept on the server so every kitchen screen agrees and a reload doesn't forget.
-  const tick = async (o: Order, line: number, by: 1 | -1) => {
+  // A long order goes out in parts: a tap on a line says all of that dish is ready (the TV shows the
+  // order as part ready, with what can be collected), and a second tap takes it back. The last line
+  // ticked makes the whole order ready. Kept on the server so every screen agrees.
+  const tick = async (o: Order, line: number) => {
     if (!pin) return;
     const given = givenOf(o);
-    const count = given[line] + by;
-    if (count < 0) return;
-    if (count > o.lines[line].qty) {
-      setToast({ text: 'Already given. Hold the line to take a tick back.' });
-      return;
-    }
-    given[line] = count;
+    given[line] = given[line] === o.lines[line].qty ? 0 : o.lines[line].qty;
+    const next: Order = { ...o, given, status: 'cooking' };
     noteLocalChange();
-    setOrders((cur) => cur?.map((x) => (x.id === o.id ? { ...x, given, status: 'cooking' } : x)) ?? cur);
+    setOrders((cur) => cur?.map((x) => (x.id === o.id ? next : x)) ?? cur);
+    let saved: Order;
     try {
-      await api.setGiven(o.id, line, count, pin);
+      saved = await api.setGiven(o.id, line, given[line], pin);
       noteLocalChange();
     } catch (e) {
       failed(e);
+      refresh();
+      return;
     }
-    refresh();
+    // By the server's ticks, not this tablet's: another tablet may have ticked or unticked a line.
+    if (allGiven(saved)) await move(saved, 'ready');
+    else refresh();
   };
 
   const list = orders ?? [];
@@ -200,7 +201,7 @@ export default function Kitchen() {
                 now={now}
                 fresh={isFresh(o)}
                 onGo={() => move(o, o.status === 'new' ? 'cooking' : 'ready')}
-                onTick={(line, by) => tick(o, line, by)}
+                onTick={(line) => tick(o, line)}
                 menu={menu}
               />
             ))}

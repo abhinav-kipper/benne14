@@ -138,6 +138,24 @@ export const NEXT: Record<OrderStatus, OrderStatus[]> = {
 export const givenOf = (o: Pick<Order, 'lines' | 'given'>): number[] =>
   o.lines.map((l, i) => Math.max(0, Math.min(l.qty, Math.trunc(Number(o.given?.[i]) || 0))));
 export const allGiven = (o: Pick<Order, 'lines' | 'given'>) => givenOf(o).every((g, i) => g === o.lines[i].qty);
+// "Not ready after all": an order with every dish ticked that goes back to being made loses its ticks,
+// or the TV would go on calling the customer for all of it. Part ticks stay.
+export const unticked = (o: Pick<Order, 'lines' | 'given' | 'status'>, to: OrderStatus) =>
+  o.status === 'ready' && to === 'cooking' && allGiven(o);
+// A long order goes out in parts: the dishes the kitchen has ticked can be collected while the rest
+// is still being made. `ready` and `coming` are the order's lines split that way.
+export function parts(o: Pick<Order, 'lines' | 'given'>) {
+  const given = givenOf(o);
+  const pick = (done: boolean) =>
+    o.lines.filter((l, i) => (given[i] === l.qty) === done).map((l) => ({ qty: l.qty, name: l.name }));
+  return { ready: pick(true), coming: pick(false) };
+}
+// Part ready: still on the kitchen rail, with at least one dish ticked. The TV lists it under Ready.
+export const isPartReady = (o: Pick<Order, 'status' | 'lines' | 'given'>) =>
+  (o.status === 'new' || o.status === 'cooking') && parts(o).ready.length > 0;
+// When the order last became (more) ready: what the TV sorts its Ready side by, newest first.
+export const readySince = (o: Pick<Order, 'status' | 'readyAt' | 'updatedAt'>) =>
+  (o.status === 'ready' ? o.readyAt : null) ?? o.updatedAt;
 // Ticks are for orders on the kitchen rail. Why a tick is refused, or null when it is fine.
 export function tickProblem(o: Order, line: number, count: number): { message: string; status: number } | null {
   if (!Number.isInteger(line) || line < 0 || line >= o.lines.length) return { message: 'No such line', status: 400 };
