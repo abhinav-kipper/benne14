@@ -14,7 +14,8 @@ import {
 } from '@/lib/client';
 
 const PROMOS = ['ghee-podi-thatte-idli', 'ghee-podi-benne-dosa', 'medu-vada'];
-const PREP_MAX = 6;
+const PREP_MAX = 6; // orders being made, at full size
+const PREP_DENSE_MAX = 12; // past six the cards shrink, three across, so more customers find theirs
 const MINI_MAX = 24; // ready orders shown besides the big one; past that the last tile says "+N"
 
 const Bell = () => (
@@ -62,6 +63,9 @@ export default function Board() {
     .filter((o) => o.status === 'ready')
     .sort((a, b) => (b.readyAt ?? '').localeCompare(a.readyAt ?? ''));
   const prep = list.filter((o) => o.status === 'new' || o.status === 'cooking');
+  // Up to six at full size; up to twelve smaller; past that the last tile counts the rest.
+  const prepShown =
+    prep.length <= PREP_MAX ? prep.length : prep.length <= PREP_DENSE_MAX ? prep.length : PREP_DENSE_MAX - 1;
   const hero = ready[0];
   // Everyone whose order is ready must find their number: the newest is big, the rest sit below and
   // get smaller as they grow in number (0: two large tickets, 1: up to 6, 2: up to 12, 3: up to 24).
@@ -154,8 +158,8 @@ export default function Board() {
           <b>On the tawa</b>
           <span className="sub">Being made</span>
         </div>
-        <div className="grid">
-          {prep.slice(0, prep.length > PREP_MAX ? PREP_MAX - 1 : PREP_MAX).map((o) => {
+        <div className={`grid ${prep.length > PREP_MAX ? 'dense' : ''}`} data-testid="board-prep">
+          {prep.slice(0, prepShown).map((o) => {
             const m = minutesSince(o.paidAt ?? o.createdAt, now);
             const n = o.status === 'new' ? 1 : m >= 6 ? 3 : 2;
             return (
@@ -172,7 +176,7 @@ export default function Board() {
               </div>
             );
           })}
-          {prep.length > PREP_MAX && <div className="pc extra">+{prep.length - PREP_MAX + 1} more</div>}
+          {prep.length > prepShown && <div className="pc extra">+{prep.length - prepShown} more</div>}
         </div>
         <div className="done" data-testid="board-done">
           <span className="lbl">Collected</span>

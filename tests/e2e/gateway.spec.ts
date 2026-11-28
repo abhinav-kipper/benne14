@@ -58,7 +58,7 @@ test('kiosk: the customer pays and the order number comes up by itself, no staff
   // the gateway's page is shown in a frame, with this order's amount; there is nothing to tap after paying
   await expect(page.getByTestId('gateway-page')).toBeVisible();
   await expect(page.frameLocator('.k-upi .gateway iframe').getByTestId('fake-amount')).toHaveText('Pay ₹ 219.0');
-  await expect(page.getByTestId('pay-waiting')).toBeVisible();
+  await expect(page.getByTestId('pay-waiting')).toContainText('After paying, wait for your order number');
   await expect(page.getByTestId('i-paid')).toHaveCount(0);
 
   const o = (await (await request.get('/api/orders?view=today')).json())[0];

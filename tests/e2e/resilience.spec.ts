@@ -80,6 +80,28 @@ test('kiosk: if the reply is lost after the order was saved, retrying gives the 
   expect(await todayCount(page)).toBe(before + 1); // same checkout key → same order, not a duplicate
 });
 
+test('kiosk: while the QR is being fetched there is no "I\'ve paid" button to tap by mistake', async ({ page }) => {
+  await kioskTo(page);
+  await page.getByTestId('takeaway').click();
+  await page.getByTestId('continue-to-pay').click();
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route('**/api/orders/*/gateway', async (r) => {
+    await held;
+    await r.continue();
+  });
+  await page.getByTestId('pay-upi').click();
+  await expect(page.locator('.k-upi .qrwait')).toBeVisible(); // "Getting your QR…"
+  await expect(page.getByTestId('pay-loading')).toBeVisible();
+  await expect(page.getByTestId('i-paid')).toHaveCount(0);
+  await expect(page.locator('.k-upi')).not.toContainText('soundbox');
+  await expect(page.locator('.k-upi .qrcard')).not.toContainText('Order');
+  release();
+  await expect(page.getByTestId('pay-loading')).toHaveCount(0);
+  await expect(page.locator('.k-upi .qrcard img')).toBeVisible(); // this server uses the shop's own QR
+  await expect(page.getByTestId('i-paid')).toBeEnabled();
+});
+
 test('kiosk: a double tap on a payment button places one order', async ({ page }) => {
   await kioskTo(page);
   await page.getByTestId('takeaway').click();
@@ -136,7 +158,7 @@ test('kiosk: an unpaid UPI QR expires after 5 minutes and frees the order', asyn
   await page.getByTestId('takeaway').click();
   await page.getByTestId('continue-to-pay').click();
   await page.getByTestId('pay-upi').click();
-  const token = (await page.locator('.qrcard .who small').textContent())!.match(/Order (\d+)/)![1];
+  const token = (await page.locator('.k-upi').getAttribute('data-token'))!; // not shown to the customer before paying
   await page.clock.runFor(301_000);
   await expect(page.getByTestId('start')).toBeVisible();
   const o = (await (await page.request.get('/api/orders?view=today')).json()).find(

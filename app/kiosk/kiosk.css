@@ -2198,3 +2198,45 @@
 .k-atcounter .waitline i {
   background: var(--benne);
 }
+
+/* ---- "After paying, wait for your order number": the band under the UPI QR ---- */
+.k-upi .stay {
+  margin-top: 28px;
+  align-self: stretch;
+  border-radius: 20px;
+  background: var(--benne-ink);
+  color: #ffffff;
+  padding: 20px 24px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 20px;
+  align-items: center;
+}
+.k-upi .stay .n {
+  grid-row: 1 / span 2;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: var(--benne);
+  color: var(--benne-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.k-upi .stay .n svg {
+  width: 40px;
+  height: 40px;
+}
+.k-upi .stay b {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 30px;
+  line-height: 0.95;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.k-upi .stay .l2 {
+  font-size: 19px;
+  color: #e9e2d2;
+}
