@@ -3,7 +3,17 @@
 import { PinGate } from '@/components/PinGate';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CatalogProvider, useMenu } from '@/components/Catalog';
-import { api, ApiError, newKey, useAutoReload, useAwake, useNightlyReload, useServerUp, useWatch } from '@/lib/client';
+import {
+  api,
+  ApiError,
+  newKey,
+  useAutoReload,
+  useAwake,
+  useNightlyReload,
+  usePoll,
+  useServerUp,
+  useWatch,
+} from '@/lib/client';
 import { cleanPhone, type DiscountRule, type KioskSettings } from '@/lib/discounts';
 import { PAIRING, notesFor, isDishSet } from '@/lib/menu';
 import type { Order, OrderType, PayMethod } from '@/lib/orders';
@@ -25,6 +35,8 @@ const sameChoices = (a: CartLine, b: CartLine) =>
   JSON.stringify([...a.notes].sort()) === JSON.stringify([...b.notes].sort());
 
 const UPI_RETRY_MS = 2 * 60_000;
+
+const PAY_WAYS_MS = 4000; // how often the pay screens re-read the owner's Card and Cash switches
 
 export default function Kiosk({ mock = false, testMode = false }: { mock?: boolean; testMode?: boolean }) {
   const [screen, setScreen] = useState<Screen>('home');
@@ -108,6 +120,17 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
     const t = setInterval(loadMenu, 30_000);
     return () => clearInterval(t);
   }, [screen, loadMenu]);
+  // While a customer is paying, keep asking which ways to pay the owner takes: when someone at the
+  // UPI screen wants to pay by card, the owner switches Card on and it shows within seconds, with
+  // the order as the customer built it. A failed request keeps the last answer.
+  usePoll(
+    async () => {
+      const k = await api.kiosk();
+      setAsks(k);
+    },
+    PAY_WAYS_MS,
+    screen === 'pay' || screen === 'upi',
+  );
   useAutoReload(screen === 'home'); // pick up a new version between customers, never mid-order
   useNightlyReload(screen === 'home');
   useAwake();

@@ -501,6 +501,57 @@ test('the owner switches card off: the kiosk offers no card tile, and the server
   }
 });
 
+test('a customer already at payment sees Card the moment the owner switches it on, and pays with the same order', async ({
+  page,
+  request,
+}) => {
+  try {
+    await offers(request, { settings: { card: false, cash: false } });
+    await page.setViewportSize({ width: 800, height: 1280 });
+    await page.goto('/kiosk');
+    await page.getByTestId('start').click();
+    await page.getByTestId('item-masala-tea').click();
+    await page.getByTestId('add-to-order').click();
+    await page.getByTestId('cartbar').click();
+    await page.getByTestId('takeaway').click();
+    await page.getByTestId('continue-to-pay').click();
+    await expect(page.getByTestId('pay-upi')).toBeVisible();
+    await expect(page.getByTestId('pay-card')).toHaveCount(0);
+
+    // on the pay screen: the tile appears by itself
+    await offers(request, { settings: { card: true } });
+    await expect(page.getByTestId('pay-card')).toBeVisible({ timeout: 8000 });
+    await offers(request, { settings: { card: false } });
+    await expect(page.getByTestId('pay-card')).toHaveCount(0, { timeout: 8000 });
+
+    // already on the UPI screen: the owner switches Card on, the customer goes back, and it is there
+    await page.getByTestId('pay-upi').click();
+    await expect(page.locator('.k-upi')).toBeVisible();
+    await offers(request, { settings: { card: true } });
+    await page.waitForResponse((r) => r.url().endsWith('/api/kiosk') && r.ok());
+    await page.waitForResponse((r) => r.url().endsWith('/api/kiosk') && r.ok());
+    await page.locator('.k-upi .back').click();
+    await expect(page.getByTestId('pay-card')).toBeVisible();
+    // the Wi-Fi blinks: the tile stays
+    await page.route('**/api/kiosk', (r) => r.abort());
+    await page.waitForTimeout(5000);
+    await expect(page.getByTestId('pay-card')).toBeVisible();
+    await page.unroute('**/api/kiosk');
+
+    // the same order, nothing typed again: card, staff say paid, and it has a number
+    await page.getByTestId('pay-card').click();
+    const id = await page.getByTestId('at-counter').getAttribute('data-order');
+    await counterPaid(page);
+    await expect(page.getByTestId('token')).toBeVisible();
+    const o = await (await request.get(`/api/orders/${id}`)).json();
+    expect(o.payMethod).toBe('card');
+    expect(o.type).toBe('takeaway');
+    expect(o.lines.map((l: { name: string; qty: number }) => `${l.qty} ${l.name}`)).toEqual(['1 Masala Tea']);
+  } finally {
+    await offers(request, { settings: { card: true, cash: true } }); // as the other tests expect
+  }
+});
+
 test('the owner switches cash off: the kiosk offers UPI and card only, and the server refuses a cash order', async ({
   page,
   request,
