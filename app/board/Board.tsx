@@ -321,7 +321,7 @@ export default function Board() {
             <span className="none">Collected orders show here</span>
           ) : (
             done.slice(0, DONE_MAX).map((o) => (
-              <span className="dn" key={o.id}>
+              <span className={`dn ${o.auto ? 'auto' : ''}`} key={o.id} data-auto={o.auto ? '1' : undefined}>
                 {o.token}
               </span>
             ))

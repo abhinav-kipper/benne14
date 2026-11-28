@@ -115,7 +115,7 @@ describe('memory store', () => {
         for (const to of ['new', 'cooking', 'ready', 'handed_over'] as const) await s.setStatus(id, to);
       const c = await s.listCollected(8);
       expect(c).toHaveLength(8);
-      expect(Object.keys(c[0]).sort()).toEqual(['id', 'token']); // numbers only: no names, items or amounts
+      expect(Object.keys(c[0]).sort()).toEqual(['id', 'token', 'waited']); // numbers and how long each sat ready, nothing about the customer
     });
   });
 

@@ -199,7 +199,7 @@ test("the TV's collected feed carries order numbers only", async ({ request }) =
     await status(request, o.id, { to, from });
   const list = await (await request.get('/api/orders?view=collected')).json();
   expect(list.length).toBeLessThanOrEqual(8);
-  expect(list[0]).toEqual({ id: o.id, token: o.token });
+  expect(list[0]).toEqual({ id: o.id, token: o.token, auto: false }); // handed over by a person
   expect(JSON.stringify(list)).not.toContain('Private Name');
 });
 

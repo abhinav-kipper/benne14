@@ -18,7 +18,8 @@ export interface Store {
   getOrder(id: string): Promise<Order | null>;
   listLive(): Promise<Order[]>; // unfinished orders from the last LIVE_HOURS (any date), plus just handed over
   listToday(): Promise<Order[]>; // every order placed today, newest first (kitchen history, dashboard)
-  listCollected(limit: number): Promise<{ id: string; token: string }[]>; // today's last handed-over orders, newest first (TV)
+  // today's last handed-over orders, newest first (TV); `waited`: ms it sat ready before that
+  listCollected(limit: number): Promise<{ id: string; token: string; waited: number }[]>;
   // `from`: the status the caller last saw. If the order has moved on since (another tablet), the
   // change is refused with 409 instead of silently undoing the other tablet's tap.
   setStatus(id: string, to: OrderStatus, from?: OrderStatus): Promise<Order>;

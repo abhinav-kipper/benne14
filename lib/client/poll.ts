@@ -126,7 +126,7 @@ export function useTodayOrders(on: boolean, intervalMs = 10_000) {
 
 // The TV's "Collected" row: the last few collected order numbers, nothing else.
 export function useCollected(intervalMs = 10_000) {
-  const [list, setList] = useState<{ id: string; token: string }[]>([]);
+  const [list, setList] = useState<{ id: string; token: string; auto?: boolean }[]>([]);
   usePoll(async () => {
     setList(await api.collected());
   }, intervalMs);

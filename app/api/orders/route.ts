@@ -3,7 +3,17 @@ import { cleanCode, cleanPhone, usable, type DiscountRule } from '@/lib/discount
 import { priceOrder, type CartLine } from '@/lib/pricing';
 import { itemById, mergeCatalog } from '@/lib/menu';
 import { createHash } from 'node:crypto';
-import { cleanName, isCheckoutKey, isPaid, istDay, storedKey, type OrderType, type PayMethod } from '@/lib/orders';
+import {
+  AUTO_COLLECT_MIN,
+  cleanName,
+  dueForCollection,
+  isCheckoutKey,
+  isPaid,
+  istDay,
+  storedKey,
+  type OrderType,
+  type PayMethod,
+} from '@/lib/orders';
 import { after } from 'next/server';
 import { closeQr, ordersToRecheck, recheck } from '@/lib/gateway';
 import { getStore } from '@/lib/store';
@@ -11,6 +21,9 @@ import { fail, gatewayOn, json, kioskOk, limited, readJson, timed } from '@/lib/
 import { isTestMode } from '@/lib/testmode';
 
 export const dynamic = 'force-dynamic';
+
+// AUTO_COLLECT_S shortens the wait for tests; the shop runs on the 15 minutes in lib/orders.ts.
+const autoCollectMs = () => (Number(process.env.AUTO_COLLECT_S) || AUTO_COLLECT_MIN * 60) * 1000;
 
 // Kiosk checkout. The body carries item ids and choices only; prices come from the server's menu.
 export const POST = (req: Request) => timed('order.place', () => place(req));
@@ -136,8 +149,16 @@ async function list(req: Request) {
     const store = getStore();
     const view = new URL(req.url).searchParams.get('view');
     if (view === 'today') return json(await store.listToday());
-    if (view === 'collected') return json(await store.listCollected(8));
+    if (view === 'collected')
+      return json(
+        (await store.listCollected(8)).map((o) => ({ id: o.id, token: o.token, auto: o.waited >= autoCollectMs() })),
+      );
     const live = await store.listLive();
+    // Ready orders nobody handed over move to Collected by themselves (after this answer is sent;
+    // the next poll shows it). `from: ready` makes a second screen's poll, or a tap just now, harmless.
+    const left = dueForCollection(live, Date.now(), autoCollectMs());
+    if (left.length)
+      after(() => Promise.all(left.map((o) => store.setStatus(o.id, 'handed_over', 'ready').catch(() => {}))));
     // The same poll keeps the owner's alerts current: the system check runs at most once a minute.
     if (watchIsDue()) after(() => watchQuietly(store));
     // Payments still open are re-checked with the gateway after this answer is sent, so a customer who
