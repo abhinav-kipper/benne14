@@ -15,7 +15,7 @@ import {
 
 const PROMOS = ['ghee-podi-thatte-idli', 'ghee-podi-benne-dosa', 'medu-vada'];
 const PREP_MAX = 12; // orders being made that fit the narrow column; past that the last tile says "+N more"
-const SIDE_MAX = 2; // ready dishes listed beside the number on a small ticket, before "+N more ready"
+const SIDE_MAX = 3; // ready dishes listed beside the number on a small ticket, before "+N more ready"
 const DONE_MAX = 5; // collected numbers that fit under it
 const MINI_MAX = 24; // ready orders shown besides the big one; past that the last tile says "+N"
 
@@ -196,9 +196,14 @@ export default function Board() {
                 data-part={pr ? '1' : undefined}
               >
                 {pr ? (
-                  // Part ready: what can be collected sits beside the number, where the ticket has room.
-                  <div className="numrow">
-                    <div className="num">{o.token}</div>
+                  // Part ready: the number, tear line and name keep to the left like a stub, and what
+                  // can be collected has the full height of the ticket beside them.
+                  <>
+                    <div className="stub">
+                      <div className="num">{o.token}</div>
+                      <div className="perf" />
+                      <div className="nm">{o.customerName ?? (o.type === 'dine_in' ? 'Table order' : 'Takeaway')}</div>
+                    </div>
                     <div className="side">
                       <div className="tag">Part ready</div>
                       {/* every dish that is ready while there is room; a count on the smallest tickets */}
@@ -220,12 +225,14 @@ export default function Board() {
                       </div>
                       {pr.coming.length > 0 && <div className="rest coming">{pr.coming.length} more coming</div>}
                     </div>
-                  </div>
+                  </>
                 ) : (
-                  <div className="num">{o.token}</div>
+                  <>
+                    <div className="num">{o.token}</div>
+                    <div className="perf" />
+                    <div className="nm">{o.customerName ?? (o.type === 'dine_in' ? 'Table order' : 'Takeaway')}</div>
+                  </>
                 )}
-                <div className="perf" />
-                <div className="nm">{o.customerName ?? (o.type === 'dine_in' ? 'Table order' : 'Takeaway')}</div>
               </div>
             );
           })}
@@ -252,10 +259,12 @@ export default function Board() {
             const n = o.status === 'new' ? 1 : m >= 6 ? 3 : 2;
             return (
               <div className={`pc ${n === 3 ? 'soon' : ''}`} key={o.id} data-testid={`board-prep-${o.token}`}>
-                <span className={`who ${o.customerName ? 'named' : ''}`}>
-                  <span className="num">{o.token}</span>
-                  {o.customerName && <b data-testid={`board-prep-name-${o.token}`}>{o.customerName}</b>}
-                </span>
+                <span className="num">{o.token}</span>
+                {o.customerName && (
+                  <b className="name" data-testid={`board-prep-name-${o.token}`}>
+                    {o.customerName}
+                  </b>
+                )}
                 <span className="dots">
                   {[0, 1, 2].map((i) => (
                     <i key={i} className={i < n ? 'f' : ''} />

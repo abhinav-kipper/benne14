@@ -257,14 +257,14 @@
   gap: 12px;
 }
 .board .pc {
-  height: 104px;
+  height: 84px;
   border-radius: 14px;
   background: #ffffff;
   border: 1px solid var(--line);
   display: flex;
   align-items: center;
   padding: 0 14px;
-  gap: 6px;
+  gap: 12px;
   min-width: 0;
   box-shadow: 0 8px 24px -16px rgba(60, 45, 20, 0.4);
 }
@@ -276,24 +276,18 @@
   color: var(--cream);
   white-space: nowrap;
 }
-/* The number with the customer's name under it, so someone waiting can find their order by name. */
-.board .pc .who {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+/* The customer's name beside the number, as large as the card allows, so someone waiting can find
+   their order by name. */
+.board .pc .name {
+  flex: 1;
   min-width: 0;
-}
-.board .pc .who b {
   font-family: var(--body);
-  font-size: 19px;
+  font-size: 27px;
   font-weight: 600;
   color: var(--cream-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.board .pc .who.named .num {
-  font-size: 50px;
 }
 .board .pc .dots {
   margin-left: auto;
@@ -381,23 +375,35 @@
   background: none;
   border: 2.5px dashed var(--cream-3);
 }
-/* The small tickets: what is ready is listed beside the number, in the room the ticket already has,
-   so a part-ready ticket is the same size as any other and the tear line stays where it was. */
-.board .more .tkt .numrow {
+/* A part-ready small ticket: the number, tear line and name keep to the left like a stub, and what
+   is ready has the ticket's full height beside them. The ticket is the same size as any other. */
+.board .more .tkt.part {
   display: flex;
-  align-items: center;
-  min-width: 0;
+  align-items: stretch;
 }
-.board .more .tkt .numrow .num {
+.board .more .tkt.part::after {
+  display: none; /* the tear line stops at the stub, so there is no notch on the far edge */
+}
+.board .more .tkt .stub {
   flex: none;
+  min-width: 0;
+  max-width: 46%;
+  display: flex;
+  flex-direction: column;
+}
+.board .more .tkt .stub .nm {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .board .more .side {
   --sf: 22px;
   flex: 1;
   min-width: 0;
-  padding-right: 24px;
+  padding: 16px 24px 16px 4px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: center;
   gap: 4px;
   justify-items: start;
   font-family: var(--body);
@@ -410,8 +416,8 @@
   max-width: 100%;
 }
 .board .ready:not(.t0) .more .side {
-  --sf: calc(var(--u) * 3);
-  padding-right: calc(var(--u) * 2.4);
+  --sf: calc(var(--u) * 3.2);
+  padding: calc(var(--u) * 1.6) calc(var(--u) * 2.4) calc(var(--u) * 1.6) calc(var(--u) * 0.4);
   gap: calc(var(--u) * 0.5);
 }
 .board .more .side .tag {
