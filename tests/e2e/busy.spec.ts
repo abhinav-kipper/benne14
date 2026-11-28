@@ -39,6 +39,42 @@ const kitchen = async (page: Page) => {
   await page.goto('/kitchen');
 };
 
+test('TV board shows up to twelve orders being made, smaller past six, and counts the rest', async ({
+  page,
+  request,
+}) => {
+  const orders = [];
+  for (let i = 0; i < 9; i++) orders.push(await paidOrder(request, 'new'));
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/board');
+  const grid = page.getByTestId('board-prep');
+  await expect(grid).toHaveClass(/dense/, { timeout: 5000 });
+  for (const o of orders) await expect(page.getByTestId(`board-prep-${o.token}`)).toBeInViewport();
+  await expect(grid.locator('.pc.extra')).toHaveCount(0); // nine fit: nobody is behind a "+N more"
+  // nothing spills out of the column or over the Collected row
+  expect(await page.locator('.board .prep').evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  // Past twelve the last tile counts the rest. Other tests share this board, so the numbers are
+  // worked out from what is really being made right now.
+  const making = async () =>
+    ((await (await request.get('/api/orders')).json()) as { status: string }[]).filter(
+      (o) => o.status === 'new' || o.status === 'cooking',
+    ).length;
+  for (let i = 0; i < 12 && (await making()) < 14; i++) orders.push(await paidOrder(request, 'new'));
+  await expect
+    .poll(
+      async () => {
+        const n = await making();
+        const shown = await grid.locator('.pc:not(.extra)').count();
+        const extra = (await grid.locator('.pc.extra').count()) ? await grid.locator('.pc.extra').innerText() : '';
+        return n > 12 && shown === 11 && extra === `+${n - 11} more`;
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+  expect(await page.locator('.board .prep').evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  await finish(request, orders);
+});
+
 test('TV board shows every ready order, however many', async ({ page, request }) => {
   const orders = [];
   for (let i = 0; i < 9; i++) orders.push(await paidOrder(request, 'ready'));

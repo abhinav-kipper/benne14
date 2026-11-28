@@ -51,6 +51,8 @@ section A are open.
 
 ## Done
 
+- 2026-11-28 — So customers wait for their number after a UPI payment: a dark band under the QR says "After paying, wait for your order number"; the QR card no longer shows the order number before payment; and while the QR is being fetched the screen no longer shows the "I've paid" button meant for the other way of paying. The TV shows up to twelve orders being made (smaller cards past six) before counting the rest.
+
 - 2026-11-28 — Audit of the day's six changes by a second reader: money, reports, stores, the kitchen undo and the shop screens hold. Fixed on the card/cash waiting screen: a cancel now goes by the server's answer (staff's Paid a moment earlier gives the customer their number instead of an empty screen), a cancel that can't reach the server keeps waiting and says so, and a Wi-Fi blip no longer covers the screen with "order at the counter".
 
 - 2026-11-28 — Packaging on takeaway orders: ₹15 per dish and ₹5 per coffee or tea, added by the server when the order is a takeaway, shown as its own line on the cart, the phone bill, the owner's order view, Reports and the CSVs. GST is charged on it; a discount code does not reduce it; dine-in has none. Each line of the order keeps what its packing cost, so no database change and past bills never move (`lib/pricing.ts`).

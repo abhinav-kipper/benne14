@@ -122,7 +122,7 @@ export function Upi({
   };
   const mm = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   return (
-    <div className="screen k-upi">
+    <div className="screen k-upi" data-token={order.token}>
       <div className="bar">
         <button className="back" onClick={() => drop(onOther)}>
           <span>
@@ -180,14 +180,20 @@ export function Upi({
         <div className="who">
           <div>
             <b>benne 14</b>
-            <small>Order {order.token} · UPI</small>
+            {/* no order number here: it is the customer's only once the payment is in */}
+            <small>Pay by UPI</small>
           </div>
           <span>₹{order.total}</span>
         </div>
       </div>
-      {auto ? (
+      {view === null ? (
+        // Still asking how this payment will be shown: no "I've paid" button and no instructions
+        // that might turn out to be for the other way of paying.
+        <div className="apps" data-testid="pay-loading">
+          One moment…
+        </div>
+      ) : auto ? (
         <>
-          <div className="apps">The amount is filled in. Nothing to tap after paying.</div>
           {trouble ? (
             <div className="waitline bad" data-testid="pay-trouble">
               {trouble === 'failed'
@@ -195,16 +201,30 @@ export function Upi({
                 : 'We received a payment we couldn’t match to this order. Please ask at the counter.'}
             </div>
           ) : (
-            <div className="waitline" data-testid="pay-waiting">
-              <i />
-              Waiting for your payment. Your order number comes up by itself.
+            // Customers pay on their phone and walk off: this is the one thing they must read.
+            <div className="stay" data-testid="pay-waiting">
+              <span className="n">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M5 4h14v16l-2.3-1.5L14.3 20 12 18.5 9.7 20l-2.4-1.5L5 20z" />
+                  <path d="M9 9h6M9 13h4" />
+                </svg>
+              </span>
+              <b>After paying, wait for your order number</b>
+              <span className="l2">It comes on this screen in a few seconds. Nothing to tap.</span>
             </div>
           )}
         </>
       ) : (
         <>
           <div className="apps">The amount is filled in. Pay in your app, then tap below.</div>
-          <button className="paidbtn" onClick={paid} disabled={claiming || view === null} data-testid="i-paid">
+          <button className="paidbtn" onClick={paid} disabled={claiming} data-testid="i-paid">
             <span>
               <b>{claiming ? 'Getting your order number…' : "I've paid"}</b>
               <span className="alt">Tap after paying</span>
@@ -217,9 +237,11 @@ export function Upi({
         <span>
           {mock
             ? 'Demo mode: no real money moves.'
-            : auto
-              ? 'Paid to benne 14 · confirmed automatically'
-              : 'Paid to benne 14 · counter confirms on the soundbox'}
+            : view === null
+              ? 'Paid to benne 14'
+              : auto
+                ? 'Paid to benne 14 · confirmed automatically'
+                : 'Paid to benne 14 · counter confirms on the soundbox'}
         </span>
         {mock && (
           <button className="sim" onClick={() => api.mockPay(order.id)} data-testid="simulate-paid">

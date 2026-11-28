@@ -254,7 +254,7 @@ test("UPI: customer taps I've paid, counter confirms on the soundbox", async ({ 
   await kiosk.getByTestId('continue-to-pay').click();
   await kiosk.getByTestId('pay-upi').click();
   await expect(kiosk.locator('.qrcard img')).toBeVisible();
-  const token = (await kiosk.locator('.qrcard .who small').textContent())!.match(/Order (\d+)/)![1];
+  const token = (await kiosk.locator('.k-upi').getAttribute('data-token'))!; // not shown to the customer before paying
 
   const kitchen = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await staff(kitchen);
@@ -288,7 +288,7 @@ test('UPI: cancelling at the kiosk clears it from the payment shelf', async ({ b
   await kiosk.getByTestId('takeaway').click(); // dine in / takeaway is asked in the cart
   await kiosk.getByTestId('continue-to-pay').click();
   await kiosk.getByTestId('pay-upi').click();
-  const token = (await kiosk.locator('.qrcard .who small').textContent())!.match(/Order (\d+)/)![1];
+  const token = (await kiosk.locator('.k-upi').getAttribute('data-token'))!; // not shown to the customer before paying
   const kitchen = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await staff(kitchen);
   await kitchen.goto('/kitchen');

@@ -65,8 +65,9 @@ test('kiosk: a QR for exactly this bill; the customer pays and the order number 
   // our own QR, drawn from the UPI ID Easebuzz gave this order; nothing to tap after paying
   await expect(page.getByTestId('gateway-qr').locator('svg')).toBeVisible();
   await expect(page.getByTestId('gateway-page')).toHaveCount(0);
-  await expect(page.getByTestId('pay-waiting')).toBeVisible();
+  await expect(page.getByTestId('pay-waiting')).toContainText('After paying, wait for your order number');
   await expect(page.getByTestId('i-paid')).toHaveCount(0);
+  await expect(page.locator('.k-upi .qrcard')).not.toContainText('Order'); // no order number before the payment is in
 
   const o = (await (await request.get('/api/orders?view=today')).json())[0];
   expect(o.status).toBe('pending_payment');
