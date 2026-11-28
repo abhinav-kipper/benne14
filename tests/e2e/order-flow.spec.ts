@@ -184,6 +184,7 @@ test('cash order waits for the counter before reaching the rail', async ({ brows
   await kitchen.goto('/kitchen');
   // the kitchen sees nothing of an unpaid order: no chit, and nowhere to say "paid"
   await expect(kitchen.getByTestId('pass')).toBeVisible();
+  await kitchen.waitForResponse((r) => r.url().endsWith('/api/orders') && r.ok()); // its list of orders has arrived
   await expect(kitchen.getByTestId(`chit-${token}`)).toHaveCount(0);
   await expect(kitchen.getByRole('button', { name: 'Paid' })).toHaveCount(0);
   await expect(kitchen.getByTestId('pass')).not.toContainText('Collect payment');
@@ -263,6 +264,7 @@ test("UPI: customer taps I've paid, the owner confirms on the soundbox", async (
   await staff(kitchen);
   await kitchen.goto('/kitchen');
   await expect(kitchen.getByTestId('pass')).toBeVisible();
+  await kitchen.waitForResponse((r) => r.url().endsWith('/api/orders') && r.ok()); // its list of orders has arrived
   await expect(kitchen.getByRole('button', { name: 'Paid' })).toHaveCount(0); // an open QR is not the kitchen's to confirm
 
   await kiosk.getByTestId('i-paid').click();
@@ -301,6 +303,7 @@ test('UPI: cancelling at the kiosk drops the open order; the kitchen never saw i
     (await (await kiosk.request.get('/api/orders')).json()).some((o: { token: string }) => o.token === token);
   await expect.poll(open).toBe(true);
   await expect(kitchen.getByTestId('pass')).toBeVisible();
+  await kitchen.waitForResponse((r) => r.url().endsWith('/api/orders') && r.ok()); // its list of orders has arrived
   await expect(kitchen.getByTestId(`chit-${token}`)).toHaveCount(0); // unpaid: the kitchen never sees it
   await kiosk.getByRole('button', { name: 'Cancel order' }).click();
   await expect.poll(open).toBe(false);

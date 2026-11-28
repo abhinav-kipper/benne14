@@ -1,6 +1,6 @@
 'use client';
 // Paying by card or cash at the counter, which is beside the kiosk. The kiosk waits here, with no
-// order number, until staff say the money is in ("Paid" on the kitchen screen or the owner app): only
+// order number, until staff say the money is in ("Paid" in the owner app): only
 // then does the customer get their number and the kitchen the order. Staff's "Cancel", the customer's
 // own, or a long silence drops the unpaid order instead.
 import { useCallback, useEffect, useRef, useState } from 'react';
