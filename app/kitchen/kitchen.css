@@ -305,10 +305,11 @@
   opacity: 0.45;
 }
 .chit .gv {
-  margin-top: 5px;
-  font-size: 17px;
+  margin-top: 4px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--ok);
+  white-space: nowrap;
 }
 .chit .go.all {
   animation: allgiven 1.4s ease-in-out infinite;

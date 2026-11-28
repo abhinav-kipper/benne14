@@ -39,25 +39,20 @@ const kitchen = async (page: Page) => {
   await page.goto('/kitchen');
 };
 
-test('TV board shows up to twelve orders being made, smaller past six, and counts the rest', async ({
-  page,
-  request,
-}) => {
+test('TV board shows up to twelve orders being made, and counts the rest', async ({ page, request }) => {
   const orders = [];
   for (let i = 0; i < 9; i++) orders.push(await paidOrder(request, 'new'));
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/board');
   const grid = page.getByTestId('board-prep');
-  await expect(grid).toHaveClass(/dense/, { timeout: 5000 });
-  for (const o of orders) await expect(page.getByTestId(`board-prep-${o.token}`)).toBeInViewport();
-  await expect(grid.locator('.pc.extra')).toHaveCount(0); // nine fit: nobody is behind a "+N more"
+  for (const o of orders) await expect(page.getByTestId(`board-prep-${o.token}`)).toBeInViewport({ timeout: 5000 });
   // nothing spills out of the column or over the Collected row
   expect(await page.locator('.board .prep').evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   // Past twelve the last tile counts the rest. Other tests share this board, so the numbers are
   // worked out from what is really being made right now.
   const making = async () =>
-    ((await (await request.get('/api/orders')).json()) as { status: string }[]).filter(
-      (o) => o.status === 'new' || o.status === 'cooking',
+    ((await (await request.get('/api/orders')).json()) as { status: string; given?: number[] }[]).filter(
+      (o) => (o.status === 'new' || o.status === 'cooking') && !(o.given ?? []).some((g) => g > 0),
     ).length;
   for (let i = 0; i < 12 && (await making()) < 14; i++) orders.push(await paidOrder(request, 'new'));
   await expect
@@ -73,6 +68,52 @@ test('TV board shows up to twelve orders being made, smaller past six, and count
     .toBe(true);
   expect(await page.locator('.board .prep').evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   await finish(request, orders);
+});
+
+test('TV board: many part-ready orders at once all fit, each marked, on any size of ticket', async ({
+  page,
+  request,
+}) => {
+  const made: { id: string; token: string }[] = [];
+  const part = async () => {
+    const o = await (
+      await request.post('/api/orders', {
+        data: {
+          key: `busy-part-${Date.now()}-${k++}`,
+          type: 'dine_in',
+          name: 'Bengaluru Venkataraman',
+          payMethod: 'cash',
+          lines: [
+            { itemId: 'filter-coffee', qty: 2, choices: {}, notes: [] },
+            { itemId: 'masala-dosa', qty: 1, choices: {}, notes: [] },
+          ],
+        },
+      })
+    ).json();
+    await request.post(`/api/orders/${o.id}/status`, { data: { to: 'new' }, headers: H });
+    await request.post(`/api/orders/${o.id}/given`, { data: { line: 0, count: 2 }, headers: H });
+    made.push(o);
+  };
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/board');
+  const fits = async () =>
+    expect(await page.getByTestId('board-ready').evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  for (const n of [3, 7, 14]) {
+    while (made.length < n) await part();
+    const last = made[made.length - 1];
+    await expect(page.getByTestId('board-hero')).toContainText(last.token, { timeout: 8000 }); // the latest change is the big one
+    await expect(page.getByTestId('board-hero')).toContainText('Part ready');
+    await expect(page.getByTestId('board-hero-lines')).toContainText('2 × Bengaluru Filter Coffee');
+    await expect(page.getByTestId('board-hero-lines')).toContainText('coming');
+    for (const o of made.slice(0, -1)) {
+      await expect(page.getByTestId(`board-ready-${o.token}`)).toBeInViewport();
+      await expect(page.getByTestId(`board-ready-${o.token}`)).toHaveAttribute('data-part', '1');
+    }
+    await fits();
+  }
+  for (const o of made)
+    for (const to of ['ready', 'handed_over'])
+      await request.post(`/api/orders/${o.id}/status`, { data: { to }, headers: H });
 });
 
 test('TV board shows every ready order, however many', async ({ page, request }) => {

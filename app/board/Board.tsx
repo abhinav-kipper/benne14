@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useMenu } from '@/components/Catalog';
 import { itemById, photoFor, type MenuItem } from '@/lib/menu';
-import { minutesSince } from '@/lib/orders';
+import { isPartReady, minutesSince, parts, readySince } from '@/lib/orders';
 import {
   useAutoReload,
   useAwake,
@@ -14,8 +14,8 @@ import {
 } from '@/lib/client';
 
 const PROMOS = ['ghee-podi-thatte-idli', 'ghee-podi-benne-dosa', 'medu-vada'];
-const PREP_MAX = 6; // orders being made, at full size
-const PREP_DENSE_MAX = 12; // past six the cards shrink, three across, so more customers find theirs
+const PREP_MAX = 12; // orders being made that fit the narrow column; past that the last tile says "+N more"
+const DONE_MAX = 5; // collected numbers that fit under it
 const MINI_MAX = 24; // ready orders shown besides the big one; past that the last tile says "+N"
 
 const Bell = () => (
@@ -23,6 +23,18 @@ const Bell = () => (
     <g fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round">
       <path d="M4 26h26M7 26a10 10 0 0 1 20 0M17 13v3M14 10h6" />
     </g>
+  </svg>
+);
+const Tick = () => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="3.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
   </svg>
 );
 const Flame = () => (
@@ -59,14 +71,16 @@ export default function Board() {
   }, []);
 
   const list = orders ?? [];
+  // To collect: orders that are ready, and orders with some dishes ready (part ready). The one that
+  // changed last is the big ticket, so each newly ready dish is announced with its list.
   const ready = list
-    .filter((o) => o.status === 'ready')
-    .sort((a, b) => (b.readyAt ?? '').localeCompare(a.readyAt ?? ''));
-  const prep = list.filter((o) => o.status === 'new' || o.status === 'cooking');
-  // Up to six at full size; up to twelve smaller; past that the last tile counts the rest.
-  const prepShown =
-    prep.length <= PREP_MAX ? prep.length : prep.length <= PREP_DENSE_MAX ? prep.length : PREP_DENSE_MAX - 1;
+    .filter((o) => o.status === 'ready' || isPartReady(o))
+    .sort((a, b) => readySince(b).localeCompare(readySince(a)));
+  // Being made: nothing to collect yet. An order is in one place only.
+  const prep = list.filter((o) => (o.status === 'new' || o.status === 'cooking') && !isPartReady(o));
+  const prepShown = prep.length <= PREP_MAX ? prep.length : PREP_MAX - 1;
   const hero = ready[0];
+  const heroParts = hero && isPartReady(hero) ? parts(hero) : null;
   // Everyone whose order is ready must find their number: the newest is big, the rest sit below and
   // get smaller as they grow in number (0: two large tickets, 1: up to 6, 2: up to 12, 3: up to 24).
   const rest = ready.slice(1);
@@ -109,21 +123,59 @@ export default function Board() {
         {hero ? (
           <div className="hero">
             {/* key on the token so the pop animation replays for every newly ready order */}
-            <div className="tkt pop" key={hero.id} data-testid="board-hero">
+            <div
+              className={`tkt pop ${heroParts ? 'part' : ''}`}
+              key={`${hero.id}:${heroParts ? heroParts.ready.length : 'all'}`}
+              data-testid="board-hero"
+            >
+              {heroParts && <div className="tag">Part ready</div>}
               <div className="num">{hero.token}</div>
               <div className="perf" />
               <div className="nm">{hero.customerName ?? (hero.type === 'dine_in' ? 'Table order' : 'Takeaway')}</div>
             </div>
             <div className="callout">
-              {hero.customerName ? (
+              {heroParts ? (
                 <>
-                  <b>{hero.customerName}</b>, your{' '}
+                  {hero.customerName ? (
+                    <>
+                      <b>{hero.customerName}</b>, part
+                    </>
+                  ) : (
+                    'Part'
+                  )}{' '}
+                  of your order is <b>ready</b>
+                  <div className="lines" data-testid="board-hero-lines">
+                    {heroParts.ready.map((l, i) => (
+                      <div key={`r${i}`}>
+                        <i>
+                          <Tick />
+                        </i>
+                        {l.qty} × {l.name}
+                      </div>
+                    ))}
+                    {heroParts.coming
+                      .slice(0, heroParts.ready.length + heroParts.coming.length > 5 ? 2 : 4)
+                      .map((l, i) => (
+                        <div className="wait" key={`c${i}`}>
+                          <i />
+                          {l.qty} × {l.name} · coming
+                        </div>
+                      ))}
+                  </div>
                 </>
               ) : (
-                'Your '
+                <>
+                  {hero.customerName ? (
+                    <>
+                      <b>{hero.customerName}</b>, your{' '}
+                    </>
+                  ) : (
+                    'Your '
+                  )}
+                  order is <b>ready!</b>
+                  <small>Please collect from the counter</small>
+                </>
               )}
-              order is <b>ready!</b>
-              <small>Please collect from the counter</small>
             </div>
           </div>
         ) : (
@@ -131,15 +183,40 @@ export default function Board() {
             Fresh orders are being made.<small>Ready order numbers appear here. Keep an eye on the screen.</small>
           </div>
         )}
-        <div className="more">
+        <div className={`more ${shown.some(isPartReady) ? 'hasparts' : ''}`}>
           {/* The same ticket as before (number, tear line with notches, name) at every size: only its scale changes. */}
-          {shown.map((o) => (
-            <div className="tkt" key={o.id} data-testid={`board-ready-${o.token}`}>
-              <div className="num">{o.token}</div>
-              <div className="perf" />
-              <div className="nm">{o.customerName ?? (o.type === 'dine_in' ? 'Table order' : 'Takeaway')}</div>
-            </div>
-          ))}
+          {shown.map((o) => {
+            const pr = isPartReady(o) ? parts(o) : null;
+            return (
+              <div
+                className={`tkt ${pr ? 'part' : ''}`}
+                key={o.id}
+                data-testid={`board-ready-${o.token}`}
+                data-part={pr ? '1' : undefined}
+              >
+                {pr && <div className="tag">Part</div>}
+                <div className="num">{o.token}</div>
+                <div className="perf" />
+                <div className="nm">{o.customerName ?? (o.type === 'dine_in' ? 'Table order' : 'Takeaway')}</div>
+                {pr && (
+                  <div className="got">
+                    <i>
+                      <Tick />
+                    </i>
+                    {/* room for the dish at the two larger sizes; a count when the tickets are small */}
+                    <span className="what">
+                      {pr.ready[0].qty} × {pr.ready[0].name}
+                      {pr.ready.length > 1 ? ` + ${pr.ready.length - 1} more ready` : ''}
+                    </span>
+                    <span className="count">
+                      {pr.ready.length} of {pr.ready.length + pr.coming.length} ready
+                    </span>
+                    {pr.ready.length === 1 && <small>· {pr.coming.length} more coming</small>}
+                  </div>
+                )}
+              </div>
+            );
+          })}
           {rest.length > MINI_MAX && (
             <div className="tkt extra">
               <div className="num">+{rest.length - MINI_MAX + 1}</div>
@@ -156,9 +233,8 @@ export default function Board() {
             <Flame />
           </span>
           <b>On the tawa</b>
-          <span className="sub">Being made</span>
         </div>
-        <div className={`grid ${prep.length > PREP_MAX ? 'dense' : ''}`} data-testid="board-prep">
+        <div className="grid" data-testid="board-prep">
           {prep.slice(0, prepShown).map((o) => {
             const m = minutesSince(o.paidAt ?? o.createdAt, now);
             const n = o.status === 'new' ? 1 : m >= 6 ? 3 : 2;
@@ -183,7 +259,7 @@ export default function Board() {
           {done.length === 0 ? (
             <span className="none">Collected orders show here</span>
           ) : (
-            done.map((o) => (
+            done.slice(0, DONE_MAX).map((o) => (
               <span className="dn" key={o.id}>
                 {o.token}
               </span>

@@ -3,7 +3,8 @@
   width: 1920px;
   height: 1080px;
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  /* Ready carries what to collect, so it gets most of the screen; being made needs a number and a name. */
+  grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr);
   grid-template-rows: 96px 1fr 150px;
   overflow: hidden;
   background: var(--bg);
@@ -237,7 +238,7 @@
   padding: 16px 30px 20px;
 }
 .board .prep {
-  padding: 40px 48px;
+  padding: 40px 32px;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -246,27 +247,31 @@
   background: rgba(209, 79, 43, 0.14);
   color: var(--chilli);
 }
+.board .prep .zh b {
+  font-size: 56px;
+  white-space: nowrap;
+}
 .board .grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 18px;
+  gap: 12px;
 }
 .board .pc {
-  height: 164px;
-  border-radius: 20px;
+  height: 104px;
+  border-radius: 14px;
   background: #ffffff;
   border: 1px solid var(--line);
   display: flex;
   align-items: center;
-  padding: 0 24px;
-  gap: 14px;
+  padding: 0 14px;
+  gap: 6px;
   min-width: 0;
   box-shadow: 0 8px 24px -16px rgba(60, 45, 20, 0.4);
 }
 .board .pc .num {
   font-family: var(--display);
   font-weight: 900;
-  font-size: 84px;
+  font-size: 56px;
   line-height: 0.8;
   color: var(--cream);
   white-space: nowrap;
@@ -275,12 +280,12 @@
 .board .pc .who {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   min-width: 0;
 }
 .board .pc .who b {
   font-family: var(--body);
-  font-size: 26px;
+  font-size: 19px;
   font-weight: 600;
   color: var(--cream-2);
   white-space: nowrap;
@@ -288,16 +293,16 @@
   text-overflow: ellipsis;
 }
 .board .pc .who.named .num {
-  font-size: 76px;
+  font-size: 50px;
 }
 .board .pc .dots {
   margin-left: auto;
   display: flex;
-  gap: 7px;
+  gap: 4px;
 }
 .board .pc .dots i {
-  width: 12px;
-  height: 12px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--s3);
 }
@@ -314,39 +319,176 @@
   justify-content: center;
   font-family: var(--display);
   font-weight: 900;
-  font-size: 60px;
+  font-size: 36px;
   color: var(--cream-3);
 }
-/* More than six being made: the same card, smaller and three across, so up to twelve fit. */
-.board .grid.dense {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+/* ---- Part ready: some dishes of an order can be collected while the rest is being made ---- */
+.board .tkt .tag {
+  position: absolute;
+  background: var(--benne-ink);
+  color: var(--benne);
+  font-family: var(--body);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
-.board .grid.dense .pc {
-  height: 120px;
-  border-radius: 16px;
-  padding: 0 16px;
-  gap: 8px;
+.board .hero .tkt .tag {
+  left: 50%;
+  top: -16px;
+  transform: translateX(-50%);
+  font-size: 18px;
+  padding: 6px 14px;
+  border-radius: 8px;
 }
-.board .grid.dense .pc .num,
-.board .grid.dense .pc .who.named .num {
-  font-size: 58px;
-}
-.board .grid.dense .pc .who {
+.board .callout .lines {
+  margin-top: 16px;
+  display: grid;
   gap: 6px;
+  font-family: var(--body);
 }
-.board .grid.dense .pc .who b {
-  font-size: 20px;
+.board .callout .lines div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--cream);
 }
-.board .grid.dense .pc .dots {
-  gap: 5px;
+.board .callout .lines div.wait {
+  color: var(--cream-3);
+  font-weight: 500;
 }
-.board .grid.dense .pc .dots i {
-  width: 9px;
-  height: 9px;
+.board .callout .lines i,
+.board .more .got i {
+  border-radius: 50%;
+  background: var(--leaf);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
 }
-.board .grid.dense .pc.extra {
-  font-size: 40px;
+.board .callout .lines i {
+  width: 26px;
+  height: 26px;
+}
+.board .callout .lines i svg {
+  width: 16px;
+  height: 16px;
+}
+.board .callout .lines div.wait i {
+  background: none;
+  border: 2.5px dashed var(--cream-3);
+}
+/* The small tickets. While any of them is part ready, every ticket keeps room for the one line
+   under the name (--g), so a row stays level and the notches stay on the tear line. */
+.board .more {
+  --g: 44px;
+  --gf: 22px;
+}
+.board .ready:not(.t0) .more {
+  --g: calc(var(--u) * 4.6);
+  --gf: calc(var(--u) * 3);
+}
+.board .more.hasparts .tkt {
+  padding-bottom: var(--g);
+}
+.board .more.hasparts .tkt::before,
+.board .more.hasparts .tkt::after {
+  bottom: calc(70px + var(--g));
+}
+.board .ready:not(.t0) .more.hasparts .tkt::before,
+.board .ready:not(.t0) .more.hasparts .tkt::after {
+  bottom: calc(var(--u) * 7 + var(--g));
+}
+.board .more .tkt .tag {
+  right: 14px;
+  top: 14px;
+  font-size: 15px;
+  padding: 4px 9px;
+  border-radius: 6px;
+}
+.board .ready.t2 .more .tkt .tag,
+.board .ready.t3 .more .tkt .tag {
+  right: 8px;
+  top: 8px;
+  font-size: 11px;
+  padding: 3px 6px;
+  border-radius: 4px;
+}
+.board .more .got {
+  position: absolute;
+  left: 30px;
+  right: 16px;
+  bottom: 14px;
+  height: calc(var(--g) - 10px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--body);
+  font-weight: 700;
+  font-size: var(--gf);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.board .ready:not(.t0) .more .got {
+  left: calc(var(--u) * 3);
+  right: calc(var(--u) * 1.6);
+  bottom: calc(var(--u) * 1.6);
+  height: calc(var(--g) - var(--u) * 1.2);
+}
+.board .more .got i {
+  width: calc(var(--gf) * 1.05);
+  height: calc(var(--gf) * 1.05);
+}
+.board .more .got i svg {
+  width: 60%;
+  height: 60%;
+}
+.board .more .got .what {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.board .more .got small {
+  font-weight: 500;
+  font-size: 0.82em;
+  color: var(--cream-2);
+}
+/* Small tickets have no room for another row: the count sits on the name's own line, at its right. */
+.board .ready.t2 .more,
+.board .ready.t3 .more {
+  --g: 0px;
+  --gf: calc(var(--u) * 2.6);
+}
+.board .ready.t2 .more .got,
+.board .ready.t3 .more .got {
+  left: auto;
+  right: calc(var(--u) * 2.4);
+  bottom: calc(var(--u) * 2);
+  height: calc(var(--u) * 3.4);
+  gap: calc(var(--u) * 0.8);
+}
+.board .ready.t2 .more .tkt.part .nm,
+.board .ready.t3 .more .tkt.part .nm {
+  padding-right: calc(var(--u) * 19);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* small tickets: "1 of 3 ready" in place of the dish */
+.board .more .got .count {
+  display: none;
+}
+.board .ready.t2 .more .got .what,
+.board .ready.t3 .more .got .what,
+.board .ready.t2 .more .got small,
+.board .ready.t3 .more .got small {
+  display: none;
+}
+.board .ready.t2 .more .got .count,
+.board .ready.t3 .more .got .count {
+  display: inline;
 }
 .board .promo {
   grid-column: 1/3;
