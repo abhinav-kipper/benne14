@@ -8,12 +8,12 @@ import { pushToAll } from './push';
 import { ownerPin, paymentMode } from './server';
 import { SHOP } from './shop';
 import type { Store } from './store';
-import { alertChanges, problems, worthAPush } from './system';
+import { alertChanges, problems, worthAPush, isNote } from './system';
 import { isTestMode } from './testmode';
 import { BUILD_ID } from './version';
 
 export async function systemReport(store: Store) {
-  const [devices, errors, applied, events, alerts, subs] = await Promise.all([
+  const [devices, logged, applied, events, alerts, subs] = await Promise.all([
     store.listDevices(),
     store.listErrors(40),
     store.appliedMigrations(),
@@ -21,6 +21,7 @@ export async function systemReport(store: Store) {
     store.listAlerts(30),
     store.listSubs(),
   ]);
+  const errors = logged.filter((e) => !isNote(e)); // what a screen says about itself is not an error
   const now = Date.now();
   const hour = istHour(new Date(now).toISOString());
   const missing = MIGRATIONS.filter((m) => !applied.includes(m) && (applied.length > 0 || m >= '0004'));

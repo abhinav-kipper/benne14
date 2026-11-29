@@ -2,7 +2,7 @@
 // whether money or the kitchen is stuck, and how big the database is. Pure, so it can be tested
 // without a clock or a database. The plain-language page for the shop is lib/system.ts.
 import { minutesSince, type Order } from './orders';
-import type { Device, ErrorEntry, Problem } from './system';
+import { NOTE, isNote, type Device, type ErrorEntry, type Problem } from './system';
 
 export interface Timing {
   at: string;
@@ -56,6 +56,7 @@ export interface TechReport {
   migrations: { applied: number; missing: string[] };
   speed: Speed[]; // last 24 hours
   errors: ErrorGroup[]; // most frequent first
+  notes: ScreenNote[]; // what each screen last said about itself, newest first
   money: { upiOpen: number; counterWaiting: number; oldestMin: number };
   kitchen: { waiting: number; unstarted: number; readyMedianMin: number | null; readyWorstMin: number | null };
   ordersToday: number;
@@ -87,10 +88,33 @@ export function speeds(timings: Timing[], now: number, hours = 24): Speed[] {
     .sort((a, b) => a.op.localeCompare(b.op));
 }
 
+// What a screen says about itself (its browser, a challenge from the host): the latest of each kind
+// from each device. `errors` is newest first, as the store lists it.
+export interface ScreenNote {
+  at: string;
+  source: string;
+  device: string | null;
+  what: string;
+  detail: string | null;
+}
+export function screenNotes(errors: ErrorEntry[]): ScreenNote[] {
+  const seen = new Set<string>();
+  const out: ScreenNote[] = [];
+  for (const e of errors) {
+    if (!isNote(e)) continue;
+    const key = `${e.source}\n${e.device ?? ''}\n${e.message}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ at: e.at, source: e.source, device: e.device, what: e.message.slice(NOTE.length), detail: e.detail });
+  }
+  return out;
+}
+
 // The same message from the same place is one line with a count, not two hundred lines.
 export function groupErrors(errors: ErrorEntry[]): ErrorGroup[] {
   const by = new Map<string, ErrorGroup>();
   for (const e of errors) {
+    if (isNote(e)) continue; // listed on their own, never as something that went wrong
     const key = `${e.source}\n${e.message}`;
     const g = by.get(key);
     if (!g) {
@@ -190,6 +214,13 @@ export function reportText(r: TechReport): string {
     if (e.detail) for (const l of e.detail.split('\n').slice(0, 6)) line(`  | ${l.trim()}`);
   }
   if (!r.errors.length) line('- none');
+  line();
+  line(`SCREEN DETAILS (${r.notes.length}; what each screen last said about itself)`);
+  for (const n of r.notes) {
+    line(`- ${n.source} ${n.device ?? '-'} · ${n.what} · ${n.at}`);
+    if (n.detail) for (const l of n.detail.split('\n').slice(0, 20)) line(`  | ${l.trim()}`);
+  }
+  if (!r.notes.length) line('- none yet (a screen reports a few seconds after it loads)');
   line();
   line(`DATABASE ${dbSize(r.db)}${r.db.firstOrder ? ` · first order ${r.db.firstOrder}` : ''}`);
   for (const [t, n] of Object.entries(r.db.rows)) line(`- ${t}: ${n} rows`);

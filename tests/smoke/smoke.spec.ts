@@ -7,6 +7,7 @@ import { expect, test } from '@playwright/test';
 // leaves a kiosk, a kitchen screen, a TV and an owner's phone "on another device" in the owner app.
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/beat', (r) => r.fulfill({ json: { ok: true } }));
+  await page.route('**/api/log', (r) => r.fulfill({ json: { ok: true } }));
 });
 
 test('health: database reachable, staff PIN set', async ({ request }) => {

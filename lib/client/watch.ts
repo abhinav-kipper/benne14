@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { BEAT_MS } from '../system';
 import { BUILD_ID } from '../version';
-import { timeLimit } from './http';
+import { net, timeLimit } from './http';
 import { usePoll } from './poll';
 
 const DEVICE_KEY = 'benne14.device';
@@ -16,10 +16,12 @@ export const SCREEN_PATH: Record<string, string> = {
   board: '/board',
   owner: '/admin',
 };
+let freshDevice = false; // this page load had to make a new id: the browser kept nothing from before
 function deviceId(): string | null {
   try {
     let id = localStorage.getItem(DEVICE_KEY);
     if (!id || !/^[a-z0-9]{8,24}$/.test(id)) {
+      freshDevice = true;
       id =
         Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => (b % 36).toString(36)).join('') +
         Date.now().toString(36);
@@ -56,21 +58,107 @@ export function reportError(source: 'kiosk' | 'kitchen' | 'board' | 'owner' | 'b
   }
 }
 
+// A note from a screen about itself, kept with the error reports but marked so it is never counted
+// as one (lib/system.ts NOTE). Never throws, never waits.
+function sendNote(kind: string, what: string, detail: string) {
+  try {
+    void fetch('/api/log', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        source: kind,
+        message: `NOTE: ${what}`,
+        detail: detail.slice(0, 2000),
+        build: BUILD_ID,
+        device: deviceId(),
+      }),
+    }).catch(() => {});
+  } catch {
+    // telling us about the browser must never be what breaks the screen
+  }
+}
+
+// What this browser is, in the terms that decide whether a shop screen works: can it keep a cookie
+// and its storage between restarts, is its clock right, does it say a program is driving it, how big
+// is the screen, what does it know about its connection. Read once, a few seconds after the page loads.
+const SEEN_COOKIE = 'b14seen';
+export function browserDetails(now = Date.now()): string {
+  const lines: string[] = [];
+  const say = (k: string, v: unknown) => lines.push(`${k}: ${String(v)}`);
+  try {
+    const nav = navigator as Navigator & {
+      connection?: { effectiveType?: string; type?: string; downlink?: number; rtt?: number; saveData?: boolean };
+      deviceMemory?: number;
+      wakeLock?: unknown;
+    };
+    say('browser', nav.userAgent);
+    say('says a program drives it', nav.webdriver ? 'YES' : 'no');
+    const had = /(?:^|; )b14seen=(\d+)/.exec(document.cookie);
+    say('cookies', nav.cookieEnabled ? 'on' : 'OFF');
+    say(
+      'cookie from an earlier visit',
+      had ? `yes, first ${new Date(Number(had[1])).toISOString()}` : 'NO (first visit, or cookies are wiped)',
+    );
+    if (!had) document.cookie = `${SEEN_COOKIE}=${now}; max-age=31536000; path=/; samesite=lax`;
+    say('storage from an earlier visit', freshDevice ? 'NO (first visit, or storage is wiped)' : 'yes');
+    say('clock', net.skewMs == null ? 'not compared yet' : `${Math.round(net.skewMs / 1000)} s from the server's`);
+    say('time zone', Intl.DateTimeFormat().resolvedOptions().timeZone);
+    say(
+      'screen',
+      `${screen.width}x${screen.height}, page ${window.innerWidth}x${window.innerHeight}, pixel ratio ${window.devicePixelRatio}`,
+    );
+    say('WebAssembly', typeof WebAssembly === 'object' ? 'yes' : 'NO');
+    say('wake lock', nav.wakeLock ? 'supported' : 'not supported');
+    const c = nav.connection;
+    say(
+      'connection',
+      c
+        ? `${c.type ?? '?'} / ${c.effectiveType ?? '?'}, ${c.downlink ?? '?'} Mbit/s, ${c.rtt ?? '?'} ms${c.saveData ? ', data saver' : ''}`
+        : 'not told',
+    );
+    say('online now', nav.onLine ? 'yes' : 'no');
+    say('processor threads', nav.hardwareConcurrency ?? '?');
+    say('memory', nav.deviceMemory ? `${nav.deviceMemory} GB` : 'not told');
+    say('language', nav.language);
+    say('host challenges so far', net.challenged);
+  } catch (e) {
+    say('could not read everything', e instanceof Error ? e.message : String(e));
+  }
+  return lines.join('\n');
+}
+const DETAILS_AFTER_MS = 8000; // after the first answers are in, so the clock has been compared
+
 // One line per screen: say "I'm here" every half minute (which screen, what it is showing, its
 // version) and report any error the screen did not handle itself.
 export function useWatch(kind: 'kiosk' | 'kitchen' | 'board' | 'owner', screen = '') {
   const showing = useRef(screen);
   showing.current = screen;
+  const toldChallenges = useRef(0);
   usePoll(async () => {
     const id = deviceId();
     if (!id) return;
-    await fetch('/api/beat', {
+    const r = await fetch('/api/beat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, kind, screen: showing.current, build: BUILD_ID }),
       signal: timeLimit(8000),
-    }).catch(() => {});
+    }).catch(() => null);
+    // The host challenged some of this screen's requests: say so once a request gets through again.
+    if (r?.ok && net.challenged > toldChallenges.current) {
+      toldChallenges.current = net.challenged;
+      sendNote(
+        kind,
+        'challenged by the host',
+        `${net.challenged} of this screen's requests were answered with the host's "verify your browser" page since it loaded; the last at ${new Date(net.lastChallenge).toISOString()}`,
+      );
+    }
   }, BEAT_MS);
+  // once per page load: what this browser is
+  useEffect(() => {
+    const t = setTimeout(() => sendNote(kind, 'browser', browserDetails()), DETAILS_AFTER_MS);
+    return () => clearTimeout(t);
+  }, [kind]);
   useEffect(() => {
     try {
       localStorage.setItem(SCREEN_KEY, kind);

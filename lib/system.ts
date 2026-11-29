@@ -14,6 +14,11 @@ export interface Device {
   seenAt: string;
   shop: boolean; // the owner said this is the shop's own kiosk, kitchen tablet or TV (one of each)
 }
+// A screen may also file a note about itself (which browser it is, that the host challenged its
+// requests): the same record as an error, marked so it is never counted or shown as one.
+export const NOTE = 'NOTE: ';
+export const isNote = (e: { message: string }) => e.message.startsWith(NOTE);
+
 export interface ErrorEntry {
   at: string;
   source: ErrorSource;
