@@ -12,6 +12,7 @@ export class ApiError extends Error {
 // No request waits forever: on a weak connection a hung request would leave "Placing your order…"
 // on screen with no way out. A timeout fails like any lost connection, and every write can be retried.
 const TIMEOUT_MS = 12_000;
+const NOT_JSON = Symbol('not json');
 // AbortSignal.timeout() where the browser has it; a plain timer on an older tablet that does not,
 // where calling it would throw and every request would look like "no internet".
 export function timeLimit(ms: number): AbortSignal {
@@ -19,6 +20,36 @@ export function timeLimit(ms: number): AbortSignal {
   const c = new AbortController();
   setTimeout(() => c.abort(), ms);
   return c.signal;
+}
+// What a screen says when the answer was not the shop's server's: the same as for a lost connection.
+const FOREIGN = 'No internet. Try again.';
+const foreign = () => new ApiError(FOREIGN, 502);
+
+// For the lists the screens draw: an answer of the wrong shape is refused here, where it is a failed
+// request, and not left to crash the screen that tries to draw it.
+export async function callList<T>(url: string, init?: RequestInit & { timeoutMs?: number }): Promise<T[]> {
+  const body = await call<unknown>(url, init);
+  if (!Array.isArray(body)) throw foreign();
+  return body as T[];
+}
+// For an order: it must look like one. A stray JSON answer read as an order has no "waiting for
+// payment" status, and the kiosk would take that for "paid".
+const looksLikeOrder = (o: unknown) =>
+  !!o &&
+  typeof o === 'object' &&
+  typeof (o as { id?: unknown }).id === 'string' &&
+  typeof (o as { status?: unknown }).status === 'string';
+export async function callOrder<T>(url: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
+  const body = await call<unknown>(url, init);
+  if (!looksLikeOrder(body)) throw foreign();
+  return body as T;
+}
+// The gateway's "is it paid yet?": an order inside, and a state.
+export async function callPayCheck<T>(url: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
+  const body = await call<{ order?: unknown; state?: unknown }>(url, init);
+  if (!body || typeof body !== 'object' || !looksLikeOrder(body.order) || typeof body.state !== 'string')
+    throw foreign();
+  return body as T;
 }
 export async function call<T>(url: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
   const { timeoutMs, ...rest } = init ?? {};
@@ -28,7 +59,14 @@ export async function call<T>(url: string, init?: RequestInit & { timeoutMs?: nu
     cache: 'no-store',
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
   });
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError((body as { error?: string }).error ?? `HTTP ${r.status}`, r.status);
+  // Not JSON at all: on a failing connection something in between (a router's "no internet" page,
+  // a sign-in page, a TV box's own offline screen) can answer 200 with a page of its own. That is
+  // not the shop's server speaking, and must fail like a lost connection, never pass as an answer.
+  const body = await r.json().catch(() => NOT_JSON);
+  // An error the server did not write (a page, with any status) is not its word either: a stray
+  // "404" must not read as "no such order", nor a stray "401" as "the PIN was changed".
+  if (body === NOT_JSON)
+    throw r.ok || r.status === 404 || r.status === 401 ? foreign() : new ApiError(`HTTP ${r.status}`, r.status);
+  if (!r.ok) throw new ApiError((body as { error?: string } | null)?.error ?? `HTTP ${r.status}`, r.status);
   return body as T;
 }

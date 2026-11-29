@@ -3,6 +3,12 @@ import { expect, test } from '@playwright/test';
 // Smoke checks for a deployed site (a Vercel preview or production). READ-ONLY: nothing here places,
 // changes or cancels an order, so it is safe to point at the live shop. Run: SMOKE_URL=https://… npm run smoke
 
+// A check is not one of the shop's screens: its pages must not sign in as one, or every deploy
+// leaves a kiosk, a kitchen screen, a TV and an owner's phone "on another device" in the owner app.
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/beat', (r) => r.fulfill({ json: { ok: true } }));
+});
+
 test('health: database reachable, staff PIN set', async ({ request }) => {
   const r = await request.get('/api/health');
   const h = await r.json();
