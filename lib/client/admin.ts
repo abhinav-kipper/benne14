@@ -5,7 +5,7 @@ import type { TechReport } from '../tech';
 import type { CustomItem, Overrides } from '../menu';
 import type { AdminEvent, Order, OrderEvent } from '../orders';
 import type { Summary } from '../reports';
-import { ApiError, call } from './http';
+import { ApiError, call, callList } from './http';
 
 const pinHeader = (pin: string) => ({ 'x-staff-pin': pin });
 export interface Report {
@@ -30,7 +30,7 @@ export const admin = {
   report: (pin: string, from: string, to: string) =>
     call<Report>(`/api/admin/report?from=${from}&to=${to}`, { headers: pinHeader(pin) }),
   events: (pin: string) => call<AdminEvent[]>('/api/admin/events', { headers: pinHeader(pin) }),
-  ordersOn: (pin: string, day: string) => call<Order[]>(`/api/admin/orders?day=${day}`, { headers: pinHeader(pin) }),
+  ordersOn: (pin: string, day: string) => callList<Order>(`/api/admin/orders?day=${day}`, { headers: pinHeader(pin) }),
   orderEvents: (pin: string, id: string) =>
     call<OrderEvent[]>(`/api/admin/orders/${id}/events`, { headers: pinHeader(pin) }),
   // One request per edit: the dish's fields and any extras' prices save together or not at all.

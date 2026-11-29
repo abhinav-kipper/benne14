@@ -3,7 +3,7 @@ import type { DiscountRule, KioskSettings } from '../discounts';
 import type { CartLine } from '../pricing';
 import type { Overrides } from '../menu';
 import type { Order, OrderStatus, OrderType, PayMethod } from '../orders';
-import { call } from './http';
+import { call, callList } from './http';
 
 // direct: the shop's own QR, staff confirm (only when no gateway is set up). page: the gateway's
 // payment page in a frame. qr: a QR drawn from the gateway's UPI link; those two confirm by
@@ -52,9 +52,9 @@ export const api = {
       body: JSON.stringify({ code, lines }),
     }),
   order: (id: string) => call<Order>(`/api/orders/${id}`),
-  live: () => call<Order[]>('/api/orders'),
-  today: () => call<Order[]>('/api/orders?view=today'),
-  collected: () => call<{ id: string; token: string; auto?: boolean }[]>('/api/orders?view=collected'),
+  live: () => callList<Order>('/api/orders'),
+  today: () => callList<Order>('/api/orders?view=today'),
+  collected: () => callList<{ id: string; token: string; auto?: boolean }>('/api/orders?view=collected'),
   menu: () => call<Overrides>('/api/menu'),
   checkPin: (pin: string, who: 'staff' | 'owner' = 'staff') =>
     call<{ ok: true }>(`/api/staff${who === 'owner' ? '?for=owner' : ''}`, {
