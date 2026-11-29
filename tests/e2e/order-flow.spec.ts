@@ -1113,3 +1113,51 @@ test('a dish ticked by mistake on a one-dish order: Undo takes the order off the
   await expect(page.getByTestId(`ln-${o.token}-0`)).not.toHaveClass(/given/);
   await tv.close();
 });
+
+// On a tablet that scales the design by an odd factor, the drifting photos once showed a one-pixel
+// line under the outer columns of the wall. Checked on the pixels themselves, at two such sizes.
+test('start screen: no hairline under the photo wall on screens that scale the design', async ({ browser }) => {
+  for (const [width, height, deviceScaleFactor] of [
+    [800, 1180, 1.25],
+    [810, 1250, 1.7],
+  ]) {
+    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor });
+    const page = await ctx.newPage();
+    await page.goto('/kiosk');
+    const wall = page.locator('.k-home .mosaic');
+    await expect(wall).toBeVisible();
+    let worst = 0;
+    for (let look = 0; look < 4; look++) {
+      await page.waitForTimeout(600); // the photos drift: look at more than one moment
+      const box = (await wall.boundingBox())!;
+      const shot = await page.screenshot({
+        clip: { x: box.x, y: box.y + box.height - 6, width: box.width, height: 12 },
+      });
+      // how many pixels in the worst row around the wall's bottom edge are not the page's colour
+      const offColour = await page.evaluate(async (b64) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = img.width;
+        c.height = img.height;
+        const g = c.getContext('2d')!;
+        g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height).data;
+        let max = 0;
+        for (let y = 0; y < c.height; y++) {
+          let bad = 0;
+          for (let x = 0; x < c.width; x++) {
+            const i = (y * c.width + x) * 4;
+            if (Math.abs(d[i] - 251) + Math.abs(d[i + 1] - 247) + Math.abs(d[i + 2] - 239) > 24) bad++;
+          }
+          max = Math.max(max, bad);
+        }
+        return max;
+      }, shot.toString('base64'));
+      worst = Math.max(worst, offColour);
+    }
+    expect(worst, `${width}x${height} at ${deviceScaleFactor}`).toBe(0);
+    await ctx.close();
+  }
+});
