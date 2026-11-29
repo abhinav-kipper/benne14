@@ -7,6 +7,7 @@ import {
   isPartReady,
   istDay,
   parts,
+  billShare,
   counterNote,
   AUTO_COLLECT_MIN,
   dueForCollection,
@@ -64,6 +65,16 @@ describe('kitchen ticks', () => {
     expect(card.tag).toBe('pay-abc');
     expect(counterNote({ id: 'x', payMethod: 'cash', total: 89, itemCount: 1 }).body).toContain('1 item waiting');
     expect(counterNote({ id: 'x', payMethod: 'upi', total: 89, itemCount: 1 }).body).toContain('soundbox');
+  });
+  it('makes the bill link and a WhatsApp message carrying it, with no number chosen', () => {
+    const b = billShare(
+      { id: '14d27fd0-9e5f-4617-aacb-e2a0bea545e8', token: '28', total: 177 },
+      'https://shop.example/',
+    );
+    expect(b.link).toBe('https://shop.example/r/14d27fd0-9e5f-4617-aacb-e2a0bea545e8');
+    expect(b.text).toBe(`Your bill from Benne 14: order 28, ₹177. ${b.link}`);
+    expect(b.whatsapp.startsWith('https://wa.me/?text=')).toBe(true);
+    expect(decodeURIComponent(b.whatsapp.split('text=')[1])).toBe(b.text);
   });
   it('splits an order into what can be collected and what is coming', () => {
     const o = (given: unknown, status: Order['status'] = 'cooking') =>

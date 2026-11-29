@@ -1904,6 +1904,61 @@ test('a dish given its own extras while a customer is paying: they keep their pi
   expect(mine.lines[0].notes).toEqual([]);
 });
 
+test('a customer asks for their bill later: the owner finds the order, shows its QR or sends it on WhatsApp', async ({
+  page,
+  request,
+}) => {
+  const o = await (await order(request, 'masala-tea')).json();
+  await request.post(`/api/orders/${o.id}/status`, { data: { to: 'new' }, headers: H });
+  const unpaid = await (await order(request, 'masala-tea')).json(); // still waiting at the counter
+  await owner(page);
+  await page.getByTestId('tab-orders').click();
+  await page.getByTestId(`ord-${o.token}`).click();
+  const share = page.getByTestId('share-bill');
+  await expect(share).toBeVisible();
+  // the QR leads to this order's bill page, and is a real picture
+  await page.getByTestId('share-qr').click();
+  const qr = share.locator('img');
+  await expect(qr).toBeVisible();
+  expect(decodeURIComponent((await qr.getAttribute('src'))!)).toMatch(new RegExp(`/r/${o.id}$`));
+  await expect.poll(() => qr.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+  // WhatsApp opens with the message typed; the owner picks who gets it
+  const wa = (await page.getByTestId('share-whatsapp').getAttribute('href'))!;
+  expect(wa.startsWith('https://wa.me/?text=')).toBe(true);
+  const text = decodeURIComponent(wa.split('text=')[1]);
+  expect(text).toContain(`order ${o.token}, ₹${o.total}`);
+  expect(text).toMatch(new RegExp(`/r/${o.id}$`));
+  expect((await request.get(`/r/${o.id}`)).ok()).toBe(true); // and that page opens
+  await page.getByRole('button', { name: 'Close' }).click();
+  // an order nobody paid has no bill to give
+  await page.getByTestId(`ord-${unpaid.token}`).click();
+  await expect(page.getByTestId('order-sheet')).toBeVisible();
+  await expect(page.getByTestId('share-bill')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close' }).click();
+
+  // an earlier day: nothing was sold yesterday on this server; today comes back with one tap
+  const day = (back: number) => new Date(Date.now() + 5.5 * 3600_000 - back * 86_400_000).toISOString().slice(0, 10);
+  await page.getByTestId('orders-day').fill(day(1));
+  await expect(page.locator('.olist')).toContainText('Nothing here');
+  await expect(page.getByTestId(`ord-${o.token}`)).toHaveCount(0);
+  await page.getByTestId('orders-today').click();
+  await expect(page.getByTestId(`ord-${o.token}`)).toBeVisible();
+
+  // the list of a day: owner PIN, a real date, not the future
+  const on = (d: string, headers: Record<string, string> = H) => request.get(`/api/admin/orders?day=${d}`, { headers });
+  expect((await on(day(0), { 'x-staff-pin': STAFF_PIN, 'x-forwarded-for': '10.9.8.71' })).status()).toBe(401); // its own address: wrong PINs are counted
+  expect((await on('yesterday')).status()).toBe(400);
+  expect((await on('2026-02-31')).status()).toBe(400);
+  expect((await on(day(-1))).status()).toBe(400);
+  const list = await (await on(day(0))).json();
+  expect(list.some((x: { id: string }) => x.id === o.id)).toBe(true);
+  expect(await (await on(day(1))).json()).toEqual([]);
+  // tidy up
+  await request.post(`/api/orders/${unpaid.id}/status`, { data: { to: 'cancelled' }, headers: H });
+  for (const to of ['cooking', 'ready', 'handed_over'])
+    await request.post(`/api/orders/${o.id}/status`, { data: { to }, headers: H });
+});
+
 test('only the owner can say an order is paid: the kitchen’s PIN is refused, and an open UPI QR takes two taps', async ({
   page,
   request,

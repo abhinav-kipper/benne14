@@ -1,13 +1,36 @@
 'use client';
-// Today's orders, and one order's sheet: bill, timeline, Paid / Cancel / recorded refund.
+// Today's orders (or an earlier day's), and one order's sheet: bill, timeline, Paid / Cancel /
+// recorded refund, and the bill to hand to a customer who asks later (QR or WhatsApp).
 import { useEffect, useState } from 'react';
 import { admin, api, ApiError, useTodayOrders } from '@/lib/client';
-import { counts, type Order, type OrderEvent } from '@/lib/orders';
+import { billShare, counts, isPaid, istDay, type Order, type OrderEvent } from '@/lib/orders';
 import { packagingOf } from '@/lib/pricing';
 import { Bar, PAY, STATUS, inr, inr2, time, type Ctx } from './shared';
 
 export function Orders(p: Ctx & { refreshLive: () => void }) {
-  const all = useTodayOrders(true, 5000) ?? [];
+  const today = istDay();
+  const [day, setDay] = useState(today); // an earlier day: to find an order someone comes back about
+  const past = day !== today;
+  const live = useTodayOrders(true, 5000) ?? [];
+  const [old, setOld] = useState<{ day: string; orders: Order[] | null; err?: string }>({ day: '', orders: null });
+  useEffect(() => {
+    if (!past) return;
+    let on = true;
+    setOld({ day, orders: null });
+    admin
+      .ordersOn(p.pin, day)
+      .then((orders) => on && setOld({ day, orders }))
+      .catch((e) => {
+        p.onAuthError(e);
+        if (on) setOld({ day, orders: [], err: e instanceof ApiError ? e.message : 'No internet. Try again.' });
+      });
+    return () => {
+      on = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the day changes
+  }, [day, past]);
+  const all = past ? (old.day === day ? (old.orders ?? []) : []) : live;
+  const loading = past && (old.day !== day || old.orders === null);
   const [fresh, setFresh] = useState<Record<string, Order>>({}); // results of this screen's own actions, until the next poll
   const list = all.map((o) => (fresh[o.id] && fresh[o.id].updatedAt >= o.updatedAt ? fresh[o.id] : o));
   const [filter, setFilter] = useState<'all' | 'confirm' | 'cancelled'>('all');
@@ -25,12 +48,33 @@ export function Orders(p: Ctx & { refreshLive: () => void }) {
       <Bar
         right={
           <>
-            <b>Today</b>
+            <b>{past ? dayName(day) : 'Today'}</b>
             {counted.length} paid orders
           </>
         }
       />
       <div className="h1">Orders</div>
+      <label className="daypick">
+        <span>{past ? dayName(day) : 'Today'}</span>
+        <input
+          type="date"
+          value={day}
+          max={today}
+          onChange={(e) => {
+            setOpen(null);
+            setDay(e.target.value && e.target.value <= today ? e.target.value : today);
+          }}
+          aria-label="Day"
+          data-testid="orders-day"
+        />
+        {past ? (
+          <button onClick={() => setDay(today)} data-testid="orders-today">
+            Back to today
+          </button>
+        ) : (
+          <em>Earlier day</em>
+        )}
+      </label>
       <div className="filters">
         <button className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>
           All
@@ -47,7 +91,9 @@ export function Orders(p: Ctx & { refreshLive: () => void }) {
         </button>
       </div>
       <div className="olist">
-        {shown.length === 0 && <div className="none">Nothing here.</div>}
+        {shown.length === 0 && (
+          <div className="none">{loading ? 'Loading…' : (past && old.err) || 'Nothing here.'}</div>
+        )}
         {shown.map((o) => {
           const [label, cls] = o.refundedAt ? ['Refunded', 'refund'] : STATUS[o.status];
           return (
@@ -95,6 +141,15 @@ export function Orders(p: Ctx & { refreshLive: () => void }) {
   );
 }
 
+// "Fri 27 Nov" for a day given as YYYY-MM-DD.
+const dayName = (day: string) =>
+  new Date(`${day}T12:00:00+05:30`).toLocaleDateString('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'Asia/Kolkata',
+  });
+
 // How a change of state reads in an order's history.
 const MOVES: Record<string, string> = {
   'pending_payment>awaiting_cash': 'Customer tapped "I\'ve paid"',
@@ -120,6 +175,8 @@ function OrderSheet(p: Ctx & { o: Order; close: () => void; changed: (o: Order) 
   const [surePaid, setSurePaid] = useState(false); // a UPI QR still open is normally confirmed by the provider: ask twice
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [qr, setQr] = useState(false);
+  const share = billShare(o, typeof window === 'undefined' ? '' : window.location.origin);
   const act = async (f: () => Promise<Order>) => {
     setBusy(true);
     setErr(null);
@@ -164,7 +221,7 @@ function OrderSheet(p: Ctx & { o: Order; close: () => void; changed: (o: Order) 
               {o.customerName ? ` · ${o.customerName}` : ''}
             </b>
             <br />
-            Today {time(o.createdAt)} · {PAY[o.payMethod]}
+            {o.tokenDay === istDay() ? 'Today' : dayName(o.tokenDay)} {time(o.createdAt)} · {PAY[o.payMethod]}
             <br />
             <span className="state">{label}</span>
           </div>
@@ -256,6 +313,25 @@ function OrderSheet(p: Ctx & { o: Order; close: () => void; changed: (o: Order) 
             </>
           )}
         </div>
+        {isPaid(o) && (
+          <div className="share" data-testid="share-bill">
+            <div className="share-h">Give the customer this bill</div>
+            <div className="share-b">
+              <button className={`btn o ${qr ? 'on' : ''}`} onClick={() => setQr(!qr)} data-testid="share-qr">
+                {qr ? 'Hide QR' : 'Show QR'}
+              </button>
+              <a className="btn o" href={share.whatsapp} target="_blank" rel="noreferrer" data-testid="share-whatsapp">
+                Send on WhatsApp
+              </a>
+            </div>
+            {qr && (
+              <div className="share-qr">
+                <img src={`/api/qr?u=${encodeURIComponent(share.link)}`} alt="QR for this order's bill" />
+                <span>The customer points their phone camera here. The GST bill opens on their phone.</span>
+              </div>
+            )}
+          </div>
+        )}
         {err && <div className="err">{err}</div>}
         <div className="actions">
           {unpaid && (

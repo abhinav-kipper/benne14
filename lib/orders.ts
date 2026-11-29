@@ -135,6 +135,15 @@ export function counterNote(o: Pick<Order, 'id' | 'payMethod' | 'total' | 'itemC
   };
 }
 
+// Handing a customer their bill later, from the owner app: the bill page's address, and a WhatsApp
+// link that opens the shop's own WhatsApp with the message typed, for the owner to pick who gets it
+// (an order as screens see it carries no phone number, on purpose). Nothing is sent by the app itself.
+export function billShare(o: Pick<Order, 'id' | 'token' | 'total'>, origin: string) {
+  const link = `${origin.replace(/\/$/, '')}/r/${o.id}`;
+  const text = `Your bill from Benne 14: order ${o.token}, ₹${o.total}. ${link}`;
+  return { link, text, whatsapp: `https://wa.me/?text=${encodeURIComponent(text)}` };
+}
+
 // Which status changes staff may make from which status.
 export const NEXT: Record<OrderStatus, OrderStatus[]> = {
   pending_payment: ['new', 'awaiting_cash', 'cancelled'], // awaiting_cash: customer says "I've paid", staff checks
