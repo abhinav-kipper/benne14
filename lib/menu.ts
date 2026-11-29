@@ -41,7 +41,8 @@ export interface MenuItem {
   desc: string; // short homely line
   price: number;
   photo?: string; // /food/<id>.jpg
-  special?: boolean;
+  special?: boolean; // wears the yellow "House special" tag on the menu and its sheet
+  hero?: boolean; // the one special that also heads the menu with a big photo
   testOnly?: boolean; // only orderable while test mode is on (see lib/testmode.ts)
   placeholder?: string; // shown instead of a photo
   groups: string[]; // ModGroup ids
@@ -139,6 +140,7 @@ export const ITEMS: MenuItem[] = [
     name: 'Ghee Podi Benne Dosa',
     price: 199,
     special: true,
+    hero: true,
     groups: dosa,
     notes: true,
     desc: 'Brushed with ghee, rolled in podi, a knob of butter on top.',
@@ -193,6 +195,7 @@ export const ITEMS: MenuItem[] = [
     cat: 'idli',
     name: 'Ghee Podi Thatte Idli',
     price: 109,
+    special: true,
     groups: idli,
     notes: true,
     desc: 'Thatte idli soaked in ghee, coated in podi.',
