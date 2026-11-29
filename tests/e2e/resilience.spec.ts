@@ -52,7 +52,8 @@ for (const [what, body, type] of [
     await expect(page.getByTestId('board-ready')).toBeVisible();
     await foreign(page);
     await expect(page.getByText('reconnecting')).toBeVisible({ timeout: 5000 });
-    await page.waitForTimeout(3000); // several polls and the Collected row's own poll have had their turn
+    await page.evaluate(() => window.dispatchEvent(new Event('focus'))); // every poll runs now, the Collected row's too
+    await page.waitForTimeout(3000);
     await expect(page.getByTestId('board-ready')).toBeVisible(); // still the board, not a crash screen
     await page.unroute('**/api/orders**');
     await expect(page.getByText('reconnecting')).toHaveCount(0, { timeout: 5000 });
@@ -71,6 +72,27 @@ for (const [what, body, type] of [
     expect(crashes).toEqual([]);
   });
 }
+
+test('kiosk: a stray answer while waiting for a UPI payment is never taken for "paid"', async ({ page }) => {
+  await kioskTo(page);
+  await page.getByTestId('takeaway').click();
+  await page.getByTestId('continue-to-pay').click();
+  await page.getByTestId('pay-upi').click();
+  await expect(page.locator('.k-upi')).toBeVisible();
+  const before = await todayCount(page);
+  // something in between answers every question about this order with JSON of its own
+  await page.route('**/api/orders/*', (r) =>
+    r.request().method() === 'GET'
+      ? r.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"offline"}' })
+      : r.fallback(),
+  );
+  await page.waitForTimeout(6000); // several checks have come back with the stray answer
+  await expect(page.locator('.k-upi')).toBeVisible(); // still waiting for the payment
+  await expect(page.getByTestId('token')).toHaveCount(0); // no order number for an unpaid order
+  await page.unroute('**/api/orders/*');
+  expect(await todayCount(page)).toBe(before);
+  await page.getByRole('button', { name: 'Cancel order' }).click();
+});
 
 test('kiosk: a web page sent in the server’s place counts as the shop being unreachable, not as "all is well"', async ({
   page,

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, call, callList } from '@/lib/client/http';
+import { ApiError, call, callList, callOrder, callPayCheck } from '@/lib/client/http';
 
 const answer = (body: string, status = 200, type = 'application/json') =>
   vi.stubGlobal(
@@ -32,5 +32,31 @@ describe('answers from the server', () => {
     await expect(call('/api/x')).rejects.toMatchObject({ message: 'Staff PIN needed', status: 401 });
     answer('<html>Bad gateway</html>', 502, 'text/html');
     await expect(call('/api/x')).rejects.toMatchObject({ message: 'HTTP 502', status: 502 });
+  });
+  it('a stray page saying 404 or 401 is not "no such order" or "wrong PIN"', async () => {
+    answer('<html>Not found</html>', 404, 'text/html');
+    await expect(call('/api/x')).rejects.toMatchObject({ status: 502 });
+    answer('<html>Sign in</html>', 401, 'text/html');
+    await expect(call('/api/x')).rejects.toMatchObject({ status: 502 });
+    answer('{"error":"Order not found"}', 404);
+    await expect(call('/api/x')).rejects.toMatchObject({ status: 404, message: 'Order not found' });
+  });
+  it('an order must look like an order, or the kiosk could take a stray answer for "paid"', async () => {
+    answer('{"id":"a1","status":"pending_payment","total":177}');
+    expect(await callOrder('/api/x')).toMatchObject({ status: 'pending_payment' });
+    for (const stray of ['{"status":"offline"}', '{}', '[]', 'null', '{"id":7,"status":"new"}']) {
+      answer(stray);
+      await expect(callOrder('/api/x'), stray).rejects.toMatchObject({ status: 502 });
+    }
+    answer('{"order":{"id":"a1","status":"new"},"state":"paid"}');
+    expect(await callPayCheck('/api/x')).toMatchObject({ state: 'paid' });
+    for (const stray of ['{"state":"paid"}', '{"order":{},"state":"paid"}', '{"order":{"id":"a","status":"new"}}']) {
+      answer(stray);
+      await expect(callPayCheck('/api/x'), stray).rejects.toBeInstanceOf(ApiError);
+    }
+  });
+  it('says it the way a lost connection is said', async () => {
+    answer('<html></html>', 200, 'text/html');
+    await expect(call('/api/x')).rejects.toMatchObject({ message: 'No internet. Try again.' });
   });
 });

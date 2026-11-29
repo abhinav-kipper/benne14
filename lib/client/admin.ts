@@ -5,7 +5,7 @@ import type { TechReport } from '../tech';
 import type { CustomItem, Overrides } from '../menu';
 import type { AdminEvent, Order, OrderEvent } from '../orders';
 import type { Summary } from '../reports';
-import { ApiError, call, callList } from './http';
+import { ApiError, call, callList, callOrder } from './http';
 
 const pinHeader = (pin: string) => ({ 'x-staff-pin': pin });
 export interface Report {
@@ -29,10 +29,10 @@ export interface SystemReport {
 export const admin = {
   report: (pin: string, from: string, to: string) =>
     call<Report>(`/api/admin/report?from=${from}&to=${to}`, { headers: pinHeader(pin) }),
-  events: (pin: string) => call<AdminEvent[]>('/api/admin/events', { headers: pinHeader(pin) }),
+  events: (pin: string) => callList<AdminEvent>('/api/admin/events', { headers: pinHeader(pin) }),
   ordersOn: (pin: string, day: string) => callList<Order>(`/api/admin/orders?day=${day}`, { headers: pinHeader(pin) }),
   orderEvents: (pin: string, id: string) =>
-    call<OrderEvent[]>(`/api/admin/orders/${id}/events`, { headers: pinHeader(pin) }),
+    callList<OrderEvent>(`/api/admin/orders/${id}/events`, { headers: pinHeader(pin) }),
   // One request per edit: the dish's fields and any extras' prices save together or not at all.
   saveItem: (
     pin: string,
@@ -119,7 +119,7 @@ export const admin = {
       headers: { ...pinHeader(pin), 'Content-Type': 'image/jpeg' },
     }),
   refund: (pin: string, id: string, reason: string) =>
-    call<Order>(`/api/admin/orders/${id}/refund`, {
+    callOrder<Order>(`/api/admin/orders/${id}/refund`, {
       method: 'POST',
       body: JSON.stringify({ reason }),
       headers: pinHeader(pin),
@@ -146,7 +146,7 @@ export const admin = {
       body: JSON.stringify({ remove: code }),
       headers: pinHeader(pin),
     }),
-  customers: (pin: string) => call<Customer[]>('/api/admin/customers', { headers: pinHeader(pin) }),
+  customers: (pin: string) => callList<Customer>('/api/admin/customers', { headers: pinHeader(pin) }),
   // CSV comes back as a file; the browser saves it (a plain link can't send the PIN header).
   async download(pin: string, kind: 'bills' | 'gst' | 'dishes' | 'customers', from = '', to = '') {
     const url0 =
