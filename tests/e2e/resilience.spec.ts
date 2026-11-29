@@ -29,8 +29,24 @@ test('kitchen shows when it is offline and recovers by itself', async ({ page })
 test('TV board shows when it is offline and recovers by itself', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/board');
+  // one or two missed answers, as on a Wi-Fi that drops for a moment, show nothing
+  let dropped = 0;
+  await page.route('**/api/orders', (r) => (dropped++ < 2 ? r.abort('internetdisconnected') : r.fallback()));
+  let shown = 0;
+  for (let i = 0; i < 60 && dropped <= 2; i++) {
+    shown += await page.getByText('reconnecting').count();
+    await page.waitForTimeout(200);
+  }
+  expect(dropped).toBeGreaterThan(2); // the third answer got through
+  await page.waitForTimeout(1000);
+  shown += await page.getByText('reconnecting').count();
+  expect(shown).toBe(0); // and the sign was never on screen
+  await page.unroute('**/api/orders');
+  // really gone: the sign shows after a few seconds, and leaves with the first answer
   await page.route('**/api/orders', (r) => r.abort('internetdisconnected'));
-  await expect(page.getByText('reconnecting')).toBeVisible({ timeout: 5000 });
+  await page.waitForTimeout(3000);
+  await expect(page.getByText('reconnecting')).toHaveCount(0); // not yet
+  await expect(page.getByText('reconnecting')).toBeVisible({ timeout: 12_000 });
   await page.unroute('**/api/orders');
   await expect(page.getByText('reconnecting')).toHaveCount(0, { timeout: 5000 });
 });
@@ -51,7 +67,7 @@ for (const [what, body, type] of [
     await page.goto('/board');
     await expect(page.getByTestId('board-ready')).toBeVisible();
     await foreign(page);
-    await expect(page.getByText('reconnecting')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText('reconnecting')).toBeVisible({ timeout: 15_000 });
     await page.evaluate(() => window.dispatchEvent(new Event('focus'))); // every poll runs now, the Collected row's too
     await page.waitForTimeout(3000);
     await expect(page.getByTestId('board-ready')).toBeVisible(); // still the board, not a crash screen

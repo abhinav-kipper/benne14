@@ -11,6 +11,9 @@ const PROMOS = ['ghee-podi-thatte-idli', 'ghee-podi-benne-dosa', 'medu-vada'];
 const PREP_MAX = 12; // orders being made that fit the narrow column; past that the last tile says "+N more"
 const SIDE_MAX = 4; // lines beside the number on a small ticket; a longer order ends in "+N more"
 const DONE_MAX = 5; // collected numbers that fit under it
+// Without an answer for this long, the TV says "reconnecting". Two missed answers in a row, with the
+// waits between tries, are about seven seconds: those pass unseen.
+const RECONNECT_AFTER_MS = 8000;
 const MINI_MAX = 24; // ready orders shown besides the big one; past that the last tile says "+N"
 
 const Bell = () => (
@@ -65,6 +68,18 @@ function heroLines(p: ReturnType<typeof parts>, max: number): SideLine[] {
 
 export default function Board() {
   const { orders, online } = useLiveOrders(1500);
+  // "reconnecting" is for customers to know the numbers may be stale. One missed answer is not that:
+  // on the shop's Wi-Fi it happens every few seconds and the next answer is a second behind. The
+  // sign shows once the TV has gone RECONNECT_AFTER_MS without an answer, and goes with the next one.
+  const [stale, setStale] = useState(false);
+  useEffect(() => {
+    if (online) {
+      setStale(false);
+      return;
+    }
+    const t = setTimeout(() => setStale(true), RECONNECT_AFTER_MS);
+    return () => clearTimeout(t);
+  }, [online]);
   const done = useCollected(10_000);
   const sound = useBoardSound(orders);
   useAutoReload(); // nothing is typed on the TV, so it can reload the moment a new version is out
@@ -129,7 +144,7 @@ export default function Board() {
           Benne <i>14</i>
           <small>AUTHENTIC BANGALORE DOSA</small>
         </div>
-        {!online && <span className="net">● reconnecting</span>}
+        {stale && <span className="net">● reconnecting</span>}
         {sound !== null && (
           <span className={`snd ${sound ? 'on' : ''}`} data-testid="board-sound">
             <Speaker on={sound} />
