@@ -59,9 +59,12 @@ export function chime(ctx: AudioContext | null, notes = [880, 1320]) {
 }
 
 // Can the shop take an order right now (server reachable, database answering)? Asked every 10 s.
-// One failed answer can be a blip; two in a row, at least five seconds apart, means down. The first
-// good answer means up again.
-const DOWN_AFTER_MS = 5000;
+// A shop's Wi-Fi drops for a few seconds many times a day, and sending a customer to the counter
+// for each of those costs more orders than it saves: the kiosk waits for three failed checks in a
+// row over at least 25 seconds (about half a minute without the server) before it says so. A
+// shorter gap is survived by the retry at checkout. The first good answer means up again.
+const DOWN_AFTER_FAILS = 3;
+const DOWN_AFTER_MS = 25_000;
 export function useServerUp(on = true): [up: boolean, seen: () => void] {
   const [up, setUp] = useState(true);
   const fails = useRef(0);
@@ -78,9 +81,9 @@ export function useServerUp(on = true): [up: boolean, seen: () => void] {
         seen();
       } catch {
         if (!fails.current) firstFail.current = Date.now();
-        // Two failures, and not in the same breath: a phone or tablet that has just woken up can fail
-        // twice within a second before its Wi-Fi is back, and that is not the shop being down.
-        if (++fails.current >= 2 && Date.now() - firstFail.current >= DOWN_AFTER_MS) setUp(false);
+        // Several failures, and spread out: a tablet that has just woken up can fail a few times
+        // within a second before its Wi-Fi is back, and that is not the shop being down.
+        if (++fails.current >= DOWN_AFTER_FAILS && Date.now() - firstFail.current >= DOWN_AFTER_MS) setUp(false);
         return false;
       }
     },
