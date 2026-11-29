@@ -2021,3 +2021,91 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* Orders: which day is shown. The whole row opens the phone's own date picker. */
+.adm .daypick {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 20px 12px;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--s1);
+  font-size: 15px;
+  font-weight: 700;
+}
+.adm .daypick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.adm .daypick em {
+  font-style: normal;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--benne-fg);
+}
+.adm .daypick button {
+  position: relative; /* above the invisible date input */
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--benne-fg);
+  height: 100%;
+  padding: 0 2px;
+}
+/* An order's sheet: the bill for a customer who asks for it later. */
+.adm .sheet .share {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+.adm .sheet .share-h {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cream-3);
+  margin-bottom: 10px;
+}
+.adm .sheet .share-b {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.adm .sheet .share-b .btn {
+  height: 48px;
+  font-size: 15px;
+  background: var(--s1);
+  text-decoration: none;
+}
+.adm .sheet .share-b .btn.on {
+  background: var(--cream);
+  color: var(--bg);
+  border-color: var(--cream);
+}
+.adm .sheet .share-qr {
+  margin-top: 14px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--cream-2);
+}
+.adm .sheet .share-qr img {
+  width: 220px;
+  height: 220px;
+  padding: 14px;
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
