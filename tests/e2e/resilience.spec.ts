@@ -35,6 +35,79 @@ test('TV board shows when it is offline and recovers by itself', async ({ page }
   await expect(page.getByText('reconnecting')).toHaveCount(0, { timeout: 5000 });
 });
 
+// On a failing connection something in between (a router's "no internet" page, a sign-in page, a TV
+// box's own offline screen) can answer 200 in the shop's place. The screens must read that as "no
+// connection", keep what they were showing, and carry on when the real server is back.
+for (const [what, body, type] of [
+  ['a web page', '<html><body>No internet connection</body></html>', 'text/html'],
+  ['an answer of the wrong shape', '{"status":"offline"}', 'application/json'],
+] as const) {
+  test(`TV board and kitchen survive ${what} sent in the server’s place`, async ({ page, browser }) => {
+    const crashes: string[] = [];
+    const foreign = (p: typeof page) =>
+      p.route('**/api/orders**', (r) => r.fulfill({ status: 200, contentType: type, body }));
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    page.on('pageerror', (e) => crashes.push(e.message));
+    await page.goto('/board');
+    await expect(page.getByTestId('board-ready')).toBeVisible();
+    await foreign(page);
+    await expect(page.getByText('reconnecting')).toBeVisible({ timeout: 5000 });
+    await page.evaluate(() => window.dispatchEvent(new Event('focus'))); // every poll runs now, the Collected row's too
+    await page.waitForTimeout(3000);
+    await expect(page.getByTestId('board-ready')).toBeVisible(); // still the board, not a crash screen
+    await page.unroute('**/api/orders**');
+    await expect(page.getByText('reconnecting')).toHaveCount(0, { timeout: 5000 });
+
+    const kitchen = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    kitchen.on('pageerror', (e) => crashes.push(e.message));
+    await staff(kitchen);
+    await kitchen.goto('/kitchen');
+    await expect(kitchen.getByTestId('pass')).toBeVisible();
+    await foreign(kitchen);
+    await expect(kitchen.getByText('No internet, reconnecting')).toBeVisible({ timeout: 5000 });
+    await expect(kitchen.getByTestId('pass')).toBeVisible();
+    await kitchen.unroute('**/api/orders**');
+    await expect(kitchen.getByText('No internet, reconnecting')).toHaveCount(0, { timeout: 5000 });
+    await kitchen.close();
+    expect(crashes).toEqual([]);
+  });
+}
+
+test('kiosk: a stray answer while waiting for a UPI payment is never taken for "paid"', async ({ page }) => {
+  await kioskTo(page);
+  await page.getByTestId('takeaway').click();
+  await page.getByTestId('continue-to-pay').click();
+  await page.getByTestId('pay-upi').click();
+  await expect(page.locator('.k-upi')).toBeVisible();
+  const before = await todayCount(page);
+  // something in between answers every question about this order with JSON of its own
+  await page.route('**/api/orders/*', (r) =>
+    r.request().method() === 'GET'
+      ? r.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"offline"}' })
+      : r.fallback(),
+  );
+  await page.waitForTimeout(6000); // several checks have come back with the stray answer
+  await expect(page.locator('.k-upi')).toBeVisible(); // still waiting for the payment
+  await expect(page.getByTestId('token')).toHaveCount(0); // no order number for an unpaid order
+  await page.unroute('**/api/orders/*');
+  expect(await todayCount(page)).toBe(before);
+  await page.getByRole('button', { name: 'Cancel order' }).click();
+});
+
+test('kiosk: a web page sent in the server’s place counts as the shop being unreachable, not as "all is well"', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 800, height: 1280 });
+  await page.goto('/kiosk');
+  await expect(page.getByTestId('start')).toBeVisible();
+  await page.route('**/api/ping', (r) =>
+    r.fulfill({ status: 200, contentType: 'text/html', body: '<html>Sign in to Wi-Fi</html>' }),
+  );
+  await expect(page.getByTestId('counter-please')).toBeVisible({ timeout: 40_000 });
+  await page.unroute('**/api/ping');
+  await expect(page.getByTestId('counter-please')).toHaveCount(0, { timeout: 20_000 });
+});
+
 test('kiosk: a failed checkout shows a calm message, and trying again makes one order', async ({ page }) => {
   await kioskTo(page);
   await page.getByTestId('takeaway').click();

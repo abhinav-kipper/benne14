@@ -3,7 +3,7 @@ import type { DiscountRule, KioskSettings } from '../discounts';
 import type { CartLine } from '../pricing';
 import type { Overrides } from '../menu';
 import type { Order, OrderStatus, OrderType, PayMethod } from '../orders';
-import { call } from './http';
+import { call, callList, callOrder, callPayCheck } from './http';
 
 // direct: the shop's own QR, staff confirm (only when no gateway is set up). page: the gateway's
 // payment page in a frame. qr: a QR drawn from the gateway's UPI link; those two confirm by
@@ -31,7 +31,7 @@ export const api = {
     code?: string | null;
     phone?: string | null;
     expectTotal?: number; // the total the customer was shown; the server refuses if its own differs
-  }) => call<Order>('/api/orders', { method: 'POST', body: JSON.stringify(b), headers: kioskHeader() }),
+  }) => callOrder<Order>('/api/orders', { method: 'POST', body: JSON.stringify(b), headers: kioskHeader() }),
   // What the cart asks for (the owner's switches), and whether a code works for this cart.
   // enrolled: is this tablet set up as the shop's kiosk (see lib/kioskkey.ts)?
   kiosk: () => call<KioskSettings & { enrolled: boolean }>('/api/kiosk', { headers: kioskHeader() }),
@@ -51,10 +51,10 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ code, lines }),
     }),
-  order: (id: string) => call<Order>(`/api/orders/${id}`),
-  live: () => call<Order[]>('/api/orders'),
-  today: () => call<Order[]>('/api/orders?view=today'),
-  collected: () => call<{ id: string; token: string; auto?: boolean }[]>('/api/orders?view=collected'),
+  order: (id: string) => callOrder<Order>(`/api/orders/${id}`),
+  live: () => callList<Order>('/api/orders'),
+  today: () => callList<Order>('/api/orders?view=today'),
+  collected: () => callList<{ id: string; token: string; auto?: boolean }>('/api/orders?view=collected'),
   menu: () => call<Overrides>('/api/menu'),
   checkPin: (pin: string, who: 'staff' | 'owner' = 'staff') =>
     call<{ ok: true }>(`/api/staff${who === 'owner' ? '?for=owner' : ''}`, {
@@ -62,13 +62,13 @@ export const api = {
       headers: { 'x-staff-pin': pin },
     }),
   claim: (id: string, action: 'paid' | 'cancel') =>
-    call<Order>(`/api/orders/${id}/claim`, { method: 'POST', body: JSON.stringify({ action }) }),
-  mockPay: (id: string) => call<Order>(`/api/orders/${id}/pay`, { method: 'POST' }),
+    callOrder<Order>(`/api/orders/${id}/claim`, { method: 'POST', body: JSON.stringify({ action }) }),
+  mockPay: (id: string) => callOrder<Order>(`/api/orders/${id}/pay`, { method: 'POST' }),
   // The payment gateway, for the kiosk's UPI screen: how to show this order's payment, and "is it paid yet?"
   gatewayStart: (id: string) =>
     call<GatewayView>(`/api/orders/${id}/gateway`, { method: 'POST', body: JSON.stringify({ action: 'start' }) }),
   gatewayCheck: (id: string) =>
-    call<{ order: Order; state: 'paid' | 'failed' | 'waiting' | 'problem'; gatewayStatus?: string }>(
+    callPayCheck<{ order: Order; state: 'paid' | 'failed' | 'waiting' | 'problem'; gatewayStatus?: string }>(
       `/api/orders/${id}/gateway`,
       {
         method: 'POST',
@@ -77,13 +77,13 @@ export const api = {
     ),
   // `from` = the status this screen shows; the server refuses (409) if another screen changed it first.
   setGiven: (id: string, line: number, count: number, pin: string) =>
-    call<Order>(`/api/orders/${id}/given`, {
+    callOrder<Order>(`/api/orders/${id}/given`, {
       method: 'POST',
       body: JSON.stringify({ line, count }),
       headers: { 'x-staff-pin': pin },
     }),
   setStatus: (id: string, to: OrderStatus, pin: string, from?: OrderStatus) =>
-    call<Order>(`/api/orders/${id}/status`, {
+    callOrder<Order>(`/api/orders/${id}/status`, {
       method: 'POST',
       body: JSON.stringify({ to, from }),
       headers: { 'x-staff-pin': pin },
