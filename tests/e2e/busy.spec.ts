@@ -208,8 +208,10 @@ test('TV board keeps itself awake with a silent video, and says how it is doing 
   expect(box.height).toBeLessThanOrEqual(2);
   await expect(page.getByTestId('board-ready')).toBeVisible();
   // its next "I'm here" carries the code: browser, wake lock, video playing, away, network
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // asks the poll to run now
-  await expect.poll(() => beats.some((b) => /^c\d+ [Ll]V a0\/0m o0$/.test(b)), { timeout: 45_000 }).toBe(true);
+  // (the code is worked out every five seconds; the TV says "I'm here" every thirty, and at once when asked)
+  await page.waitForTimeout(6000);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect.poll(() => beats.some((b) => /^c\d+ [Ll]V a0\/0m o0$/.test(b)), { timeout: 30_000 }).toBe(true);
 });
 
 test('TV board shows every ready order, however many', async ({ page, request }) => {
