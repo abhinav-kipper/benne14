@@ -251,13 +251,13 @@ export function Cart(p: {
         {p.asks.phone && (
           <div className="name">
             <div>
-              <b>Phone number for offers</b>
+              <b>Get offers and discounts</b>
               {badPhone ? (
                 <span className="warn" data-testid="phone-error">
                   A mobile number has 10 digits. Fix it or clear the box.
                 </span>
               ) : (
-                <span>Optional. For offers from benne 14 by SMS or WhatsApp. We never share it.</span>
+                <span>Share your number and we’ll send them on WhatsApp now and then. Optional. Never shared.</span>
               )}
             </div>
             <input
