@@ -51,6 +51,7 @@ section A are open.
 
 ## Done
 
+- 2026-11-29 — The TV's "reconnecting" sign shows only after eight seconds without an answer (it showed on every single missed answer, so on the shop's Wi-Fi it blinked on and off all evening); it still goes with the first answer.
 - 2026-11-29 — The kiosk waits longer before sending customers to the counter: three failed checks in a row over at least 25 seconds (about half a minute without the server), where it was two checks about ten seconds apart. The shop's Wi-Fi drops for a few seconds many times an hour, and "Please order at the counter" was appearing from time to time on a working kiosk.
 - 2026-11-29 — Kiosk start screen: a one-pixel line under the outer columns of the photo wall, seen on the shop's tablet (which scales the design by an odd factor), is covered by a strip of page colour across the wall's bottom edge; a pixel test at two such sizes guards it.
 - 2026-11-29 — The cart's optional phone field now reads "Get offers and discounts" / "Share your number and we'll send them on WhatsApp now and then. Optional. Never shared." (owner's wording: WhatsApp only, no promise of a discount on the next visit).
