@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { billsCsv, dishesCsv, gstCsv, previousPeriod, summarize } from '@/lib/reports';
+import { billsCsv, dishesCsv, gstCsv, previousPeriod, summarize, payRefOf } from '@/lib/reports';
 import { priceOrder } from '@/lib/pricing';
 import type { Order, OrderStatus, PayMethod } from '@/lib/orders';
 
@@ -114,6 +114,42 @@ describe('owner reports', () => {
     const gst = gstCsv(orders, day, day).trim().split('\r\n');
     expect(gst[1]).toBe(`${day},4,615.00,15.39,15.39,-1.78,644.00`); // each bill's own tax and round off, added up
     expect(dishesCsv(orders, day, day)).toContain('Extras,2,50.00');
+  });
+
+  it('the bills file says when a refund was recorded and how each payment can be traced', () => {
+    const rows = billsCsv([
+      order(day, '10:00', 'handed_over', 'upi', tea, { payGateway: 'instacollect', payRef: 'IC123ABC' }),
+      order(day, '10:05', 'handed_over', 'upi', tea), // someone said it was paid
+      order(day, '10:10', 'handed_over', 'cash', tea),
+      order(day, '10:15', 'handed_over', 'card', tea, {
+        refundedAt: '2026-11-18T19:00:00Z', // five days later, past midnight in India
+        refundReason: 'Paid twice',
+        refundAmount: 51,
+      }),
+    ])
+      .trim()
+      .split('\r\n')
+      .map((r) => r.split(','));
+    expect(rows[0].slice(-2)).toEqual(['Refunded on', 'Payment reference']);
+    expect(rows[1].slice(-2)).toEqual(['', 'Instacollect IC123ABC']);
+    expect(rows[2].slice(-2)).toEqual(['', 'Marked paid by hand']);
+    expect(rows[3].slice(-2)).toEqual(['', '']);
+    expect(rows[4].slice(-2)).toEqual(['2026-11-19', '']);
+    expect(rows[4][0]).toBe(day); // the bill stays on the day of the sale
+    expect(rows.every((r) => r.length === rows[0].length)).toBe(true);
+    expect(payRefOf({ payMethod: 'upi', payRef: 'E1', payGateway: null })).toBe('E1');
+  });
+
+  it('a refund recorded days later comes off the day of the sale, whenever the report is made', () => {
+    const sale = order(day, '10:00', 'handed_over', 'upi', tea);
+    const before = summarize([sale], day, day);
+    const after = summarize([{ ...sale, refundedAt: '2026-11-18T10:00:00Z', refundAmount: sale.total }], day, day);
+    expect(before.takings).toBe(51);
+    expect(after.takings).toBe(0);
+    expect(after.orders).toBe(0);
+    expect(after.refunds).toEqual({ count: 1, amount: 51 });
+    expect(after.gst.total).toBe(0);
+    expect(after.dishes).toEqual([]);
   });
 
   it('CSV cells are quoted, and names cannot become spreadsheet formulas', () => {

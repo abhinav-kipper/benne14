@@ -20,7 +20,7 @@ export function MenuScreen(p: {
 }) {
   const catalog = useCatalog();
   const items = visibleItems(p.testMode, catalog);
-  // The house special heads the menu and is also listed in its own section, like any other dish:
+  // One house special heads the menu and is also listed in its own section, like any other dish:
   // the same dish shown twice, so either place adds to the same line of the order.
   const cats = catalog.cats.filter((c) => items.some((i) => i.cat === c.id));
   const [active, setActiveState] = useState(cats.find((c) => c.id === p.scrollMemo.current.cat)?.id ?? cats[0]?.id);
@@ -29,7 +29,7 @@ export function MenuScreen(p: {
     setActiveState(id);
   };
   const main = useRef<HTMLElement>(null);
-  const sp = items.find((i) => i.special); // none when the owner has hidden the house special
+  const sp = items.find((i) => i.hero); // none when the owner has hidden it; other specials only wear the tag
 
   // + opens the dish's sheet (extras, notes), so every dish is added the same way and each customised dish is
   // its own line. Once a dish is in the order, the − 1 + stepper adjusts its latest line.

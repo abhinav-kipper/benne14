@@ -2,7 +2,7 @@
 // reports). Pure functions: the API passes in the orders for a range of IST days.
 import type { Customer } from './discounts';
 import { packagingOf } from './pricing';
-import { addDays, counts, daysBetween, isPaid, istHour, type Order, type PayMethod } from './orders';
+import { addDays, counts, daysBetween, isPaid, istDay, istHour, type Order, type PayMethod } from './orders';
 
 export { counts }; // the one rule for what counts as takings lives in lib/orders.ts
 import { SHOP } from './shop';
@@ -116,6 +116,18 @@ const cell = (v: unknown) => {
 const csv = (rows: unknown[][]) => rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
 const istTime = (iso: string) => new Date(Date.parse(iso) + 5.5 * 3600_000).toISOString().slice(11, 16);
 
+// How a bill's money is traced: the gateway's own payment id (to match against Easebuzz's
+// settlement report), or that a person said it was paid (UPI with no gateway id: check it), or
+// nothing for card and cash, which are always confirmed at the counter.
+export const payRefOf = (o: Pick<Order, 'payMethod' | 'payRef' | 'payGateway'>) =>
+  o.payRef
+    ? `${o.payGateway ? o.payGateway[0].toUpperCase() + o.payGateway.slice(1) + ' ' : ''}${o.payRef}`
+    : o.payMethod === 'upi'
+      ? 'Marked paid by hand'
+      : '';
+
+const refundDay = (iso?: string | null) => (iso && !Number.isNaN(Date.parse(iso)) ? istDay(new Date(iso)) : '');
+
 export function billsCsv(all: Order[]) {
   const rows: unknown[][] = [
     [
@@ -136,6 +148,8 @@ export function billsCsv(all: Order[]) {
       'Total',
       'Refunded',
       'Refund reason',
+      'Refunded on',
+      'Payment reference',
     ],
   ];
   for (const o of all.filter(isPaid)) {
@@ -157,6 +171,8 @@ export function billsCsv(all: Order[]) {
       o.total.toFixed(2),
       o.refundedAt ? (o.refundAmount ?? o.total).toFixed(2) : '',
       o.refundReason ?? '',
+      refundDay(o.refundedAt), // may be days after the sale, in another month
+      payRefOf(o),
     ]);
   }
   return csv(rows);
