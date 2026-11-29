@@ -188,6 +188,30 @@ test('TV board: the Collected row shows whole numbers only, never one cut off at
   expect(await row.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(1920);
 });
 
+test('TV board keeps itself awake with a silent video, and says how it is doing with each “I’m here”', async ({
+  page,
+}) => {
+  const beats: string[] = [];
+  await page.route('**/api/beat', async (route) => {
+    beats.push(route.request().postDataJSON().screen ?? '');
+    await route.fulfill({ json: { ok: true } });
+  });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/board');
+  const video = page.locator('video[data-keepawake]');
+  await expect(video).toHaveCount(1);
+  expect(await video.evaluate((v: HTMLVideoElement) => v.muted && v.loop)).toBe(true);
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0)).toBe(true);
+  // nobody sees it: two pixels in a corner, and the board is laid out as before
+  const box = (await video.boundingBox())!;
+  expect(box.width).toBeLessThanOrEqual(2);
+  expect(box.height).toBeLessThanOrEqual(2);
+  await expect(page.getByTestId('board-ready')).toBeVisible();
+  // its next "I'm here" carries the code: browser, wake lock, video playing, away, network
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // asks the poll to run now
+  await expect.poll(() => beats.some((b) => /^c\d+ [Ll]V a0\/0m o0$/.test(b)), { timeout: 45_000 }).toBe(true);
+});
+
 test('TV board shows every ready order, however many', async ({ page, request }) => {
   const orders = [];
   for (let i = 0; i < 9; i++) orders.push(await paidOrder(request, 'ready'));

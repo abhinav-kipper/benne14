@@ -3,15 +3,8 @@ import { useEffect, useState } from 'react';
 import { useMenu } from '@/components/Catalog';
 import { itemById, photoFor, type MenuItem } from '@/lib/menu';
 import { isPartReady, minutesSince, parts, readySince } from '@/lib/orders';
-import {
-  useAutoReload,
-  useAwake,
-  useCollected,
-  useHoldToReload,
-  useLiveOrders,
-  useNightlyReload,
-  useWatch,
-} from '@/lib/client';
+import { useAutoReload, useCollected, useHoldToReload, useLiveOrders, useNightlyReload, useWatch } from '@/lib/client';
+import { useBoardAwake } from './awake';
 import { useBoardSound } from './sound';
 
 const PROMOS = ['ghee-podi-thatte-idli', 'ghee-podi-benne-dosa', 'medu-vada'];
@@ -76,8 +69,8 @@ export default function Board() {
   const sound = useBoardSound(orders);
   useAutoReload(); // nothing is typed on the TV, so it can reload the moment a new version is out
   useNightlyReload();
-  useAwake();
-  useWatch('board');
+  const health = useBoardAwake(); // stays awake, and says how that is going with each "I'm here"
+  useWatch('board', health);
   const holdLogo = useHoldToReload();
   // Promo prices and names follow the owner's menu changes within half a minute, and a dish that is
   // sold out today is not advertised.
