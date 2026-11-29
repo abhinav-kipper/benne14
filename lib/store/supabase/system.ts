@@ -24,7 +24,11 @@ export async function beat(db: Db, d: { id: string; kind: DeviceKind; screen: st
       .lt('seen_at', new Date(Date.now() - FORGET_MS).toISOString());
     return;
   }
-  await db.from('devices').insert({ id: d.id, kind: d.kind, screen: d.screen, build: d.build });
+  // times from this server's clock, as on every later beat: the database's own clock can differ by
+  // a few milliseconds, which would put a screen first seen "after" one heard from later
+  await db
+    .from('devices')
+    .insert({ id: d.id, kind: d.kind, screen: d.screen, build: d.build, first_seen: now, seen_at: now });
 }
 
 export async function listDevices(db: Db): Promise<Device[]> {

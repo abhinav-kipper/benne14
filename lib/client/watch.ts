@@ -79,8 +79,10 @@ export function useWatch(kind: 'kiosk' | 'kitchen' | 'board' | 'owner', screen =
     }
   }, [kind]);
   useEffect(() => {
-    const onError = (e: ErrorEvent) => reportError(kind, e.error ?? e.message, showing.current);
-    const onReject = (e: PromiseRejectionEvent) => reportError(kind, e.reason, showing.current);
+    // The TV's "showing" is its health code, which changes: as a prefix it would split one error into many groups.
+    const where = () => (kind === 'board' ? '' : showing.current);
+    const onError = (e: ErrorEvent) => reportError(kind, e.error ?? e.message, where());
+    const onReject = (e: PromiseRejectionEvent) => reportError(kind, e.reason, where());
     window.addEventListener('error', onError);
     window.addEventListener('unhandledrejection', onReject);
     return () => {

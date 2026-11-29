@@ -166,6 +166,10 @@ export function reportText(r: TechReport): string {
       `- ${d.kind}${d.shop ? ' (the shop’s)' : ''} ${d.id}: last heard ${d.seenAt}, showing ${d.screen ?? '-'}, build ${d.build ?? '-'}`,
     );
   if (!r.devices.length) line('- none seen');
+  if (r.devices.some((d) => d.kind === 'board'))
+    line(
+      '  (TV code: c = Chrome version · L/l wake lock held or not · V/v keep-awake video playing or not · aN/Mm page away N times, M minutes in all · oN network lost N times; counted since the page last loaded)',
+    );
   line();
   line('SPEED, last 24 h (count, failed, median / 95% / worst in ms)');
   for (const s of r.speed) line(`- ${s.op}: ${s.count}, ${s.failed} failed, ${s.median} / ${s.p95} / ${s.worst}`);
