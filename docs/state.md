@@ -51,6 +51,7 @@ section A are open.
 
 ## Done
 
+- 2026-11-29 — Kiosk start screen: a one-pixel line under the outer columns of the photo wall, seen on the shop's tablet (which scales the design by an odd factor), is covered by a strip of page colour across the wall's bottom edge; a pixel test at two such sizes guards it.
 - 2026-11-29 — The cart's optional phone field now reads "Get offers and discounts" / "Share your number and we'll send them on WhatsApp now and then. Optional. Never shared." (owner's wording: WhatsApp only, no promise of a discount on the next visit).
 - 2026-11-29 — A page answering in the server's place (a router's "no internet" page, a Wi-Fi sign-in page, a TV box's offline screen) no longer passes as an empty answer: `call()` fails it like a lost connection and `callList()` refuses a list that is not a list. Before, the TV crashed on it once in the shop ("b.filter is not a function") and the kiosk would have read it as "the shop is reachable". The after-deploy smoke check no longer signs in as four extra screens.
 - 2026-11-29 — The TV keeps itself awake harder: besides the wake lock it plays a 2-pixel silent video on a loop (for TV boxes that let the screen or Wi-Fi doze under a still page), and each "I'm here" carries a short code (`boardCode` in `app/board/awake.ts`: browser version, wake lock, video, times away, network losses) that the technical report prints with its key. Started after the TV box's own software showed "Terminal Offline" over the board.

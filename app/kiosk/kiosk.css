@@ -87,6 +87,19 @@
     var(--bg) 98%
   );
 }
+/* The wall's last few pixels are already the page colour, but on screens that scale the design by
+   an odd factor the drifting photos (drawn on their own layers) can show one pixel past the fade:
+   a hairline under the outer columns. A strip of page colour across that edge covers it. */
+.k-home .copy::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -38px; /* 34px of margin above, and 4px into the wall */
+  height: 8px;
+  background: var(--bg);
+  pointer-events: none;
+}
 .k-home .copy {
   padding: 0 18px 0 40px;
   margin-top: 34px;
