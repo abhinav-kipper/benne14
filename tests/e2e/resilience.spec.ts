@@ -113,13 +113,14 @@ test('kiosk: a stray answer while waiting for a UPI payment is never taken for "
 test('kiosk: a web page sent in the server’s place counts as the shop being unreachable, not as "all is well"', async ({
   page,
 }) => {
+  test.setTimeout(120_000); // real seconds: the kiosk waits about half a minute before it calls it an outage
   await page.setViewportSize({ width: 800, height: 1280 });
   await page.goto('/kiosk');
   await expect(page.getByTestId('start')).toBeVisible();
   await page.route('**/api/ping', (r) =>
     r.fulfill({ status: 200, contentType: 'text/html', body: '<html>Sign in to Wi-Fi</html>' }),
   );
-  await expect(page.getByTestId('counter-please')).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByTestId('counter-please')).toBeVisible({ timeout: 60_000 });
   await page.unroute('**/api/ping');
   await expect(page.getByTestId('counter-please')).toHaveCount(0, { timeout: 20_000 });
 });
@@ -338,7 +339,9 @@ test('kiosk: when the shop cannot take orders, customers are sent to the counter
   await page.route('**/api/ping', (r) => r.abort('internetdisconnected'));
   await page.clock.runFor(11_000); // one failed answer could be a blip
   await expect(page.getByTestId('counter-please')).toHaveCount(0);
-  await page.clock.runFor(25_000);
+  await page.clock.runFor(10_000); // a second: the Wi-Fi dropping for a moment, which it does many times a day
+  await expect(page.getByTestId('counter-please')).toHaveCount(0);
+  await page.clock.runFor(25_000); // about half a minute without the server: now customers are told
   await expect(page.getByTestId('counter-please')).toContainText('at the counter');
   // the database being down looks the same as no Wi-Fi
   await page.unroute('**/api/ping');
@@ -401,7 +404,9 @@ test('kiosk: two failed checks in the same second (a tablet waking up) are not a
   await expect.poll(() => pings).toBeGreaterThanOrEqual(2);
   await page.clock.runFor(1000);
   await expect(page.getByTestId('counter-please')).toHaveCount(0);
-  await page.clock.runFor(25_000); // still nothing after that: now it is an outage
+  await page.clock.runFor(15_000); // nor is a quarter of a minute without an answer
+  await expect(page.getByTestId('counter-please')).toHaveCount(0);
+  await page.clock.runFor(30_000); // still nothing after that: now it is an outage
   await expect(page.getByTestId('counter-please')).toBeVisible();
 });
 
@@ -410,7 +415,7 @@ test('kiosk: a customer mid-order keeps their cart through an outage', async ({ 
   await kioskTo(page);
   await expect(page.getByTestId('cart-line')).toHaveCount(1);
   await page.route('**/api/ping', (r) => r.abort('internetdisconnected'));
-  await page.clock.runFor(36_000);
+  await page.clock.runFor(46_000);
   await expect(page.getByTestId('counter-please')).toBeVisible();
   await page.unroute('**/api/ping');
   await page.clock.runFor(20_000);
