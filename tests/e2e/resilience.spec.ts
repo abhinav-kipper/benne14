@@ -522,6 +522,12 @@ test('kiosk: UPI down with no card or cash says "ask at the counter", and UPI is
 }) => {
   await page.clock.install();
   await page.route('**/api/orders/*/gateway', (r) => r.fulfill({ json: { kind: 'down' } }));
+  // UPI only, whatever the tests before this one switched on at the shared server
+  await page.route('**/api/kiosk', async (r) => {
+    if (r.request().method() !== 'GET') return r.fallback();
+    const real = await (await r.fetch()).json();
+    await r.fulfill({ json: { ...real, cash: false, card: false } });
+  });
   await kioskTo(page);
   await page.getByTestId('takeaway').click();
   await page.getByTestId('continue-to-pay').click();

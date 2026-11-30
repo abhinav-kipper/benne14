@@ -1098,6 +1098,10 @@ test('a dish ticked by mistake on a one-dish order: Undo takes the order off the
 
   await staff(page);
   await page.goto('/kitchen');
+  // Let the screen finish arriving (orders, then the menu's short names) before the tap: a chit that
+  // moves between finger down and finger up takes the press but not the tap (seen once in a full run).
+  await expect(page.getByTestId(`ln-${o.token}-0`)).toBeVisible();
+  await page.waitForLoadState('networkidle');
   await page.getByTestId(`ln-${o.token}-0`).click(); // its only dish: the order is ready
   await expect.poll(async () => (await (await request.get(`/api/orders/${o.id}`)).json()).status).toBe('ready');
   await expect(onTv).toBeVisible({ timeout: 5000 });
