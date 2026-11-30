@@ -18,6 +18,16 @@ section A are open.
 3. **Features picked from `docs/feature-research.md`** (owner to choose): kitchen marks a dish sold out, pause ordering with opening hours, a wait time.
 4. **Stage 3, ease of use** (`docs/ui-audit.md` rounds 3 and 4): loud dine-in/takeaway on the chit, bigger kitchen buttons, TV adverts and chime, veg marks, the restaurant's own photos.
 5. **Owner to do**: answer the questions at the end of `docs/go-live.md`; delete merged branches on GitHub (about 30); decide on the nine waiting Dependabot updates.
+6. **Payment safety nets, agreed in outline 2026-11-30, not built** (from that day's audit of every way a customer can pay):
+   - Before a UPI order is cancelled ("Other ways to pay", Cancel), ask the gateway once more; if it is paid, do not cancel, show the order number.
+   - Keep asking the gateway about every UPI order for 30 minutes after it was made, cancelled and abandoned ones included (today: only waiting ones, for 15 minutes, while the QR lives 20). Money on a cancelled order is flagged for a refund and announced on the owner's phone, never sent to the kitchen.
+   - A late payment that does reach the kitchen (the kiosk had moved on, so the customer never saw a number) is announced on the owner's phone with number and name.
+   - A UPI order never paid is marked cancelled after 30 minutes and a last check, instead of staying "waiting for payment" for ever.
+   - Owner app: a "Check with Easebuzz now" button on a UPI order (picture first), and refund wording that says the money itself goes back in the Easebuzz dashboard.
+   - Flag a second payment on an order that is already paid (`settle()` returns before asking).
+   - Owner: switch on Easebuzz's notification to us (the webhook address, `docs/payments.md`).
+7. **Open addresses, from the same audit, after the payment nets**: `GET /api/orders` and `?view=today` behind the staff or owner PIN, a slim open feed for the TVs (number, name, status, dish names; no ids or money), the kiosk key on `/claim` and `/gateway`. In two deploys a day apart (screens send their keys first, the old addresses are locked second). Then PIN guessing (counted in the database, longer staff PIN) and the open `/api/beat` and `/api/log`.
+8. **Clean-up of what the move to InstaCollect left behind** (owner asked 2026-11-30): the shop's own QR with "I've paid" and its 5-minute timer, the server's "paid" claim, and the docs that still describe test mode and the old gateway as current (`docs/payments.md`, `docs/go-live.md`, `docs/ARCHITECTURE.md`, `README.md`, the top of this file).
 
 ## How things are (decisions worth knowing)
 
