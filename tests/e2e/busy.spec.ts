@@ -276,6 +276,27 @@ test('kitchen reloads itself when a new version is deployed', async ({ page }) =
   expect(loads).toBe(3); // only the reload this test did itself
 });
 
+// 2026-11-30: a release went out, the kiosk began its reload, and it was not heard from again until
+// someone at the shop looked at it. A reload with the connection down leaves the browser's own error
+// page on the tablet, so a screen first makes sure the shop's server answers.
+test('a screen does not reload for a new version while it cannot reach the server; it does once it can', async ({
+  page,
+}) => {
+  let loads = 0;
+  page.on('load', () => loads++);
+  let wifi = false;
+  await page.addInitScript(() => (Math.random = () => 0));
+  await page.route('**/api/version', (r) => r.fulfill({ json: { build: 'a-newer-build' } }), { times: 1 });
+  await page.route('**/api/ping', (r) => (wifi ? r.fallback() : r.abort('internetdisconnected')));
+  await kitchen(page);
+  await page.waitForTimeout(14_000); // it has noticed the new version, and looked twice at whether to reload
+  expect(loads).toBe(1);
+  await expect(page.getByText('Ready at counter')).toBeVisible(); // still the kitchen screen, not an error page
+  wifi = true;
+  await expect.poll(() => loads, { timeout: 20_000 }).toBe(2);
+  await expect(page.getByText('Ready at counter')).toBeVisible();
+});
+
 test('kiosk waits for the start screen before reloading for a new version', async ({ page }) => {
   let loads = 0;
   page.on('load', () => loads++);

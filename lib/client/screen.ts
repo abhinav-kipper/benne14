@@ -23,9 +23,27 @@ export const pickWait = ([min, max]: Wait, random = Math.random()) => Math.round
 const WARY_MS = 15 * 60_000;
 export const challengedLately = (now = Date.now()) => !!net.lastChallenge && now - net.lastChallenge < WARY_MS;
 
+// Is the shop's own server answering this screen, right now? Asked before any reload a screen
+// decides on by itself. A reload with the Wi-Fi down leaves the browser's "No internet" page where
+// the screen was, with nobody at the shop who knows to press anything; one while the host is
+// challenging leaves the TV on the host's error page. The shop's Wi-Fi drops many times an hour,
+// so "it answered a minute ago" is not enough.
+export async function serverAnswers(): Promise<boolean> {
+  if (navigator.onLine === false) return false;
+  try {
+    const r = await fetch('/api/ping', { cache: 'no-store', signal: timeLimit(6000) });
+    return r.ok && !mitigated(r) && (r.headers.get('content-type') ?? '').includes('json');
+  } catch {
+    return false;
+  }
+}
+
 export function useAutoReload(safe = true, wait: Wait = [0, 0], wary = false) {
   const target = useRef<string | null>(null);
   const dueAt = useRef(0);
+  const asking = useRef(false);
+  const ok = useRef(safe);
+  ok.current = safe;
   const range = useRef(wait);
   range.current = wait;
   usePoll(async () => {
@@ -43,11 +61,21 @@ export function useAutoReload(safe = true, wait: Wait = [0, 0], wary = false) {
     // build id), it must not reload again and again: remember which build we already reloaded for.
     try {
       if (sessionStorage.getItem(RELOADED_FOR) === to) return;
-      sessionStorage.setItem(RELOADED_FOR, to);
     } catch {
       return;
     }
-    window.location.reload();
+    if (asking.current) return;
+    asking.current = true;
+    void serverAnswers().then((up) => {
+      asking.current = false;
+      if (!up || !ok.current) return; // not reachable, or a customer began meanwhile: the next look tries again
+      try {
+        sessionStorage.setItem(RELOADED_FOR, to);
+      } catch {
+        return;
+      }
+      window.location.reload();
+    });
   }, [wary]);
   useEffect(() => {
     if (safe) maybeReload();
@@ -137,6 +165,7 @@ export function useNightlyReload(safe = true, fromMinute = 0, wary = false) {
   const ok = useRef(safe);
   ok.current = safe;
   useEffect(() => {
+    let asking = false;
     const t = setInterval(() => {
       const now = new Date();
       if (now.getHours() !== 4 || now.getMinutes() < fromMinute || !ok.current) return;
@@ -144,11 +173,21 @@ export function useNightlyReload(safe = true, fromMinute = 0, wary = false) {
       const night = now.toDateString();
       try {
         if (sessionStorage.getItem(NIGHTLY) === night) return;
-        sessionStorage.setItem(NIGHTLY, night);
       } catch {
         return;
       }
-      window.location.reload();
+      if (asking) return;
+      asking = true;
+      void serverAnswers().then((up) => {
+        asking = false;
+        if (!up || !ok.current) return; // tried again next minute, for the rest of that hour
+        try {
+          sessionStorage.setItem(NIGHTLY, night);
+        } catch {
+          return;
+        }
+        window.location.reload();
+      });
     }, 60_000);
     return () => clearInterval(t);
   }, [fromMinute, wary]);
