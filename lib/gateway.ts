@@ -111,4 +111,7 @@ export async function closeQr(orderId: string): Promise<void> {
 // keys, a bad request, a QR already closed): the same question gets the same answer. No answer at
 // all, or their server erroring, often passes within a second.
 export const passing = (e: unknown) =>
-  !(e instanceof EasebuzzError && /: 4\d\d |QR is (cancelled|dropped)/.test(e.message));
+  !(
+    e instanceof EasebuzzError &&
+    /: 4\d\d |answered 4\d\d|refused the payment|QR is (cancelled|dropped)/.test(e.message)
+  );

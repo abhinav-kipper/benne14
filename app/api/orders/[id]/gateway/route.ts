@@ -6,7 +6,8 @@ import { SHOP } from '@/lib/shop';
 import { passing, settle } from '@/lib/gateway';
 import { getStore } from '@/lib/store';
 import { UPI_DOWN, UPI_UP, upiState } from '@/lib/system';
-import { fail, isOrderId, json, notFound, paymentMode, readJson, recordServerError, timed } from '@/lib/server';
+import { fail, isOrderId, json, notFound, paymentMode, readJson, timed } from '@/lib/server';
+import { BUILD_ID } from '@/lib/version';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +19,7 @@ const started = new Map<string, { view: View; at: number }>();
 const LINK_MS = 14 * 60_000;
 const START_CALL_MS = 5000;
 const RETRY_WITHIN_MS = 6000; // a first try that took longer than this is not followed by a second
+const START_WITHIN_MS = 12_000; // both tries together; after this the kiosk is told UPI is down
 // A QR was just made. If the log's latest word on UPI is that it failed, add that it works again,
 // so the owner's alert clears now and their phone is told. Never throws.
 async function noteUpiBack() {
@@ -76,11 +78,20 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         timed('pay.start', () =>
           ic ? startCollect({ ...ic, timeoutMs: START_CALL_MS }, order, SHOP.phone) : startPayment(pg!, order, back),
         );
-      const s: PaySession = await once().catch((e) => {
-        if (!passing(e) || Date.now() - begun > RETRY_WITHIN_MS) throw e;
+      // The second try is for InstaCollect, where it is known to be safe and quick. The whole start
+      // has START_WITHIN_MS: the kiosk waits a little longer than that (lib/client/api.ts), so it
+      // always hears "down" from here, with the reason logged, instead of giving up on its own.
+      let late: ReturnType<typeof setTimeout> | undefined;
+      const tooLong = new Promise<never>((_, no) => {
+        late = setTimeout(() => no(new Error('Easebuzz took too long to make the QR')), START_WITHIN_MS);
+      });
+      const tries = once().catch((e) => {
+        if (!ic || !passing(e) || Date.now() - begun > RETRY_WITHIN_MS) throw e;
         console.error('Easebuzz start failed once, trying again', e instanceof Error ? e.message : e);
         return once();
       });
+      tries.catch(() => {}); // if the deadline wins, the tries' own failure is nobody's to handle
+      const s: PaySession = await Promise.race([tries, tooLong]).finally(() => clearTimeout(late));
       after(() => noteUpiBack());
       const view: View =
         s.kind === 'page'
@@ -106,7 +117,18 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       const why = e instanceof Error ? e : new Error(String(e));
       const marked = new Error(UPI_DOWN + why.message);
       marked.stack = why.stack;
-      recordServerError(marked);
+      // written after the answer has gone, and waited for: the owner's alert hangs on this line
+      after(() =>
+        getStore()
+          .logError({
+            source: 'server',
+            message: marked.message.slice(0, 300),
+            detail: marked.stack?.slice(0, 2000) ?? null,
+            build: BUILD_ID,
+            device: null,
+          })
+          .catch(() => {}),
+      );
       return json({ kind: 'down' });
     }
   } catch (e) {

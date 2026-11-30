@@ -101,7 +101,9 @@ export function Offers(p: Ctx) {
                     <small className="why" data-testid="codes-why">
                       Not on the kiosk now:{' '}
                       {data.codes.length ? 'every code has ended or is off' : 'there is no code yet'}.{' '}
-                      {data.codes.length ? 'Give a code a later last day, or make a new one.' : 'Make one below.'}
+                      {data.codes.length
+                        ? 'Switch a code on, give an ended one a later last day, or make a new one.'
+                        : 'Make one below.'}
                     </small>
                   )}
                 </div>

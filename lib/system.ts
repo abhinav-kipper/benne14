@@ -82,7 +82,7 @@ export function upiState(log: Pick<ErrorEntry, 'at' | 'message'>[]): { downAt: s
   if (down && (!up || up < down)) return { downAt: down, backAt: null };
   return { downAt: null, backAt: down && up ? up : null };
 }
-const UPI_DOWN_MS = 10 * 60_000; // the kiosk tries UPI again every two minutes, when a customer taps it
+const UPI_DOWN_MS = 10 * 60_000; // the kiosk offers UPI again a minute after a failure; this outlasts a few tries
 
 // Everything that needs the owner's eye, worst first.
 export function problems(s: SystemInput): Problem[] {

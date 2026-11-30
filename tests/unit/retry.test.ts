@@ -13,5 +13,7 @@ describe('a QR that could not be made', () => {
     expect(passing(new EasebuzzError('InstaCollect refused the order: 401 Invalid key'))).toBe(false);
     expect(passing(new EasebuzzError('InstaCollect refused the order: 400 Bad amount'))).toBe(false);
     expect(passing(new EasebuzzError('InstaCollect: this order’s QR is cancelled'))).toBe(false);
+    expect(passing(new EasebuzzError('Easebuzz answered 401'))).toBe(false);
+    expect(passing(new EasebuzzError('Easebuzz refused the payment: duplicate txnid'))).toBe(false);
   });
 });
