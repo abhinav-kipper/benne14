@@ -16,7 +16,7 @@ import {
   useWatch,
 } from '@/lib/client';
 import { cleanPhone, type DiscountRule, type KioskSettings } from '@/lib/discounts';
-import { PAIRING, notesFor, isDishSet } from '@/lib/menu';
+import { notesFor, isDishSet } from '@/lib/menu';
 import type { Order, OrderType, PayMethod } from '@/lib/orders';
 import { priceOrder, type CartLine } from '@/lib/pricing';
 import { Cart } from './screens/Cart';
@@ -210,12 +210,12 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
     });
   // The cart's suggestions add a dish as it comes: every pick-one choice at its default, no extras, no notes.
   // Written out in full so it merges with the same dish added from the sheet without changes.
-  const quickAdd = (itemId: string) => {
+  const quickAdd = (itemId: string, qty = 1) => {
     const item = catalog.items.find((i) => i.id === itemId);
     const choices: Record<string, string[]> = {};
     for (const g of item?.groups ?? [])
       if (catalog.groups[g].kind === 'one') choices[g] = [catalog.groups[g].defaultId!];
-    addLine({ itemId, qty: 1, choices, notes: [] });
+    addLine({ itemId, qty, choices, notes: [] });
   };
   const setQty = (uid: string, qty: number) =>
     setLines((cur) =>
@@ -401,13 +401,13 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
             key={sheet.itemId + (sheet.editing ?? '')}
             itemId={sheet.itemId}
             editing={lines.find((l) => l.uid === sheet.editing)}
-            pairingInCart={qtyOf(PAIRING) > 0}
+            inCart={lines.map((l) => l.itemId)}
             onClose={() => setSheet(null)}
-            onAdd={(l, withPairing) => {
+            onAdd={(l, drinks) => {
               if (sheet.editing)
                 setLines((cur) => cur.map((x) => (x.uid === sheet.editing ? { ...l, uid: x.uid } : x)));
               else addLine(l);
-              if (withPairing) quickAdd(PAIRING);
+              for (const [id, n] of Object.entries(drinks)) quickAdd(id, n);
               setSheet(null);
             }}
           />

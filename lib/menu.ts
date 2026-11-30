@@ -460,6 +460,11 @@ export const noteTone = (id: string, cat: Catalog = BASE_CATALOG): Tone | undefi
 
 // Shown as "Goes well with" in the item sheet. The cart's "Anything else?" is worked out per order (lib/suggest.ts).
 export const PAIRING = 'filter-coffee';
+// The drink a food dish's sheet offers beside it: filter coffee, except the few that go with chai
+// (owner's call, 2026-11-30: the vada and the plain idlis).
+const CHAI = 'masala-tea';
+const WITH_CHAI = ['medu-vada', 'mallige-idli', 'thatte-idli'];
+export const pairingFor = (itemId: string) => (WITH_CHAI.includes(itemId) ? CHAI : PAIRING);
 
 // What a dish offers now, as one list the owner can edit: its extras and, at ₹0, its free choices.
 // For a dish still on the shared sets this is what the kiosk shows today, so the first edit starts

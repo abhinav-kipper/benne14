@@ -2,22 +2,22 @@
 // One dish: extras, kitchen notes, the filter-coffee pairing and quantity.
 import { useState } from 'react';
 import { useCatalog } from '@/components/Catalog';
-import { PAIRING, itemById, notesFor } from '@/lib/menu';
+import { itemById, notesFor, pairingFor } from '@/lib/menu';
 import { priceLine, type CartLine } from '@/lib/pricing';
 import { Photo, type Line } from './shared';
 
 export function ItemSheet({
   itemId,
   editing,
-  pairingInCart,
+  inCart,
   onClose,
   onAdd,
 }: {
   itemId: string;
   editing?: Line;
-  pairingInCart: boolean;
+  inCart: string[]; // item ids already in the order: a drink in it is not offered again
   onClose: () => void;
-  onAdd: (l: CartLine, withPairing: boolean) => void;
+  onAdd: (l: CartLine, drinks: Record<string, number>) => void;
 }) {
   const catalog = useCatalog();
   const item = itemById(itemId, catalog)!;
@@ -37,12 +37,14 @@ export function ItemSheet({
     else if (catalog.groups[g].kind === 'one') choices[g] = [catalog.groups[g].defaultId!];
   }
   const notes = noted.filter((id) => notesFor(item, catalog).some((n) => n.id === id));
-  const [pair, setPair] = useState(false);
+  // "Goes well with": one drink beside a food dish, with its own counter. How many dosas and how many
+  // coffees are two separate numbers, as a family orders them.
+  const [drinkQty, setDrinkQty] = useState(0);
   const line: CartLine = { itemId, qty, choices, notes };
-  const total = priceLine(line, catalog).lineTotal + (pair ? (itemById(PAIRING, catalog)?.price ?? 0) : 0);
-  const pairing = itemById(PAIRING, catalog); // undefined when the owner has hidden it
-  const showPair =
-    !!pairing && item.id !== PAIRING && item.cat !== 'drinks' && !pairingInCart && !editing && !pairing.soldOut;
+  const pairing = itemById(pairingFor(item.id), catalog); // undefined when the owner has hidden it
+  const showPair = !!pairing && item.cat !== 'drinks' && !inCart.includes(pairing.id) && !editing && !pairing.soldOut;
+  const drinks = showPair && drinkQty ? drinkQty : 0;
+  const total = priceLine(line, catalog).lineTotal + drinks * (pairing?.price ?? 0);
 
   const pick = (g: string, id: string) =>
     setChoices((c) => {
@@ -141,7 +143,7 @@ export function ItemSheet({
             </div>
           )}
           {showPair && (
-            <div className="grp pair">
+            <div className="grp pair" data-testid={`pair-${pairing.id}`}>
               <div className="pimg">
                 <Photo item={pairing} />
               </div>
@@ -153,13 +155,27 @@ export function ItemSheet({
               <span className="price" style={{ fontSize: 26 }}>
                 +₹{pairing.price}
               </span>
-              <button
-                className={`add ${pair ? 'on' : ''}`}
-                onClick={() => setPair((v) => !v)}
-                aria-label="Add filter coffee"
-              >
-                {pair ? '✓' : '+'}
-              </button>
+              {drinks === 0 ? (
+                <button className="add" onClick={() => setDrinkQty(1)} aria-label={`Add ${pairing.name}`}>
+                  +
+                </button>
+              ) : (
+                <div className="step small">
+                  <button
+                    onClick={() => setDrinkQty((n) => Math.max(0, n - 1))}
+                    aria-label={`One ${pairing.name} fewer`}
+                  >
+                    −
+                  </button>
+                  <span data-testid="pair-qty">{drinks}</span>
+                  <button
+                    onClick={() => setDrinkQty((n) => Math.min(10, n + 1))}
+                    aria-label={`One more ${pairing.name}`}
+                  >
+                    +
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -169,7 +185,11 @@ export function ItemSheet({
             <span>{qty}</span>
             <button onClick={() => setQty((q) => Math.min(20, q + 1))}>+</button>
           </div>
-          <button className="btn-benne" onClick={() => onAdd(line, pair && showPair)} data-testid="add-to-order">
+          <button
+            className="btn-benne"
+            onClick={() => onAdd(line, showPair && drinks ? { [pairing.id]: drinks } : {})}
+            data-testid="add-to-order"
+          >
             <span>{editing ? 'Update order' : 'Add to order'}</span>
             <span className="amt">₹{total}</span>
           </button>

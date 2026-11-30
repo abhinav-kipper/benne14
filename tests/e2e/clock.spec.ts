@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { makeKioskKey } from '../../lib/kioskkey';
 
 // Things that happen because time passes, with the browser's clock wound forward: the 4 am
 // restart of every shop screen, and a chit turning amber and red as an order waits. (What the
@@ -11,9 +12,14 @@ test.beforeAll(async ({ request }) => {
 });
 
 const staff = async (page: Page) => page.addInitScript((pin) => localStorage.setItem('benne14.staffPin', pin), PIN);
+// Orders are limited to 120 a minute for one kiosk. The suites that share this test server place
+// theirs at the same time, so this one orders as a kiosk of its own and none of them can use up
+// another's allowance (seen when the suites began running on a machine to themselves, and faster).
+const OWN_KIOSK = { 'x-kiosk-key': makeKioskKey('2468', '', 'clockspec001') };
 const paidOrder = async (r: APIRequestContext) => {
   const o = await (
     await r.post('/api/orders', {
+      headers: OWN_KIOSK,
       data: {
         key: `clock-${Date.now()}-${Math.random().toString(36).slice(2)}`,
         type: 'takeaway',
