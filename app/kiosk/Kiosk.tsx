@@ -16,7 +16,7 @@ import {
   useWatch,
 } from '@/lib/client';
 import { cleanPhone, type DiscountRule, type KioskAsks } from '@/lib/discounts';
-import { MIN_BILL, withReward } from '@/lib/loyalty';
+import { hasReward, MIN_BILL, withReward } from '@/lib/loyalty';
 import type { Order, OrderType, PayMethod } from '@/lib/orders';
 import { priceOrder, type CartLine } from '@/lib/pricing';
 import { sameChoices, stillOffered } from './lines';
@@ -174,12 +174,9 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
     () => (priced && stamp.card?.rewardDue ? (withReward(priced, catalog).lines.find((l) => l.reward) ?? null) : null),
     [priced, stamp.card, catalog],
   );
-  // Will this order's bill have something to scratch? A friend (today's first order of the minimum bill or more) or the free dish.
-  const scratchDue =
-    asks.stamps &&
-    !!cleanPhone(phone) &&
-    (!!free ||
-      ((priced?.total ?? 0) >= MIN_BILL && (!stamp.card || (stamp.card.today === 'none' && !stamp.card.rewardDue))));
+  // Does the placed order's bill have something to scratch: today's friend, or the free dish? Decided
+  // when the order is placed, from the card as it was then.
+  const [scratch, setScratch] = useState(false);
 
   const addLine = (l: CartLine) =>
     setLines((cur) => {
@@ -338,6 +335,8 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
                 setPlacing(false);
               }
               serverSeen(); // it just took an order: it is up, whatever the last check said
+              const firstToday = !stamp.card || (stamp.card.today === 'none' && !stamp.card.rewardDue);
+              setScratch(asks.stamps && !!cleanPhone(phone) && (hasReward(o) || (o.total >= MIN_BILL && firstToday)));
               setOrderId(o.id);
               setPlaced(o);
               // Card and cash wait for staff to confirm before any order number is shown. In test mode
@@ -383,7 +382,7 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
             }}
           />
         )}
-        {screen === 'done' && orderId && <Done orderId={orderId} first={placed} onDone={reset} scratch={scratchDue} />}
+        {screen === 'done' && orderId && <Done orderId={orderId} first={placed} onDone={reset} scratch={scratch} />}
 
         {sheet && catalog.items.some((i) => i.id === sheet.itemId) && (
           <ItemSheet
