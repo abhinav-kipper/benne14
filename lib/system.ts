@@ -84,6 +84,11 @@ export function upiState(log: Pick<ErrorEntry, 'at' | 'message'>[]): { downAt: s
 }
 const UPI_DOWN_MS = 10 * 60_000; // the kiosk offers UPI again a minute after a failure; this outlasts a few tries
 
+// A screen says this when it is still running the old build long after a new one went out
+// (lib/client/screen.ts useAutoReload): one alert for the owner, with what to do.
+export const OLD_BUILD = 'Still on the old version: ';
+const OLD_BUILD_MS = 30 * 60_000;
+
 // Everything that needs the owner's eye, worst first.
 export function problems(s: SystemInput): Problem[] {
   const out: Problem[] = [];
@@ -127,8 +132,23 @@ export function problems(s: SystemInput): Problem[] {
       text: 'UPI is not working on the kiosk',
       hint: 'Customers are being sent to the counter. To keep taking orders: Offers → On the kiosk → turn Cash on, take the money at the counter, tap Paid on each order. Turn Cash off when UPI works again.',
     });
+  for (const kind of ['kiosk', 'kitchen', 'board'] as const) {
+    const said = s.errors.find(
+      (e) => e.source === kind && e.message.startsWith(OLD_BUILD) && s.now - Date.parse(e.at) < OLD_BUILD_MS,
+    );
+    // …unless that screen has since been heard from on the server's build
+    const caughtUp = s.devices.some((d) => d.kind === kind && d.build === s.build && said && d.seenAt > said.at);
+    if (said && !caughtUp)
+      out.push({
+        key: `behind:${kind}`,
+        level: 'bad',
+        text: `${KIND_NAME[kind]} has not picked up the last update`,
+        hint: `${said.message.slice(OLD_BUILD.length)}. Hold the logo on that screen for five seconds to restart it.`,
+      });
+  }
   // those are told above, once; they are not counted a second time here
-  const recent = s.errors.filter((e) => s.now - Date.parse(e.at) < 15 * 60_000 && !e.message.startsWith(UPI_DOWN));
+  const told = (m: string) => m.startsWith(UPI_DOWN) || m.startsWith(OLD_BUILD);
+  const recent = s.errors.filter((e) => s.now - Date.parse(e.at) < 15 * 60_000 && !told(e.message));
   if (recent.length >= 3)
     out.push({
       key: 'errors',

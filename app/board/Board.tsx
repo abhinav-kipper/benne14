@@ -3,7 +3,16 @@ import { useEffect, useState } from 'react';
 import { useMenu } from '@/components/Catalog';
 import { itemById, photoFor, type MenuItem } from '@/lib/menu';
 import { isPartReady, minutesSince, parts, readySince } from '@/lib/orders';
-import { useAutoReload, useCollected, useHoldToReload, useLiveOrders, useNightlyReload, useWatch } from '@/lib/client';
+import {
+  reportError,
+  useAutoReload,
+  useCollected,
+  useHoldToReload,
+  useLiveOrders,
+  useNightlyReload,
+  useWatch,
+} from '@/lib/client';
+import { OLD_BUILD } from '@/lib/system';
 import { useBoardAwake } from './awake';
 import { useBoardSound } from './sound';
 
@@ -93,7 +102,10 @@ export default function Board() {
   // screens, and never while the host is challenging it. A TV's browser may not pass that check (the
   // shop's does not), and a reload would then leave the host's error page on the wall: it keeps
   // showing what it has, says "reconnecting", and waits (no useChallengeHeal here, on purpose).
-  useAutoReload(true, [60_000, 180_000], true);
+  useAutoReload(true, [60_000, 180_000], true, {
+    afterMs: 30 * 60_000,
+    tell: (why) => reportError('board', OLD_BUILD + why),
+  });
   useNightlyReload(true, 10, true);
   const health = useBoardAwake(); // stays awake, and says how that is going with each "I'm here"
   useWatch('board', health);

@@ -7,14 +7,16 @@ import {
   api,
   ApiError,
   newKey,
+  reportError,
   useAutoReload,
-  useChallengeHeal,
   useAwake,
+  useChallengeHeal,
   useNightlyReload,
   usePoll,
   useServerUp,
   useWatch,
 } from '@/lib/client';
+import { OLD_BUILD } from '@/lib/system';
 import { cleanPhone, type DiscountRule, type KioskSettings } from '@/lib/discounts';
 import { PAIRING, notesFor, isDishSet } from '@/lib/menu';
 import type { Order, OrderType, PayMethod } from '@/lib/orders';
@@ -133,7 +135,10 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
     screen === 'pay' || screen === 'upi',
   );
   // Pick up a new version between customers, never mid-order; in a window between the kitchen's and the TV's.
-  useAutoReload(screen === 'home', [20_000, 50_000]);
+  useAutoReload(screen === 'home', [20_000, 50_000], false, {
+    afterMs: 20 * 60_000,
+    tell: (why) => reportError('kiosk', OLD_BUILD + why),
+  });
   useNightlyReload(screen === 'home', 5);
   useChallengeHeal(screen === 'home'); // shut out by the host's browser check: reload and pass it
   useAwake();

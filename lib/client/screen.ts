@@ -23,18 +23,56 @@ export const pickWait = ([min, max]: Wait, random = Math.random()) => Math.round
 const WARY_MS = 15 * 60_000;
 export const challengedLately = (now = Date.now()) => !!net.lastChallenge && now - net.lastChallenge < WARY_MS;
 
-export function useAutoReload(safe = true, wait: Wait = [0, 0], wary = false) {
+// `late`: a screen still on the old build this long after noticing the new one says so, once, with
+// why (the owner's phone is then told: lib/system.ts OLD_BUILD). Releases happen with nobody at the
+// shop, and a screen left behind looks fine until the day its old code meets a changed server.
+export interface Late {
+  afterMs: number;
+  tell: (why: string) => void;
+}
+export function useAutoReload(safe = true, wait: Wait = [0, 0], wary = false, late?: Late) {
   const target = useRef<string | null>(null);
   const dueAt = useRef(0);
+  const noticedAt = useRef(0);
+  const told = useRef<string | null>(null);
+  const ok = useRef(safe);
+  ok.current = safe;
+  const behind = useRef(late);
+  behind.current = late;
   const range = useRef(wait);
   range.current = wait;
   usePoll(async () => {
     const { build } = await call<{ build: string }>('/api/version');
     if (build && build !== BUILD_ID && target.current !== build) {
       target.current = build;
-      dueAt.current = Date.now() + pickWait(range.current);
+      noticedAt.current = Date.now();
+      dueAt.current = noticedAt.current + pickWait(range.current);
     }
   }, 60_000);
+  useEffect(() => {
+    const t = setInterval(() => {
+      const to = target.current;
+      const l = behind.current;
+      if (!to || !l || told.current === to || Date.now() - noticedAt.current < l.afterMs) return;
+      told.current = to;
+      let again = false;
+      try {
+        again = sessionStorage.getItem(RELOADED_FOR) === to;
+      } catch {
+        // no storage: it could not have reloaded at all
+      }
+      l.tell(
+        again
+          ? 'it reloaded and is still on the old version'
+          : wary && challengedLately()
+            ? 'the host is challenging it, so it has not reloaded'
+            : !ok.current
+              ? 'it has been busy since'
+              : 'it has not reloaded',
+      );
+    }, 30_000);
+    return () => clearInterval(t);
+  }, [wary]);
   const maybeReload = useCallback(() => {
     const to = target.current;
     if (!to || Date.now() < dueAt.current) return;
