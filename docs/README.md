@@ -5,9 +5,9 @@ Read `state.md` first. Everything else is reference.
 | File | What it is | Kept current? |
 |---|---|---|
 | `state.md` | Where things stand, what is next, gotchas, dated Done log | Yes, every milestone |
-| `go-live.md` | The four-stage plan to launch; ticked as items are done | Yes |
+| `go-live.md` | The four-stage launch plan and what is still open from it; ticked as items are done | Yes |
 | `ARCHITECTURE.md` | How the app works: layout, data, API, who may call what | Yes |
-| `payments.md` | Easebuzz gateway, fallbacks, switch-on steps | Yes |
+| `payments.md` | What the shop runs (InstaCollect), the spare Easebuzz payment page, the fallback due for removal, the card-machine plan | Yes |
 | `testing.md` | The test layers and what each proves | Yes |
 | `design-scale.md` | Sizes, spacing, motion values new screens pick from | Yes |
 | `audit.md` | System audit: open issues and fixed ones (launch blockers in section A) | Ticked as fixed |

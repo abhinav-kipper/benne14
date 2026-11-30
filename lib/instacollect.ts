@@ -1,6 +1,6 @@
 // Easebuzz InstaCollect: a UPI QR for one order, paid straight into a virtual UPI ID of the shop's
-// Easebuzz account, confirmed by Easebuzz itself. The other way to take UPI (lib/easebuzz.ts is the
-// payment gateway); PAYMENTS=instacollect picks this one. Same key and salt as the gateway.
+// Easebuzz account, confirmed by Easebuzz itself. This is what the shop runs (PAYMENTS=instacollect);
+// lib/easebuzz.ts is the spare payment page. It has its own Wire key and salt (see instaCollectConfig).
 // Server only: the salt signs every request and must never reach a browser.
 //
 // One order = one InstaCollect "order" (their name for a dynamic QR). Its unique request number is

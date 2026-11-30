@@ -1,4 +1,4 @@
-/* Benne 14 design tokens — ported from prototype/theme.css. Light is the default; dark kept for later. */
+/* Benne 14 design tokens. Light is the default; dark kept for later. */
 
 /* Brand fonts, served from /public/fonts (OFL, from Google Fonts). Kept in the repo so a build never
    depends on fonts.googleapis.com: a bad reply from it once failed CI's build. latin-ext carries ₹. */

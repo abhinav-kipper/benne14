@@ -4,19 +4,21 @@ Live "where are we". Keep it skimmable; history goes in the Done log.
 
 ## Now
 
-**Live on `main`** (production: https://benne14-git-main-abhinav-mudgal-s-projects.vercel.app, check
-`/api/health`). Kiosk, kitchen, TV board, phone bill and owner dashboard all work end to end on
-Supabase. UPI is confirmed automatically through Easebuzz's payment gateway (`PAYMENTS=easebuzz`). Not launched to customers yet: test mode is on, and the launch blockers in `docs/audit.md`
-section A are open.
+**Live with real customers on `main` since 2026-11-28** (production: https://benne14-git-main-abhinav-mudgal-s-projects.vercel.app, check
+`/api/health`). Kiosk, kitchen, two TV boards (one is a Zing FL300 kiosk monitor), phone bill and
+owner app run on Supabase. UPI is taken through Easebuzz InstaCollect (`PAYMENTS=instacollect`): the
+kiosk draws a QR for each order and it is confirmed automatically by asking Easebuzz. Test mode is
+off. Easebuzz's payment page (`PAYMENTS=easebuzz`) is a spare the shop does not run. What is still
+open from the launch plan: `docs/go-live.md` and `docs/audit.md` section A.
 
 ## Up next
 
-**The plan to launch is `docs/go-live.md`**: four stages, stage 1 is what must be done before the first real customer.
+**`docs/go-live.md` is the launch plan, in four stages**; the shop is live, and its unticked items are what is still open.
 
-1. **Stage 1, still open**: new keys and PINs (all were shared in chat), test mode off, test data cleared, real ₹1 payments and the Easebuzz webhook, paid hosting plans, GSTIN and invoice numbers on the bill, Tokyo or Mumbai for the database. Done: kiosk-only ordering, owner PIN, gateway-down fallback, server next to the database.
+1. **Stage 1, still open**: new keys and PINs (all were shared in chat), the Easebuzz webhook address and a payment from each UPI app plus one refund, paid hosting plans, Tokyo or Mumbai for the database. Done: kiosk-only ordering, owner PIN, gateway-down fallback, server next to the database, test mode off, test data cleared, a real payment through InstaCollect, GSTIN and invoice numbers on the bill.
 2. **Stage 2, still open**: tablets locked to the app, an internet fallback for staff, a backup restore drill, end-of-day cash count, a dry run with staff, one-page guides. Done: self-healing screens, System page, phone notifications.
 3. **Features picked from `docs/feature-research.md`** (owner to choose): kitchen marks a dish sold out, pause ordering with opening hours, a wait time.
-4. **Stage 3, ease of use** (`docs/ui-audit.md` rounds 3 and 4): loud dine-in/takeaway on the chit, bigger kitchen buttons, TV adverts and chime, veg marks, the restaurant's own photos.
+4. **Stage 3, ease of use** (`docs/ui-audit.md` rounds 3 and 4): bigger kitchen buttons, TV adverts, veg marks, the restaurant's own photos. Done: dine in / takeaway in words on the chit, the TV's chime.
 5. **Owner to do**: answer the questions at the end of `docs/go-live.md`; delete merged branches on GitHub (about 30); decide on the nine waiting Dependabot updates.
 6. **Payment safety nets, agreed in outline 2026-11-30, not built** (from that day's audit of every way a customer can pay):
    - Before a UPI order is cancelled ("Other ways to pay", Cancel), ask the gateway once more; if it is paid, do not cancel, show the order number.
@@ -27,16 +29,16 @@ section A are open.
    - Flag a second payment on an order that is already paid (`settle()` returns before asking).
    - Owner: switch on Easebuzz's notification to us (the webhook address, `docs/payments.md`).
 7. **Open addresses, from the same audit, after the payment nets**: `GET /api/orders` and `?view=today` behind the staff or owner PIN, a slim open feed for the TVs (number, name, status, dish names; no ids or money), the kiosk key on `/claim` and `/gateway`. In two deploys a day apart (screens send their keys first, the old addresses are locked second). Then PIN guessing (counted in the database, longer staff PIN) and the open `/api/beat` and `/api/log`.
-8. **Clean-up of what the move to InstaCollect left behind** (owner asked 2026-11-30): the shop's own QR with "I've paid" and its 5-minute timer, the server's "paid" claim, and the docs that still describe test mode and the old gateway as current (`docs/payments.md`, `docs/go-live.md`, `docs/ARCHITECTURE.md`, `README.md`, the top of this file).
+8. **Clean-up of what the move to InstaCollect left behind** (owner asked 2026-11-30). Step 1 is done: notes corrected, dead prototype files removed, the spare payment mode labelled. Remaining: remove the old pay flow (the shop's own QR with "I've paid" and its 5-minute timer, the server's "paid" claim), in its own pull request; delete merged GitHub branches and decide on the waiting dependency updates.
 
 ## How things are (decisions worth knowing)
 
 - English only. Full menu prices; a discount only through a code the owner made. Order numbers are plain daily numbers (old "A-042" rows show as "42").
-- GST 5% on top, rounded to the nearest rupee and split CGST/SGST: bills have no round-off line.
+- GST 5% on top, kept to the paisa (CGST and SGST 2.5% each); only the total is rounded to the rupee, with a "Round off" line on the bill.
 - Start screen has one "Tap to order"; dine in / takeaway is asked in the cart; the order-number screen asks "Still there?" after 90 s and returns to start 30 s later; an untouched order is cleared after two quiet minutes + a 15 s prompt; "Start over" sits on the menu and the cart and asks first when dishes are chosen; scrolling, typing or a finger moving all count as the customer being there.
-- UPI is confirmed by Easebuzz's payment gateway by itself (`docs/payments.md`); if the gateway is down the kiosk offers card and cash only (the shop's printed QR at the counter is the backup). Card and cash wait for the owner to tap Paid in the owner app (the kitchen cannot); the owner's phone gets a notification when one is waiting.
+- UPI is confirmed by Easebuzz InstaCollect by itself (`docs/payments.md`); if Easebuzz is down the kiosk offers card and cash where the owner has switched them on, otherwise "Please ask at the counter" (`docs/when-upi-is-down.md`). Card and cash wait for the owner to tap Paid in the owner app (the kitchen cannot); the owner's phone gets a notification when one is waiting.
 - Test mode (off unless `TEST_MODE=1`): cash counts as paid, a ₹1 test item shows.
-- Cash at the kiosk is the owner's switch (owner app → Offers → On the kiosk), off by default.
+- Card and cash at the kiosk are the owner's switches (owner app → Offers → On the kiosk), each off by default.
 - Two PINs: `STAFF_PIN` for the kitchen and for setting a tablet up as the kiosk, `OWNER_PIN` (six digits) for the owner app. The owner PIN also works wherever the staff PIN does.
 - Menu = dishes in `lib/menu.ts` + everything the owner changes from the dashboard (own dishes, sections, extras, notes, hidden, order), merged by `mergeCatalog()`. Sold out lasts for the day.
 - Screens poll (no Realtime), pause when hidden, and reload themselves after a deploy.
@@ -44,7 +46,6 @@ section A are open.
 
 ## Open questions (owner)
 
-- GST inclusive or exclusive? (v1 adds 5% on top.)
 - Tablet model / Android version; receipt printer; shop Wi-Fi reliability.
 - The restaurant's own dish photos (current ones are stock photos, `public/food/CREDITS.tsv`).
 
@@ -61,6 +62,7 @@ section A are open.
 
 ## Done
 
+- 2026-11-30 — Clean-up after the move to InstaCollect, step 1, with no change to how anything runs: the notes now say the shop is live on InstaCollect with test mode off (`README.md`, `docs/go-live.md`, `docs/payments.md`, `docs/ARCHITECTURE.md`, the audits, the top of this file), the Easebuzz payment page is labelled as a spare in its code, tests and `docs/payments.md`, and the pre-build prototype screens, shots and video are deleted (`prototype/admin.html` stays). The kitchen's unused `.pay-actions` styles went with them.
 - 2026-11-30 — After the host's browser check shut the shop out a second day running: (1) screens no longer reload in the same second for a new version or at night: the kitchen goes within 20 s, the kiosk 20 to 50 s after it is on its start screen, the TV after one to three minutes; nightly restarts are at 4:00, 4:05 and 4:10. (2) A kitchen or kiosk whose answers have all been the host's check page for eight seconds reloads itself, so its browser passes the check on the way in (at most three times in half an hour, three minutes apart; never when the connection itself is down, which it checks with one last question first; never for a flat refusal, which no reload gets past), and says so in the technical report. (3) The TV never reloads itself while it is being challenged, because its browser fails the check and would be left on the host's error page: it keeps its numbers on screen, says "reconnecting", and asks every 20 s instead of every 1.5 s until a real answer comes. Vercel's own notes say a browser that passes is let through for an hour and must then load a page again.
 - 2026-11-30 — Owner app, Offers: when the code box switch is on but no code works today, the page says so in red ("Not on the kiosk now: every code has ended or is off"), and a code past its last day shows "Ended" where its switch showed "On" (the owner's brother switched codes on and saw nothing on the kiosk: both codes had expired). A QR the payment provider fails to make is asked for once more (about ten seconds in all) before the customer is sent back; then the owner's phone is told "UPI is not working on the kiosk" with what to do, and "UPI is working again" at the next QR made. With card and cash off the kiosk now says "Please ask at the counter" (staff cannot enter an order themselves) and offers UPI again after one minute, not two. `docs/when-upi-is-down.md` is the one-page routine.
 - 2026-11-30 — Lighter checking: with no order being paid for, cooked or waiting, the kitchen asks the server every 5 s and a TV every 15 s (it was every 1.5 s all day); the first answer with an open order, an unpaid one included, puts them back to 1.5 s, and after a missed answer they ask at full speed so the "reconnecting" signs clear as fast as before. The TV's Collected row is fetched when an order leaves the live list (and once a minute) instead of every 10 s, and a browser announcing "I'm back" several times at once no longer starts a burst of requests. The kiosk's own checks are unchanged. Why: two TVs put the shop at about three times the host's free monthly allowance, and the volume from the shop's one address sets off the host's security check, which the Zing TV fails.

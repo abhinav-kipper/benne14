@@ -1,6 +1,9 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { counterPaid } from '../support/kiosk';
 
+// SPARE mode, not what the shop runs: the shop takes UPI through InstaCollect (instacollect.spec.ts).
+// These tests keep the Easebuzz payment-page gateway (PAYMENTS=easebuzz) working as a fallback.
+//
 // UPI through the payment gateway (Easebuzz). Own server (port 3104, PAYMENTS=easebuzz) pointed at a
 // stand-in Easebuzz (tests/support/fake-easebuzz.mjs) that signs and answers like the real one, so
 // no real gateway is called and no money moves.

@@ -2,7 +2,7 @@
 
 Written 2026-11-14 from `docs/state.md` and the three audits. What stands between the app as it is and a system the shop can run on every day. Tick items as they are done.
 
-Where things stand: every screen works end to end, UPI confirms by itself through Easebuzz, the owner controls the whole menu. It has **not** served a real customer: test mode is on, and the items in stage 1 are open.
+Where things stand: the shop has served real customers on `main` since 2026-11-28. UPI confirms by itself through Easebuzz InstaCollect, test mode is off, the owner controls the whole menu. The unticked items below are still open.
 
 ## Stage 1 — Before the first real customer
 
@@ -13,10 +13,10 @@ Safety and money. None of this is visible to customers, all of it matters.
 - [x] **A separate owner PIN** (2026-11-14: `OWNER_PIN`, six digits; still to set in Vercel). One 4-digit PIN opens both the kitchen and the takings, prices and menu. Fix: a second, longer PIN for the owner app. (A3)
 - [ ] **New keys and PINs.** The staff PIN, the Supabase secret key and the Easebuzz key and salt were all pasted in chat. Change all of them before launch. Changing the Easebuzz pair also stops the old kiosk, so do it on the switch-over day. (owner + me)
 - [x] **Test mode off** by default since 2026-11-27 (on only with `TEST_MODE=1`): check Vercel has no `TEST_MODE=1` for Production. (A8)
-- [ ] **Clean books.** Remove the test orders and test dishes, sections and extras made while trying things, so day one's report starts at zero. (`docs/accuracy-audit.md` A5)
-- [ ] **Payments proven with real money.** Set the Easebuzz webhook address; pay ₹1 from GPay, PhonePe and Paytm; refund one; confirm the money and the settlement show in the Easebuzz dashboard. (owner)
-- [x] **What happens when the gateway is down** (2026-11-15): the kiosk offers card and cash only; no QR from the app on that path, so nothing is taken on trust. The shop's printed QR at the counter is the backup.
-- [x] **Server next to the database** (Tokyo, `vercel.json`, 2026-11-14). Still open: move both to Mumbai before launch? The server runs in the USA and the database elsewhere, so every tap waits about a second. The database is in Tokyo (`ap-northeast-1`). What costs time is the server talking to the database (three or four times per order), not the customer talking to the server, so the server belongs next to the database: Tokyo (`hnd1`) now, a one-line change. Best for Delhi in the long run is both in Mumbai, which means moving the database to a new Supabase project in `ap-south-1`: easiest before launch, while there is no real data. (A6)
+- [x] **Clean books** (2026-11-27: the owner wiped orders, counters and logs the evening before opening). Remove the test orders and test dishes, sections and extras made while trying things, so day one's report starts at zero. (`docs/accuracy-audit.md` A5)
+- [ ] **Payments proven with real money.** Done: a real ₹1 payment through InstaCollect (2026-11-27), and customers pay through it daily. Still open: set the InstaCollect webhook address in the Easebuzz dashboard (`docs/payments.md`); pay ₹1 from each of GPay, PhonePe and Paytm; refund one; confirm the money and the settlement show in the Easebuzz dashboard. (owner)
+- [x] **What happens when Easebuzz is down** (2026-11-15, 2026-11-30): the kiosk offers card and cash where the owner has switched them on, otherwise "Please ask at the counter"; no QR from the app on that path, so nothing is taken on trust. The owner's phone is told. The one-page routine is `docs/when-upi-is-down.md`.
+- [x] **Server next to the database** (Tokyo, `vercel.json`, 2026-11-14). Still open: move both to Mumbai? The server runs in the USA and the database elsewhere, so every tap waits about a second. The database is in Tokyo (`ap-northeast-1`). What costs time is the server talking to the database (three or four times per order), not the customer talking to the server, so the server belongs next to the database: Tokyo (`hnd1`) now, a one-line change. Best for Delhi in the long run is both in Mumbai, which means moving the database to a new Supabase project in `ap-south-1`, now with the shop's real orders to carry over. (A6)
 - [ ] **Paid hosting plans** (owner agreed on 2026-11-14 to upgrade both). Vercel's free plan does not allow commercial use and has request limits; Supabase's free plan pauses the database when idle and keeps no backups. Both need the paid plan (about US$20 and US$25 a month). (A7, owner)
 - [x] **A proper tax bill** (2026-11-16): GSTIN, FSSAI number, shop address and a running invoice number on the phone bill (`docs/tax-invoice.md`). Still needed from the accountant: regular or composition scheme, and whether the legal name must be printed. (accuracy C1, ui U10)
 
@@ -35,9 +35,10 @@ Safety and money. None of this is visible to customers, all of it matters.
 
 ## Stage 3 — Easier to work with
 
-- [ ] Kitchen chit says DINE IN or TAKEAWAY loudly, not with a small grey icon. (ui U19)
+- [x] Kitchen chit says Dine in or Takeaway in words, takeaway on a dark strip (2026-11-28). (ui U19)
 - [ ] Bigger kitchen buttons for wet or gloved hands. (U20)
-- [ ] The TV shows dishes and prices when no order is ready, and chimes when one is. (U21, U22)
+- [ ] The TV shows dishes and prices when no order is ready. (U21)
+- [x] The TV chimes when a dish or an order becomes ready, once someone has pressed OK on the remote (2026-11-28). (U22)
 - [ ] Veg mark and a "bestseller" cue on the kiosk. (U9)
 - [ ] The name box on the kiosk is not covered by the keyboard: check on the tablet. (U6)
 - [ ] Bigger tap targets in the owner app. (U23)
@@ -55,9 +56,9 @@ Safety and money. None of this is visible to customers, all of it matters.
 
 ## Needed from the owner
 
-1. ~~The Supabase project's region~~ Tokyo, `ap-northeast-1` (answered 2026-11-14). Open: move the database to Mumbai before launch, or keep Tokyo?
-2. GSTIN, FSSAI number, shop address; whether prices include GST.
-3. ~~Go-ahead for the paid Vercel and Supabase plans~~ Yes (2026-11-14); upgrade both before launch.
+1. ~~The Supabase project's region~~ Tokyo, `ap-northeast-1` (answered 2026-11-14). Open: move the database to Mumbai, or keep Tokyo?
+2. ~~GSTIN, FSSAI number, shop address; whether prices include GST~~ On the bill since 2026-11-16; GST is 5% added on top of the menu price.
+3. ~~Go-ahead for the paid Vercel and Supabase plans~~ Yes (2026-11-14); the upgrade itself is still open.
 4. Tablet model and Android version; whether a receipt printer is wanted.
 5. Opening hours (the charts assume 8 am to 11 pm).
-6. A launch date to work back from.
+6. ~~A launch date to work back from~~ Live since 2026-11-28.

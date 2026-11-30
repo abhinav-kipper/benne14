@@ -7,8 +7,8 @@ to route handlers under `app/api`; the handlers are the only code that touches t
 
 ```
 app/kiosk/Kiosk.tsx + screens/      kiosk: cart + screen switching; one file per screen
-app/kitchen/Kitchen.tsx + parts     kitchen display: Chit, Pass (payments + ready), Tray, History, hooks, icons
-app/board/Board.tsx                 TV order board
+app/kitchen/Kitchen.tsx + parts     kitchen display: Chit, Pass (the ready shelf), Tray, History, hooks, icons
+app/board/Board.tsx                 TV order board (the shop has two)
 app/r/[id]/Receipt.tsx              phone bill + live status
 app/admin/Admin.tsx + screens/      owner dashboard: PIN gate + tabs; one file per tab
 app/api/...                         route handlers (below)
@@ -21,7 +21,8 @@ lib/store/                          storage: memory.ts (dev, tests) and supabase
 lib/client/                         browser side: http, api (screens), admin (owner app), poll, screen (self-care), watch
 lib/server.ts, lib/admin.ts         request helpers: JSON bodies, the two PINs + lockout, input cleaning
 lib/kioskkey.ts                     the signed key a set-up kiosk tablet sends with every order
-lib/easebuzz.ts, lib/gateway.ts     the payment gateway; settle() is the one place a payment is confirmed
+lib/instacollect.ts, lib/gateway.ts UPI through Easebuzz InstaCollect; settle() is the one place a payment is confirmed
+lib/easebuzz.ts                     the spare Easebuzz payment page (not run by the shop) + pieces InstaCollect shares
 lib/system.ts, watch.ts, push.ts    what is wrong right now, the check that runs it, phone notifications
 components/Recover.tsx              "One moment" and a reload when a screen crashes
 scripts/                            serve-local.sh, stop-server.sh (local runs that never touch the real database)
@@ -60,7 +61,7 @@ refuses it (409) if the order moved on, so two tablets can't undo each other.
 - **The server prices every order** from `mergeCatalog(store.getOverrides())`. The kiosk sends dish ids
   and choices only. A sold-out dish is refused.
 - **Checkout is idempotent** (one key per checkout): retries and double taps make one order.
-- **Screens poll** (kitchen and TV every 1.5 s) through `usePoll`: paused while hidden, backing off
+- **Screens poll** (kitchen and TV every 1.5 s while an order is open; every 5 s and 15 s when none is) through `usePoll`: paused while hidden, backing off
   after failures, with a visible offline state. No Realtime.
 - **Unfinished orders stay live for 6 hours** regardless of date; history and reports are per IST day.
 - **Open screens reload themselves after a deploy** (`/api/version` vs the build they loaded); the kiosk
@@ -95,9 +96,14 @@ Known gaps in who may call what are tracked in `docs/audit.md` section A.
 
 ## Payments
 
-Production runs `PAYMENTS=easebuzz`: UPI is confirmed by the gateway by itself (section "Payment
-gateway" below). If the gateway does not answer, the kiosk offers card and cash only. Card and cash
-are confirmed at the counter. `PAYMENTS=mock` swaps in a fake payee for tests. Details: `docs/payments.md`.
+Production runs `PAYMENTS=instacollect`: each UPI order gets a QR from Easebuzz InstaCollect, drawn
+by the kiosk and confirmed by asking Easebuzz (section "UPI through Easebuzz" below). If Easebuzz
+does not answer, the kiosk offers card and cash where the owner has switched them on, otherwise
+"Please ask at the counter". Card and cash are confirmed by the owner in the owner app, never by the
+kitchen. `PAYMENTS=easebuzz` is a spare the shop does not run: Easebuzz's payment page.
+`PAYMENTS=mock` swaps in a fake payee for tests. With no gateway configured the kiosk falls back to
+the shop's own QR with "I've paid" and a 5-minute timer; customers never see it in production and it
+is due for removal. Details: `docs/payments.md`.
 
 ## Tests and delivery
 
@@ -140,13 +146,21 @@ site after Vercel deploys it; an uptime check runs during shop hours.
   reference; dashboard = bills CSV = GST CSV = dish CSV over random orders), `tests/unit/db.test.ts`
   (the SQL rules in PGlite), `tests/support/store-contract.ts` (both stores, incl. 30 orders at once).
 
-## Payment gateway (Easebuzz)
+## UPI through Easebuzz
 
-Off unless `PAYMENTS=easebuzz` and the keys are set (`docs/payments.md` has the switch-on steps).
-One order is one Easebuzz transaction whose id is the order id without dashes, so nothing extra is
-stored to match a payment to its order. The kiosk's UPI screen asks `POST /api/orders/[id]/gateway`
-how to show the payment (`start`) and whether it is paid (`check`, every 3 s); Easebuzz also calls
-`/api/payments/easebuzz/webhook`. Both paths end in `settle()` in `lib/gateway.ts`, which asks
-Easebuzz's status API and only then calls `Store.confirmPayment` (one conditional update: paid, with
-the gateway's reference; migration 0007 keeps it on the order and in `order_events`). A message alone,
-even a correctly signed one, never marks an order paid.
+**What the shop runs: InstaCollect** (`PAYMENTS=instacollect` with `EASEBUZZ_WIRE_KEY` and
+`EASEBUZZ_WIRE_SALT`; `lib/instacollect.ts`). One order is one InstaCollect order (a dynamic QR)
+whose unique request number is the order id without dashes, so nothing extra is stored to match a
+payment to its order. The kiosk's UPI screen asks `POST /api/orders/[id]/gateway` how to show the
+payment (`start`: a QR the server draws) and whether it is paid (`check`, every 3 s); Easebuzz can
+also call `/api/payments/instacollect/webhook`, and the kitchen's and TV's polling re-checks orders
+still waiting. Every path ends in `settle()` in `lib/gateway.ts`, which asks Easebuzz directly and
+only then calls `Store.confirmPayment` (one conditional update: paid, with Easebuzz's reference;
+migration 0007 keeps it on the order and in `order_events`). A message alone, even a correctly
+signed one, never marks an order paid.
+
+**Spare, not what the shop runs: the Easebuzz payment page** (`PAYMENTS=easebuzz` with
+`EASEBUZZ_KEY` and `EASEBUZZ_SALT`; `lib/easebuzz.ts`). Same route, same `settle()`; the kiosk shows
+Easebuzz's page in a frame, one order is one gateway transaction, and Easebuzz calls
+`/api/payments/easebuzz/webhook`. Kept working and tested; switch only on purpose
+(`docs/payments.md`).

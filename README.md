@@ -12,11 +12,12 @@ Self-order kiosk, kitchen display, TV order board, phone bill and owner dashboar
 | Owner app | `/admin` | Owner's phone, owner PIN (6 digits) |
 
 Production: <https://benne14-git-main-abhinav-mudgal-s-projects.vercel.app> · setup check: `/api/health`.
+Live with real customers since 2026-11-28; UPI through Easebuzz InstaCollect (`docs/payments.md`).
 
 ## Where to read
 
 - `docs/state.md` — where things stand, what's next, gotchas (read first)
-- `docs/go-live.md` — what is left before the first real customer
+- `docs/go-live.md` — the launch plan and what is still open from it
 - `docs/README.md` — the list of every other doc and what it is for
 - `CLAUDE.md` — working rules for Claude Code sessions
 
@@ -41,6 +42,6 @@ The kiosk tablet is set up once with the staff PIN; after that only that tablet 
 
 ## Photos and design history
 
-`prototype/` holds the HTML screens and walkthrough video made before the build; the running app is the design reference now.
+The running app is the design reference. `prototype/admin.html` is the owner app's pre-build HTML design, the one prototype screen that matches what was built; the others are in git history.
 
 Dish photos in `public/food` are free stock photos from Pexels and Unsplash, cropped to 1400×1400 (sources and licences: `public/food/CREDITS.tsv`), until the restaurant's own photos are shot.

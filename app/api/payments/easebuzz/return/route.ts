@@ -1,3 +1,6 @@
+// SPARE, not what the shop runs: only the Easebuzz payment-page gateway (PAYMENTS=easebuzz) uses
+// this. The shop runs InstaCollect, which draws its own QR and has no page to come back from.
+//
 // Where Easebuzz's payment page lands inside its frame when the customer finishes or gives up.
 // It decides nothing: the kiosk learns the result from the order itself. This only replaces
 // Easebuzz's page with a plain line so the frame doesn't show a stale QR.

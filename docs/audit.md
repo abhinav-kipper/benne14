@@ -23,7 +23,7 @@ Legend: `[ ]` pending · `[x]` done · `[-]` decided not to do (with reason)
 - [x] B2 Kitchen rail: more than ~4 chits scroll off-screen right with no "more" marker; new orders arrive off-screen. Chime needs "Turn on sound" after every reload.
 - [x] B3 Tablets keep old code after a deploy: no version check, no nightly reload.
 - [x] B4 No error monitoring or uptime alert (nobody is told when orders fail).
-- [-] B5 (owner: not now) Screens can sleep: no Wake Lock; depends on tablet settings.
+- [x] B5 (2026-11-14: screens hold a wake lock; since 2026-11-29 the TV also loops a silent video. First decided "not now", see the decisions log) Screens can sleep: no Wake Lock; depends on tablet settings.
 - [x] B6 PIN lockout is per IP: the shop's devices share one Wi-Fi address, so 10 wrong tries on any device locks kitchen + dashboard for 10 min. Also per server instance (in memory).
 - [x] B7 Orders still cooking at midnight IST drop off the kitchen (live list is "today" only).
 - [x] B8 On-screen "today" lists stop at 300 orders (`HISTORY_MAX`); reports unaffected.

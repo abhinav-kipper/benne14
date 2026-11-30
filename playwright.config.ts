@@ -41,9 +41,10 @@ export default defineConfig({
     },
     // Owner dashboard: changes prices and sold-out state, so it gets a server of its own.
     { name: 'admin', testMatch: 'admin.spec.ts', use: { baseURL: 'http://localhost:3103' } },
-    // UPI through the payment gateway: a server with PAYMENTS=easebuzz, talking to a stand-in Easebuzz.
+    // SPARE mode, not what the shop runs: UPI through Easebuzz's payment page. A server with
+    // PAYMENTS=easebuzz, talking to a stand-in Easebuzz. Kept green so the spare stays usable.
     { name: 'gateway', testMatch: 'gateway.spec.ts', use: { baseURL: 'http://localhost:3104' } },
-    // The same account's other way of taking UPI (InstaCollect), against the same stand-in Easebuzz.
+    // What the shop runs: InstaCollect (PAYMENTS=instacollect), against the same stand-in Easebuzz.
     { name: 'instacollect', testMatch: 'instacollect.spec.ts', use: { baseURL: 'http://localhost:3108' } },
     // One whole day, checked from every screen: a server to itself, so the day's totals are exactly its own.
     { name: 'day', testMatch: 'shop-day.spec.ts', use: { baseURL: 'http://localhost:3105' } },
@@ -109,7 +110,7 @@ export default defineConfig({
         ...safeEnv,
         ...fakeGateway,
         TEST_MODE: '0',
-        PAYMENTS: 'easebuzz',
+        PAYMENTS: 'easebuzz', // the spare payment-page gateway (the shop runs instacollect, port 3108)
         EASEBUZZ_PAY_URL: 'http://localhost:3199',
         EASEBUZZ_DASH_URL: 'http://localhost:3199',
       },

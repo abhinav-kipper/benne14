@@ -1,4 +1,4 @@
-/* Kiosk — ported from prototype/kiosk-*.html (light theme). Design surface: 800×1280 portrait.
+/* Kiosk. Design surface: 800×1280 portrait.
    Each screen is scoped by its root class: .k-home .k-menu .k-sheet .k-cart .k-pay .k-upi .k-done */
 
 .kiosk {
