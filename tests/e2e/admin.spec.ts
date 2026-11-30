@@ -1584,20 +1584,24 @@ test('the owner picks the shop’s own screens and clears the rest', async ({ pa
   await page.getByTestId('sysline').click();
   const screens = page.getByTestId('screens');
   await expect(screens.getByTestId('dev-kiosk')).toContainText('Not picked yet');
-  const kiosks = screens.getByTestId('other-device').filter({ hasText: 'Kiosk' });
+  // Only this test's own devices are counted (they report the made-up version "v", so the page calls
+  // them "old version"): a kiosk the test before left open can still be heard from once more, and by
+  // design a device that is heard from again comes back to the list.
+  const mine = screens.getByTestId('other-device').filter({ hasText: 'old version' });
+  const kiosks = mine.filter({ hasText: 'Kiosk' });
   await expect(kiosks).toHaveCount(3);
   await kiosks.first().getByTestId('pick').click();
   await expect(screens.getByTestId('dev-kiosk')).toContainText('Online');
-  await expect(screens.getByTestId('other-device').filter({ hasText: 'Kiosk' })).toHaveCount(2);
+  await expect(kiosks).toHaveCount(2);
   let sys = await system(request);
   expect(sys.devices.filter((d) => d.kind === 'kiosk' && d.shop)).toHaveLength(1);
 
   // one device forgotten, then all the rest: the shop's own kiosk stays
-  await screens.getByTestId('other-device').filter({ hasText: 'Kiosk' }).first().getByTestId('forget').click();
-  await expect(screens.getByTestId('other-device').filter({ hasText: 'Kiosk' })).toHaveCount(1);
+  await kiosks.first().getByTestId('forget').click();
+  await expect(kiosks).toHaveCount(1);
   await screens.getByTestId('forget-all').click();
   await screens.getByTestId('forget-all-yes').click();
-  await expect(screens.getByTestId('other-devices')).toHaveCount(0, { timeout: 8000 });
+  await expect(mine).toHaveCount(0, { timeout: 8000 });
   sys = await system(request);
   expect(sys.devices.filter((d) => d.shop).map((d) => d.kind)).toEqual(['kiosk']);
   // "Change" puts it back in the list
