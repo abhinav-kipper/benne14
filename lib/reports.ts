@@ -315,3 +315,11 @@ export function customersCsv(list: Customer[]) {
     ]),
   ]);
 }
+
+// A day's takings short enough to sit on its bar: ₹850, ₹3.3k, ₹125k. The exact amount shows on a tap.
+export function shortInr(n: number): string {
+  if (n < 1000) return `₹${n}`;
+  if (n >= 100_000) return `₹${Math.round(n / 1000)}k`;
+  const hundreds = Math.round(n / 100);
+  return `₹${Math.floor(hundreds / 10)}${hundreds % 10 ? `.${hundreds % 10}` : ''}k`;
+}

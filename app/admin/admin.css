@@ -433,6 +433,11 @@
   font-weight: 700;
   color: var(--cream-2);
 }
+.adm .hours .bars i b.q {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--cream-3);
+}
 .adm .hours .axis {
   display: flex;
   gap: 5px;
@@ -992,14 +997,57 @@
   align-items: flex-end;
   gap: 8px;
   height: 120px;
+  padding-top: 20px; /* room for the amount above the tallest bar */
+  box-sizing: border-box;
+}
+.adm .days .bars button {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 .adm .days .bars i {
-  flex: 1;
+  display: block;
+  width: 100%;
+  min-height: 3px; /* an empty day still shows where to tap */
   background: var(--s3);
   border-radius: 5px 5px 0 0;
+  position: relative;
 }
 .adm .days .bars i.hi {
   background: var(--benne);
+}
+.adm .days .bars i.on {
+  background: var(--cream);
+}
+.adm .days .bars i b {
+  position: absolute;
+  top: -17px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--cream-2);
+  white-space: nowrap;
+}
+/* a month's bars are thin: at either end the amount stays inside the chart */
+.adm .days .bars.many button:first-child i b {
+  left: 0;
+  transform: none;
+}
+.adm .days .bars.many button:last-child i b {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.adm .days .note {
+  font-size: 12px;
+  color: var(--cream-2);
+  margin-top: 10px;
 }
 .adm .days .axis {
   display: flex;
@@ -1264,6 +1312,33 @@
   width: 100%;
   max-width: 480px;
   z-index: 5;
+}
+/* a newer version is live: one line sitting on the tabs, tapped when the owner is ready */
+.adm .update {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 92px;
+  width: calc(100% - 32px);
+  max-width: 448px;
+  z-index: 6;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--cream);
+  color: var(--bg);
+  font-size: 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+.adm .update span {
+  font-weight: 700;
+  color: var(--ink, #1c1a15);
+  background: var(--benne);
+  padding: 5px 10px;
+  border-radius: 8px;
 }
 .adm .tabs button {
   display: flex;

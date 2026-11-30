@@ -91,6 +91,8 @@ export const admin = {
       body: JSON.stringify(b),
       headers: pinHeader(pin),
     }),
+  // What the live site is running now, for the owner app's "new version" line. Open to anyone.
+  version: () => call<{ build: string }>('/api/version'),
   system: (pin: string) => call<SystemReport>('/api/admin/system', { headers: pinHeader(pin) }),
   // Which devices are the shop's own screens (see app/api/admin/system/route.ts).
   systemChange: (

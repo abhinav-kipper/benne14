@@ -14,6 +14,7 @@ import { Orders } from './screens/Orders';
 import { Reports } from './screens/Reports';
 import type { Tab } from './screens/shared';
 import { Today } from './screens/Today';
+import { Update } from './Update';
 
 export default function Admin() {
   const [pin, setPin] = useState<string | null>(null);
@@ -96,6 +97,7 @@ export default function Admin() {
         {tab === 'offers' && <Offers {...ctx} />}
         {tab === 'reports' && <Reports {...ctx} />}
         {tab === 'history' && <History {...ctx} back={() => setTab('menu')} />}
+        <Update />
         <nav className="tabs">
           {(['today', 'orders', 'menu', 'offers', 'reports'] as const).map((t) => (
             <button

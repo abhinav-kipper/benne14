@@ -9,6 +9,7 @@ import {
   previousPeriod,
   summarize,
   payRefOf,
+  shortInr,
   weekAgo,
   weekAgoLine,
 } from '@/lib/reports';
@@ -319,5 +320,18 @@ describe('owner reports', () => {
     expect(w).toEqual({ day: '2026-11-13', takings: 0, byNow: 0 });
     expect(weekAgoLine(900, w)).toBeNull();
     expect(weekAgoLine(900, weekAgo([], '2026-11-20'))).toBeNull();
+  });
+});
+
+describe('shortInr', () => {
+  it('keeps small amounts exact and shortens thousands to one decimal', () => {
+    expect(shortInr(0)).toBe('₹0');
+    expect(shortInr(850)).toBe('₹850');
+    expect(shortInr(999)).toBe('₹999');
+    expect(shortInr(1000)).toBe('₹1k');
+    expect(shortInr(3275)).toBe('₹3.3k');
+    expect(shortInr(9960)).toBe('₹10k');
+    expect(shortInr(12_345)).toBe('₹12.3k');
+    expect(shortInr(125_400)).toBe('₹125k');
   });
 });

@@ -6,7 +6,7 @@ import { useCatalog } from '@/components/Catalog';
 import { addDays, istDay } from '@/lib/orders';
 import { notSelling } from '@/lib/reports';
 import { Fold } from './Fold';
-import { Bar, Hours, Split, Types, dayLabel, hourLabel, inr, inr2, useReport, type Ctx } from './shared';
+import { Bar, Days, Hours, Split, Types, dayLabel, hourLabel, inr, inr2, useReport, type Ctx } from './shared';
 
 type Range = 'day' | 'week' | 'month' | 'custom';
 function rangeFor(kind: Range, anchor: string, custom: { from: string; to: string }) {
@@ -79,7 +79,6 @@ export function Reports(p: Ctx) {
       </div>
     );
   };
-  const maxDay = Math.max(...(s?.days.map((d) => d.takings) ?? [0]), 0);
   const peak = s?.hours.reduce<{ hour: number; orders: number } | null>(
     (a, h) => (h.orders > (a?.orders ?? 0) ? h : a),
     null,
@@ -161,23 +160,7 @@ export function Reports(p: Ctx) {
           </Fold>
           {days > 1 && days <= 31 && (
             <Fold id="days" title="By day" className="days">
-              <div className="bars">
-                {s.days.map((d) => (
-                  <i
-                    key={d.day}
-                    title={`${d.day}: ${inr(d.takings)}`}
-                    className={d.takings === maxDay && maxDay > 0 ? 'hi' : ''}
-                    style={{ height: `${maxDay ? (d.takings / maxDay) * 100 : 0}%` }}
-                  />
-                ))}
-              </div>
-              <div className="axis">
-                {s.days.map((d, i) => (
-                  <span key={d.day}>
-                    {days <= 7 ? dayLabel(d.day, { weekday: 'short' }) : i % 5 === 0 ? d.day.slice(8) : ''}
-                  </span>
-                ))}
-              </div>
+              <Days s={s} />
             </Fold>
           )}
           <Fold
