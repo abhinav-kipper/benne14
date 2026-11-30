@@ -33,7 +33,7 @@ export function SystemLine({ sys, open }: { sys: SystemReport | null; open: () =
               ? bad[0].text
               : `${bad.length} things need a look`}
       </span>
-      <b>System ›</b>
+      <b>Open system</b>
     </button>
   );
 }

@@ -10,6 +10,12 @@ import {
   summarize,
   payRefOf,
   shortInr,
+  bestDayLine,
+  payLine,
+  dishLine,
+  hoursLine,
+  kitchenLine,
+  takingsLine,
   weekAgo,
   weekAgoLine,
 } from '@/lib/reports';
@@ -333,5 +339,82 @@ describe('shortInr', () => {
     expect(shortInr(9960)).toBe('₹10k');
     expect(shortInr(12_345)).toBe('₹12.3k');
     expect(shortInr(125_400)).toBe('₹125k');
+  });
+});
+
+describe('headlines', () => {
+  const day = (d: string, takings: number) => ({ day: d, takings, orders: takings ? 1 : 0 });
+  it('names the best day, says a tie as a tie, and says nothing of an empty range or a single day', () => {
+    const week = [day('2026-11-27', 500), day('2026-11-28', 9210), day('2026-11-29', 8340)];
+    expect(bestDayLine(week)).toEqual({ text: 'Saturday was the best day,', accent: '₹9,210' });
+    expect(bestDayLine([day('2026-11-28', 700), day('2026-11-29', 700)])).toEqual({
+      text: 'Saturday and Sunday tied,',
+      accent: '₹700 each',
+    });
+    expect(bestDayLine([day('2026-11-27', 7), day('2026-11-28', 7), day('2026-11-29', 7)])?.text).toBe(
+      '3 days tied for best,',
+    );
+    expect(bestDayLine([day('2026-11-28', 0), day('2026-11-29', 0)])).toBeNull();
+    expect(bestDayLine([day('2026-11-28', 900)])).toBeNull();
+    const month = Array.from({ length: 30 }, (_, i) =>
+      day(`2026-11-${String(i + 1).padStart(2, '0')}`, i === 27 ? 9 : 1),
+    );
+    expect(bestDayLine(month)?.text).toBe('Sat, 28 Nov was the best day,');
+  });
+  it('says how people paid without overstating the share', () => {
+    expect(payLine({ upi: 41900, card: 4180, cash: 2180 })).toEqual({ text: 'Almost all by UPI,', accent: '86%' });
+    expect(payLine({ upi: 799, card: 201, cash: 0 })).toEqual({ text: 'Mostly UPI,', accent: '79%' });
+    expect(payLine({ upi: 40, card: 35, cash: 25 })).toEqual({ text: 'UPI leads,', accent: '40%' });
+    expect(payLine({ upi: 0, card: 0, cash: 3275 })).toEqual({ text: 'All by cash,', accent: '₹3,275' });
+    expect(payLine({ upi: 500, card: 500, cash: 0 })).toEqual({ text: 'UPI and card level,', accent: '₹500 each' });
+    expect(payLine({ upi: 0, card: 0, cash: 0 })).toBeNull();
+  });
+  it('names the leading dish, or the dishes that share the lead', () => {
+    const d = (name: string, qty: number) => ({ itemId: name, name, qty, amount: qty * 100 });
+    expect(dishLine([d('Masala Dosa', 11), d('Filter Coffee', 9)])).toEqual({
+      text: 'Masala Dosa leads,',
+      accent: '11 sold',
+    });
+    expect(dishLine([d('Masala Dosa', 4), d('Filter Coffee', 4)])).toEqual({
+      text: 'Masala Dosa and Filter Coffee lead,',
+      accent: '4 sold each',
+    });
+    expect(dishLine([d('A', 2), d('B', 2), d('C', 2)])?.text).toBe('3 dishes lead,');
+    expect(dishLine([])).toBeNull();
+  });
+  it('names the busiest hour, and gives no count for an average over several days', () => {
+    const h = (hour: number, orders: number) => ({ hour, orders, takings: 0, bills: [] });
+    expect(hoursLine([h(9, 3), h(10, 21), h(19, 19)], 1)).toEqual({ text: 'Busiest at 10 am,', accent: '21 orders' });
+    expect(hoursLine([h(10, 5), h(19, 5)], 1)).toEqual({ text: 'Busiest at 10 am and 7 pm,', accent: '5 orders each' });
+    expect(hoursLine([h(12, 1)], 1)?.accent).toBe('1 order');
+    expect(hoursLine([h(0, 4), h(10, 2)], 7)).toEqual({ text: 'Busiest at 12 am,', accent: '4 orders in all' });
+    expect(hoursLine([h(9, 0)], 1)).toBeNull();
+  });
+  it('describes the kitchen in every state', () => {
+    expect(kitchenLine(2, 3, 1)).toEqual({ text: '2 waiting,', accent: '3 on the tawa' });
+    expect(kitchenLine(0, 3, 0)).toEqual({ text: 'None waiting,', accent: '3 on the tawa' });
+    expect(kitchenLine(2, 0, 0)).toEqual({ text: '2 waiting,', accent: 'none on the tawa' });
+    expect(kitchenLine(0, 0, 4)).toEqual({ text: 'Nothing cooking,', accent: '4 ready' });
+    expect(kitchenLine(0, 0, 0).text).toBe('Nothing in the kitchen');
+  });
+  it('writes the sentence under the takings for more, less, the same, nothing before and no orders', () => {
+    const t = (now: number, orders: number, was?: number) =>
+      takingsLine(
+        { takings: now, orders },
+        was === undefined ? undefined : { takings: was },
+        'in these 7 days',
+        'the week before',
+      );
+    expect(t(48260, 187, 45120)).toEqual({
+      lead: 'taken in these 7 days from ',
+      orders: '187 orders',
+      change: '₹3,140 more than the week before',
+      down: false,
+    });
+    expect(t(100, 1, 400)).toMatchObject({ orders: '1 order', change: '₹300 less than the week before', down: true });
+    expect(t(100, 1, 100).change).toBe('The same as the week before.');
+    expect(t(100, 1, 0).change).toBe('Nothing was taken in the week before.');
+    expect(t(100, 1).change).toBe('');
+    expect(t(0, 0, 500)).toEqual({ lead: 'No orders in these 7 days.', orders: '', change: '', down: false });
   });
 });

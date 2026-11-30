@@ -323,3 +323,111 @@ export function shortInr(n: number): string {
   const hundreds = Math.round(n / 100);
   return `₹${Math.floor(hundreds / 10)}${hundreds % 10 ? `.${hundreds % 10}` : ''}k`;
 }
+
+// ---------- The owner app's headlines ----------
+// Each section of Today and Reports opens with one line that gives the answer before the chart:
+// `text` in ink, `accent` (the figure) in the brand colour. null = nothing to say (no orders): the
+// screen then shows its plain "no orders" line. A tie is said as a tie, never settled by list order.
+export interface Headline {
+  text: string;
+  accent: string;
+}
+const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+const hourName = (h: number) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
+const both = (names: string[]) =>
+  names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+const dayName = (day: string, long: boolean) =>
+  new Date(day + 'T12:00:00Z').toLocaleDateString(
+    'en-IN',
+    long ? { weekday: 'long', timeZone: 'UTC' } : { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' },
+  );
+
+// The best day of a range. A week names the weekday; longer ranges name the date as well.
+export function bestDayLine(days: Summary['days']): Headline | null {
+  const max = Math.max(...days.map((d) => d.takings), 0);
+  if (max <= 0 || days.length < 2) return null;
+  const top = days.filter((d) => d.takings === max);
+  const long = days.length <= 7;
+  if (top.length === 1) return { text: `${dayName(top[0].day, long)} was the best day,`, accent: rupees(max) };
+  if (top.length === 2)
+    return { text: `${both(top.map((d) => dayName(d.day, long)))} tied,`, accent: `${rupees(max)} each` };
+  return { text: `${top.length} days tied for best,`, accent: `${rupees(max)} each` };
+}
+
+// How people paid: the leading way and its share of the money.
+export function payLine(split: Summary['split']): Headline | null {
+  const parts = (
+    [
+      ['UPI', split.upi],
+      ['card', split.card],
+      ['cash', split.cash],
+    ] as const
+  ).filter(([, v]) => v > 0);
+  const total = parts.reduce((a, [, v]) => a + v, 0);
+  if (total <= 0) return null;
+  const max = Math.max(...parts.map(([, v]) => v));
+  const top = parts.filter(([, v]) => v === max).map(([k]) => k);
+  const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+  if (parts.length === 1) return { text: `All by ${top[0]},`, accent: rupees(total) };
+  if (top.length > 1) return { text: `${cap(both([...top]))} level,`, accent: `${rupees(max)} each` };
+  const pct = Math.floor((max * 100) / total); // rounded down, so "almost all" is never said of less
+  const lead = pct >= 80 ? `Almost all by ${top[0]},` : pct >= 50 ? `Mostly ${top[0]},` : `${cap(top[0])} leads,`;
+  return { text: lead, accent: `${pct}%` };
+}
+
+// What sold most (by count, as the list is ordered).
+export function dishLine(dishes: DishRow[]): Headline | null {
+  if (dishes.length === 0) return null;
+  const max = Math.max(...dishes.map((d) => d.qty));
+  const top = dishes.filter((d) => d.qty === max);
+  if (top.length === 1) return { text: `${top[0].name} leads,`, accent: `${max} sold` };
+  if (top.length === 2) return { text: `${both(top.map((d) => d.name))} lead,`, accent: `${max} sold each` };
+  return { text: `${top.length} dishes lead,`, accent: `${max} sold each` };
+}
+
+// The busiest hour. Over several days the count is that hour's orders across all of them.
+export function hoursLine(hours: Summary['hours'], days: number): Headline | null {
+  const max = Math.max(...hours.map((h) => h.orders), 0);
+  if (max <= 0) return null;
+  const top = hours.filter((h) => h.orders === max);
+  const n = `${max} ${max === 1 ? 'order' : 'orders'}`;
+  const count = days > 1 ? `${n} in all` : n;
+  if (top.length === 1) return { text: `Busiest at ${hourName(top[0].hour)},`, accent: count };
+  if (top.length === 2)
+    return {
+      text: `Busiest at ${both(top.map((h) => hourName(h.hour)))},`,
+      accent: `${n} each`,
+    };
+  return { text: `${top.length} hours equally busy,`, accent: `${n} each` };
+}
+
+// The kitchen right now, in the order the work moves.
+export function kitchenLine(waiting: number, cooking: number, ready: number): Headline {
+  if (waiting + cooking + ready === 0) return { text: 'Nothing in the kitchen', accent: '' };
+  if (waiting + cooking === 0) return { text: 'Nothing cooking,', accent: `${ready} ready` };
+  if (cooking === 0) return { text: `${waiting} waiting,`, accent: 'none on the tawa' };
+  return { text: waiting ? `${waiting} waiting,` : 'None waiting,', accent: `${cooking} on the tawa` };
+}
+
+// The sentence under a report's big figure: how many orders made it, and how that compares.
+// `span` is "in these 7 days" / "on this day" / …, `before` is "the week before" / ….
+export function takingsLine(
+  now: { takings: number; orders: number },
+  was: { takings: number } | undefined,
+  span: string,
+  before: string,
+): { lead: string; orders: string; change: string; down: boolean } {
+  if (now.orders === 0) return { lead: `No orders ${span}.`, orders: '', change: '', down: false };
+  const lead = `taken ${span} from `;
+  const orders = `${now.orders} ${now.orders === 1 ? 'order' : 'orders'}`;
+  if (!was) return { lead, orders, change: '', down: false };
+  const diff = now.takings - was.takings;
+  if (was.takings <= 0) return { lead, orders, change: `Nothing was taken in ${before}.`, down: false };
+  if (diff === 0) return { lead, orders, change: `The same as ${before}.`, down: false };
+  return {
+    lead,
+    orders,
+    change: `${rupees(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than ${before}`,
+    down: diff < 0,
+  };
+}

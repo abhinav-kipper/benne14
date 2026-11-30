@@ -4,9 +4,23 @@ import { useMemo, useState } from 'react';
 import { admin, ApiError } from '@/lib/client';
 import { useCatalog } from '@/components/Catalog';
 import { addDays, istDay } from '@/lib/orders';
-import { notSelling } from '@/lib/reports';
+import { dishLine, hoursLine, notSelling, payLine, takingsLine } from '@/lib/reports';
 import { Fold } from './Fold';
-import { Bar, Days, Hours, Split, Types, dayLabel, hourLabel, inr, inr2, useReport, type Ctx } from './shared';
+import {
+  Bar,
+  Days,
+  DishRow,
+  Hours,
+  Say,
+  Split,
+  Types,
+  dayLabel,
+  hourLabel,
+  inr,
+  inr2,
+  useReport,
+  type Ctx,
+} from './shared';
 
 type Range = 'day' | 'week' | 'month' | 'custom';
 function rangeFor(kind: Range, anchor: string, custom: { from: string; to: string }) {
@@ -27,7 +41,6 @@ function stepAnchor(kind: Range, anchor: string, dir: 1 | -1) {
   d.setUTCMonth(d.getUTCMonth() + dir);
   return d.toISOString().slice(0, 10);
 }
-const pct = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : null);
 
 export function Reports(p: Ctx) {
   const today = istDay();
@@ -52,6 +65,9 @@ export function Reports(p: Ctx) {
         : kind === 'month'
           ? 'the month before'
           : `the ${days} ${days === 1 ? 'day' : 'days'} before`;
+  // the same stretch of time, as the sentence under the big figure calls it
+  const span =
+    kind === 'day' || days === 1 ? 'on this day' : kind === 'month' ? 'in this month' : `in these ${days} days`;
   const label =
     from === to
       ? dayLabel(from, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
@@ -65,151 +81,143 @@ export function Reports(p: Ctx) {
       setDl(e instanceof ApiError ? e.message : 'No internet. Try again.');
     }
   };
-  const kpi = (name: string, val: string, now: number, was: number | undefined) => {
-    const d = was === undefined ? null : pct(now, was);
-    return (
-      <div className="kpi">
-        <span className="eyebrow">{name}</span>
-        <b>{val}</b>
-        {was !== undefined && (
-          <small className={now < was ? 'down' : ''}>
-            {d === null ? (now ? 'new' : '—') : `${d >= 0 ? '▲' : '▼'} ${Math.abs(d)}%`} vs {before}
-          </small>
-        )}
-      </div>
-    );
-  };
   const peak = s?.hours.reduce<{ hour: number; orders: number } | null>(
     (a, h) => (h.orders > (a?.orders ?? 0) ? h : a),
     null,
   );
+  const line = s && takingsLine(s, y, span, before);
+  const charted = days > 1 && days <= 31;
   return (
-    <section>
-      <Bar />
-      <div className="h1">Reports</div>
-      <div className="range">
-        {(['day', 'week', 'month', 'custom'] as const).map((k) => (
-          <button
-            key={k}
-            className={kind === k ? 'on' : ''}
-            onClick={() => {
-              setKind(k);
-              setAnchor(today);
-            }}
-            data-testid={`range-${k}`}
-          >
-            {k[0].toUpperCase() + k.slice(1)}
-          </button>
-        ))}
+    <section className="screen-reports">
+      <div className="board">
+        <Bar right="Reports" />
+        <div className="range">
+          {(['day', 'week', 'month', 'custom'] as const).map((k) => (
+            <button
+              key={k}
+              className={kind === k ? 'on' : ''}
+              onClick={() => {
+                setKind(k);
+                setAnchor(today);
+              }}
+              data-testid={`range-${k}`}
+            >
+              {k[0].toUpperCase() + k.slice(1)}
+            </button>
+          ))}
+        </div>
+        {kind === 'custom' ? (
+          <div className="custom">
+            <input
+              type="date"
+              value={custom.from}
+              max={custom.to}
+              onChange={(e) => e.target.value && setCustom({ ...custom, from: e.target.value })}
+              aria-label="From"
+            />
+            <span>to</span>
+            <input
+              type="date"
+              value={custom.to}
+              min={custom.from}
+              onChange={(e) => e.target.value && setCustom({ ...custom, to: e.target.value })}
+              aria-label="To"
+            />
+          </div>
+        ) : (
+          <div className="period">
+            <span data-testid="period">{label}</span>
+            <button onClick={() => setAnchor(stepAnchor(kind, anchor, -1))}>Earlier</button>
+            <button onClick={() => setAnchor(stepAnchor(kind, anchor, 1))} disabled={to >= today}>
+              Later
+            </button>
+          </div>
+        )}
+        {err && <div className="err pad">{err}</div>}
+        {!s && !err && <div className="none pad">Loading…</div>}
+        {s && line && (
+          <div className="hero">
+            <div className="n" data-testid="report-takings">
+              {inr(s.takings)}
+            </div>
+            <p data-testid="report-line">
+              {line.lead}
+              {line.orders && <b>{line.orders}</b>}
+              {line.orders && '. '}
+              {line.change && (
+                <>
+                  {line.change.endsWith('.') ? (
+                    line.change
+                  ) : (
+                    <>
+                      That is <span className={line.down ? 'down' : 'up'}>{line.change.replace(/ than .*/, '')}</span>
+                      {line.change.replace(/^.*?( than .*)$/, '$1')}.
+                    </>
+                  )}
+                </>
+              )}
+            </p>
+          </div>
+        )}
+        {s && charted && (
+          <div className="days">
+            <Days s={s} />
+          </div>
+        )}
       </div>
-      {kind === 'custom' ? (
-        <div className="custom">
-          <input
-            type="date"
-            value={custom.from}
-            max={custom.to}
-            onChange={(e) => e.target.value && setCustom({ ...custom, from: e.target.value })}
-            aria-label="From"
-          />
-          <span>to</span>
-          <input
-            type="date"
-            value={custom.to}
-            min={custom.from}
-            onChange={(e) => e.target.value && setCustom({ ...custom, to: e.target.value })}
-            aria-label="To"
-          />
-        </div>
-      ) : (
-        <div className="period">
-          <button onClick={() => setAnchor(stepAnchor(kind, anchor, -1))} aria-label="Earlier">
-            ‹
-          </button>
-          <span data-testid="period">{label}</span>
-          <button onClick={() => setAnchor(stepAnchor(kind, anchor, 1))} disabled={to >= today} aria-label="Later">
-            ›
-          </button>
-        </div>
-      )}
-      {err && <div className="err pad">{err}</div>}
-      {!s && !err && <div className="none pad">Loading…</div>}
       {s && y && (
         <>
-          <div className="kpis">
-            {kpi('Takings', inr(s.takings), s.takings, y.takings)}
-            {kpi('Orders', String(s.orders), s.orders, y.orders)}
-            {kpi('Average bill', inr(s.avgBill), s.avgBill, y.avgBill)}
-            <div className="kpi">
-              <span className="eyebrow">Refunds</span>
+          <div className="figs">
+            <div>
+              <b>{inr(s.avgBill)}</b>
+              <span>average bill</span>
+            </div>
+            <div>
+              <b>{s.orders > 0 ? `${Math.round((s.types.dine_in.orders / s.orders) * 100)}%` : '–'}</b>
+              <span>ate in</span>
+            </div>
+            <div>
               <b>{inr(s.refunds.amount)}</b>
-              <small className={s.refunds.count ? 'down' : ''}>
-                {s.refunds.count} {s.refunds.count === 1 ? 'order' : 'orders'}
-              </small>
+              <span>
+                refunded{s.refunds.count > 0 && ` · ${s.refunds.count} ${s.refunds.count === 1 ? 'order' : 'orders'}`}
+              </span>
             </div>
           </div>
-          <Fold id="pay" title="Payments">
+          <Fold id="pay" title="How people paid">
+            <Say h={payLine(s.split)} id="say-pay" />
             <Split s={s} />
           </Fold>
-          <Fold
-            id="types"
-            title="Dine-in and takeaway"
-            open={false}
-            summary={s.orders > 0 && `${Math.round((s.types.dine_in.orders / s.orders) * 100)}% dine-in`}
-          >
-            <Types s={s} />
-          </Fold>
-          {days > 1 && days <= 31 && (
-            <Fold id="days" title="By day" className="days">
-              <Days s={s} />
-            </Fold>
-          )}
-          <Fold
-            id="dishes"
-            title="Dishes"
-            summary={s.dishes.length > 0 && `${s.dishes.length} sold`}
-            right={
-              s.dishes.length > 5 && (
-                <button className="link" onClick={() => setAllDishes(!allDishes)}>
-                  {allDishes ? 'Top 5' : `All ${s.dishes.length} →`}
-                </button>
-              )
-            }
-          >
+          <Fold id="dishes" title="What sold" summary={s.dishes.length > 0 && `${s.dishes.length} sold`}>
+            <Say h={dishLine(s.dishes)} id="say-dishes" />
             {s.dishes.length === 0 ? (
               <div className="none">No orders in this period.</div>
             ) : (
-              <table className="tbl" data-testid="dishes">
-                <thead>
-                  <tr>
-                    <th>Dish</th>
-                    <th>Sold</th>
-                    <th>Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(allDishes ? s.dishes : s.dishes.slice(0, 5)).map((d) => (
-                    <tr key={d.itemId}>
-                      <td>{d.name}</td>
-                      <td>{d.qty}</td>
-                      <td>{inr(d.amount)}</td>
-                    </tr>
-                  ))}
-                  {s.extras.qty > 0 && (
-                    <tr className="sub">
-                      <td>Extras</td>
-                      <td>{s.extras.qty}</td>
-                      <td>{inr(s.extras.amount)}</td>
-                    </tr>
-                  )}
-                  {s.packaging.amount > 0 && (
-                    <tr className="sub" data-testid="report-packaging">
-                      <td>Packaging (takeaway)</td>
-                      <td>{s.packaging.qty}</td>
-                      <td>{inr(s.packaging.amount)}</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+              <div className="dishes" data-testid="dishes">
+                {(allDishes ? s.dishes : s.dishes.slice(0, 5)).map((d) => (
+                  <DishRow key={d.itemId} d={d} max={s.dishes[0].qty} />
+                ))}
+                {s.extras.qty > 0 && (
+                  <div className="row sub">
+                    <span>Extras</span>
+                    <small>
+                      {s.extras.qty} · {inr(s.extras.amount)}
+                    </small>
+                  </div>
+                )}
+                {s.packaging.amount > 0 && (
+                  <div className="row sub" data-testid="report-packaging">
+                    <span>Packaging (takeaway)</span>
+                    <small>
+                      {s.packaging.qty} · {inr(s.packaging.amount)}
+                    </small>
+                  </div>
+                )}
+              </div>
+            )}
+            {s.dishes.length > 5 && (
+              <button className="link" onClick={() => setAllDishes(!allDishes)}>
+                {allDishes ? 'Top 5 only' : `All ${s.dishes.length} dishes`}
+              </button>
             )}
             <div className="was">Amounts before GST.</div>
           </Fold>
@@ -232,10 +240,19 @@ export function Reports(p: Ctx) {
               </Fold>
             </div>
           )}
-          <Fold id="hours" title="Busy hours" summary={peak && `Busiest ${hourLabel(peak.hour)}`}>
+          <Fold
+            id="types"
+            title="Dine-in and takeaway"
+            open={false}
+            summary={s.orders > 0 && `${Math.round((s.types.dine_in.orders / s.orders) * 100)}% dine-in`}
+          >
+            <Types s={s} />
+          </Fold>
+          <Fold id="hours" title="Busy hours" open={false} summary={peak && `Busiest ${hourLabel(peak.hour)}`}>
+            <Say h={hoursLine(s.hours, days)} id="say-hours" />
             <Hours s={s} days={days} />
           </Fold>
-          <Fold id="gst" title="GST for the CA">
+          <Fold id="gst" title="GST for the CA" open={false} summary={`${inr2(s.gst.cgst + s.gst.sgst)} tax`}>
             <div className="gst" data-testid="gst">
               <div className="row">
                 <span>Taxable value</span>

@@ -5,7 +5,7 @@ import { admin, ApiError, usePoll, type Report } from '@/lib/client';
 import { useCatalog } from '@/components/Catalog';
 import { itemById, photoFor, placeholderOf } from '@/lib/menu';
 import type { OrderStatus } from '@/lib/orders';
-import { billsNotListed, shortInr, type Summary } from '@/lib/reports';
+import { billsNotListed, shortInr, type Headline, type Summary } from '@/lib/reports';
 
 export type Tab = 'today' | 'orders' | 'menu' | 'offers' | 'reports' | 'history' | 'system' | 'tech';
 export const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
@@ -38,6 +38,16 @@ export function Bar({ right }: { right?: React.ReactNode }) {
       </div>
       {right && <div className="when">{right}</div>}
     </div>
+  );
+}
+
+// A section's headline: the answer in words, its figure in the brand colour (lib/reports.ts writes them).
+export function Say({ h, id }: { h: Headline | null; id?: string }) {
+  if (!h) return null;
+  return (
+    <p className="say" data-testid={id}>
+      {h.text} {h.accent && <em>{h.accent}</em>}
+    </p>
   );
 }
 
@@ -77,7 +87,7 @@ export function Split({ s }: { s: Summary }) {
     ['Cash', s.split.cash, 'var(--s3)'],
   ] as const;
   return (
-    <div className="split">
+    <div className="split" data-testid="split">
       <div className="track">
         {t > 0 ? (
           parts.map(([k, v, c]) => <i key={k} style={{ flex: v, background: c }} />)
@@ -177,6 +187,8 @@ export function Days({ s }: { s: Summary }) {
   const max = Math.max(...s.days.map((d) => d.takings), 0);
   const week = s.days.length <= 7;
   const sel = s.days.find((d) => d.day === picked);
+  const tops = s.days.filter((d) => max > 0 && d.takings === max);
+  const best = tops.length === 1 ? tops[0] : null; // a tie has no one best day to name
   return (
     <div data-testid="days">
       <div className={week ? 'bars' : 'bars many'}>
@@ -211,6 +223,15 @@ export function Days({ s }: { s: Summary }) {
             </span>
           </div>
           {sel.orders === 0 && <div className="none">No orders on this day.</div>}
+        </div>
+      ) : best ? (
+        <div className="hour best" data-testid="day-best">
+          <div className="hour-h">
+            <b>Best: {dayLabel(best.day, { weekday: 'short', day: 'numeric', month: 'short' })}</b>
+            <span>
+              {best.orders} {best.orders === 1 ? 'order' : 'orders'} · {inr(best.takings)}
+            </span>
+          </div>
         </div>
       ) : (
         <div className="note">Tap a day to see its orders and takings.</div>
@@ -254,19 +275,11 @@ export function Hours({ s, days, now }: { s: Summary; days: number; now?: number
           </span>
         ))}
       </div>
-      <div className="note">
-        {peak ? (
-          <>
-            {days > 1 ? 'Average orders per hour. ' : ''}Busiest:{' '}
-            <b>
-              {hourLabel(peak.hour)}–{hourLabel(peak.hour + 1)}
-            </b>
-            {days > 1 ? '' : `, ${peak.orders} orders`}. Tap an hour to see its orders.
-          </>
-        ) : (
-          'No orders yet.'
-        )}
-      </div>
+      {!sel && (
+        <div className="note">
+          {peak ? `${days > 1 ? 'Average orders per hour. ' : ''}Tap an hour to see its orders.` : 'No orders yet.'}
+        </div>
+      )}
       {sel && <HourDetail h={sel} days={days} />}
     </div>
   );

@@ -29,6 +29,12 @@ const order = (r: APIRequestContext, itemId: string, payMethod = 'cash') =>
       lines: [{ itemId, qty: 1, choices: {}, notes: [] }],
     },
   });
+// Open a folded section of Reports if it is closed (the GST table starts folded away).
+const unfold = async (page: Page, id: string) => {
+  const head = page.getByTestId(`fold-${id}`);
+  await expect(head).toBeVisible();
+  if ((await head.getAttribute('aria-expanded')) === 'false') await head.click();
+};
 const today = async (r: APIRequestContext) => {
   const d = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
   return (await (await r.get(`/api/admin/report?from=${d}&to=${d}`, { headers: H })).json()).current;
@@ -242,6 +248,7 @@ test('reports: today vs yesterday on the dashboard, CSV downloads for the CA', a
   await expect(page.getByTestId('today-takings')).toContainText('₹');
   await expect(page.getByTestId('today-slip')).toContainText(/than yesterday|Same as yesterday/);
   await page.getByTestId('tab-reports').click();
+  await unfold(page, 'gst');
   await expect(page.getByTestId('gst')).toContainText('Taxable value');
   await expect(page.getByTestId('dishes')).toContainText('Mallige Idli');
   await expect(page.getByTestId('dishes')).not.toContainText('Udupi Medu Vada'); // refunded: left out
@@ -274,7 +281,7 @@ test('a request that never comes back does not leave the owner app on "Loading" 
   silent.report = 1;
   await page.getByTestId('tab-reports').click();
   await page.clock.runFor(22_000);
-  await expect(page.getByTestId('gst')).toContainText('Taxable value', { timeout: 10_000 });
+  await expect(page.getByTestId('report-takings')).toContainText('₹', { timeout: 10_000 });
 });
 
 test('the kiosk keeps working with the last menu if the menu can’t load', async ({ page }) => {
@@ -2136,7 +2143,7 @@ test('reports: dine-in and takeaway starts closed, opens on a tap with the right
 
   await owner(page);
   await page.getByTestId('tab-reports').click();
-  await expect(page.getByTestId('gst')).toContainText('Taxable value'); // what was always there starts open
+  await expect(page.getByTestId('split')).toBeVisible(); // how people paid starts open
   const head = page.getByTestId('fold-types');
   await expect(head).toHaveAttribute('aria-expanded', 'false');
   await expect(head).toContainText('% dine-in');
@@ -2155,12 +2162,12 @@ test('reports: dine-in and takeaway starts closed, opens on a tap with the right
   await expect(page.getByTestId('fold-types')).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByTestId('types')).toBeVisible();
   // and a section that was open can be put away, and stays away
-  await page.getByTestId('fold-gst').click();
-  await expect(page.getByTestId('gst')).toHaveCount(0);
+  await page.getByTestId('fold-pay').click();
+  await expect(page.getByTestId('split')).toHaveCount(0);
   await page.reload();
   await page.getByTestId('tab-reports').click();
-  await expect(page.getByTestId('fold-gst')).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByTestId('gst')).toHaveCount(0);
+  await expect(page.getByTestId('fold-pay')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('split')).toHaveCount(0);
   await expect(page.getByTestId('dishes')).toBeVisible();
 });
 
@@ -2200,7 +2207,7 @@ test('reports: each day of the week shows its takings on its bar, and a tap show
   await owner(page);
   await page.getByTestId('tab-reports').click();
   const days = page.getByTestId('days');
-  if (!(await days.isVisible())) await page.getByTestId('fold-days').click();
+  await expect(days).toBeVisible(); // on the board, never folded away
   const bar = days.getByTestId(`day-${d}`);
   await expect(bar.locator('b')).toHaveText(/^₹[\d.]+k?$/); // the amount sits on the bar
   await expect(page.getByTestId('day-detail')).toHaveCount(0);
@@ -2240,4 +2247,33 @@ test('the owner app says nothing when the version cannot be read', async ({ page
   await expect(page.getByTestId('tab-today')).toBeVisible();
   await page.waitForTimeout(1000);
   await expect(page.getByTestId('update')).toHaveCount(0);
+});
+
+test('today and reports open with the answer in words: the kitchen, the best seller, how people paid', async ({
+  page,
+  request,
+}) => {
+  const o = await (await order(request, 'masala-dosa')).json();
+  await request.post(`/api/orders/${o.id}/status`, { data: { to: 'new' }, headers: H });
+  const s = await today(request);
+
+  await owner(page);
+  await expect(page.getByTestId('say-kitchen')).toContainText(/waiting|tawa|ready|Nothing/);
+  await expect(page.getByTestId('say-dishes')).toContainText(/leads?,/);
+  await expect(page.getByTestId('say-dishes')).toContainText(`${s.dishes[0].qty} sold`);
+  await expect(page.getByTestId('say-hours')).toContainText(/^Busiest at |hours equally busy/);
+  await expect(page.getByTestId('sysline')).toContainText('Open system');
+
+  await page.getByTestId('tab-reports').click();
+  await page.getByTestId('range-day').click();
+  await expect(page.getByTestId('report-takings')).toHaveText(rupees(s.takings));
+  await expect(page.getByTestId('report-line')).toContainText(
+    `taken on this day from ${s.orders} ${s.orders === 1 ? 'order' : 'orders'}`,
+  );
+  await unfold(page, 'pay');
+  await expect(page.getByTestId('say-pay')).toContainText(/UPI|card|cash/i);
+  // earlier and later are words, and later is not offered past today
+  await expect(page.getByRole('button', { name: 'Later' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Earlier' }).click();
+  await expect(page.getByRole('button', { name: 'Later' })).toBeEnabled();
 });

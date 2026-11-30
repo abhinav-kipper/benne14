@@ -2332,3 +2332,519 @@
   border-radius: 12px;
   border: 1px solid var(--line);
 }
+
+/* ============ TODAY AND REPORTS: the counter and the bill book ============
+   A dark counter runs across the top of both screens; Today's receipt lies on it, Reports' figures
+   are written on it. Below, sections are ruled like a ledger: a small label, one headline that gives
+   the answer, then the detail. No boxes around things, and links are underlined words. */
+.adm .screen-today,
+.adm .screen-reports {
+  --board: #1c1a15; /* the counter: the app's ink, used as a surface */
+  --chalk: #f4ecdd;
+  --chalk-2: #b8ae9a;
+  --chalk-3: #948a77;
+  --rule: rgba(244, 236, 221, 0.09);
+  font-variant-numeric: tabular-nums;
+}
+.adm .counter,
+.adm .board {
+  background: var(--board);
+  color: var(--chalk);
+}
+.adm .counter .logo,
+.adm .board .logo {
+  color: var(--chalk);
+}
+.adm .counter .logo i,
+.adm .board .logo i {
+  color: var(--benne);
+}
+.adm .counter .bar .when,
+.adm .board .bar .when {
+  color: var(--chalk-3);
+}
+.adm .counter .bar .when b {
+  color: var(--chalk);
+}
+.adm .counter {
+  padding-bottom: 76px;
+}
+.adm .counter + .slip {
+  margin-top: -64px;
+}
+
+/* the line that says whether the shop's screens are all right: a ruled row, not a box */
+.adm .screen-today .sysline {
+  width: calc(100% - 40px);
+  margin: 28px 20px 0;
+  padding: 14px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  font-size: 15px;
+}
+.adm .screen-today .sysline i {
+  width: 10px;
+  height: 10px;
+}
+.adm .screen-today .sysline.bad {
+  background: none;
+  border-color: rgba(209, 79, 43, 0.55);
+  color: var(--chilli);
+}
+.adm .screen-today .sysline b,
+.adm .screen-today .link,
+.adm .screen-reports .link {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cream);
+  border-bottom: 1.5px solid var(--benne);
+  padding-bottom: 1px;
+}
+.adm .screen-today .sec > .link,
+.adm .screen-reports .fold .link {
+  display: inline-block;
+  margin-top: 14px;
+  background: none;
+  border-width: 0 0 1.5px;
+  border-radius: 0;
+  padding: 0 0 1px;
+  min-height: 0;
+}
+
+/* sections, ruled */
+.adm .screen-today .sec,
+.adm .screen-reports .sec {
+  margin: 0 20px;
+  padding: 14px 0 20px;
+  border-top: 1.5px solid var(--cream);
+}
+.adm .screen-today .sysline + .sec {
+  margin-top: 28px;
+}
+.adm .screen-today .sec-h,
+.adm .screen-reports .sec-h {
+  margin-bottom: 0;
+}
+.adm .screen-today .sec-h h2,
+.adm .screen-reports .fold.open > .sec-h h2 {
+  font-family: var(--body);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--cream-3);
+}
+.adm .say {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 26px;
+  line-height: 1.08;
+  text-transform: uppercase;
+  margin-top: 6px;
+}
+.adm .say em {
+  font-style: normal;
+  color: var(--benne-fg);
+}
+.adm .screen-today .none,
+.adm .screen-reports .sec .none {
+  margin-top: 8px;
+}
+
+/* three figures in a row, divided by hairlines */
+.adm .screen-today .kitchen-now,
+.adm .figs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+}
+.adm .screen-today .kitchen-now {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.adm .screen-today .kitchen-now div,
+.adm .figs div {
+  background: none;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  padding: 14px 0 14px 14px;
+  font-size: 13px;
+  color: var(--cream-3);
+}
+.adm .screen-today .kitchen-now div:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+.adm .screen-today .kitchen-now b,
+.adm .figs b {
+  display: block;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 28px;
+  line-height: 1;
+  color: var(--cream);
+  margin-bottom: 5px;
+}
+.adm .figs {
+  background: var(--s1);
+  border-bottom: 1px solid var(--line);
+}
+.adm .figs div {
+  padding: 16px 8px 16px 20px;
+}
+.adm .figs div:first-child {
+  border-left: 0;
+}
+.adm .figs span {
+  display: block;
+}
+
+/* dishes: the photo, the name, the count, and a thin bar for its share */
+.adm .screen-today .dishes,
+.adm .screen-reports .dishes {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.adm .screen-today .dish,
+.adm .screen-reports .dish {
+  padding: 12px 0;
+}
+.adm .screen-today .dish b,
+.adm .screen-reports .dish b {
+  font-size: 16px;
+  font-weight: 600;
+}
+.adm .screen-today .dish small,
+.adm .screen-reports .dish small {
+  font-size: 13px;
+}
+.adm .screen-today .dish .r b,
+.adm .screen-reports .dish .r b {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 22px;
+}
+.adm .screen-today .dish .meter,
+.adm .screen-reports .dish .meter {
+  height: 3px;
+  border-radius: 0;
+  background: var(--s3);
+  margin-top: 8px;
+}
+.adm .screen-today .dish .meter i,
+.adm .screen-reports .dish .meter i {
+  background: var(--cream);
+}
+.adm .screen-reports .dishes .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--cream-2);
+}
+
+/* charts: bars standing on a ruled sheet */
+.adm .screen-today .hours,
+.adm .screen-reports .hours {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin-top: 28px;
+}
+.adm .screen-today .hours .bars,
+.adm .screen-reports .hours .bars,
+.adm .board .days .bars {
+  height: 132px;
+  padding: 0;
+  background: repeating-linear-gradient(to top, transparent 0 32px, var(--line) 32px 33px);
+  border-bottom: 1.5px solid var(--cream);
+}
+.adm .screen-today .hours .bars i,
+.adm .screen-reports .hours .bars i,
+.adm .board .days .bars i {
+  border-radius: 0;
+  font-style: normal;
+}
+.adm .screen-today .hours .bars i b,
+.adm .screen-reports .hours .bars i b {
+  font-family: var(--body);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--cream-2);
+}
+.adm .screen-today .hours .bars i.peak b,
+.adm .screen-reports .hours .bars i.peak b {
+  font-weight: 700;
+  color: var(--cream);
+}
+.adm .screen-today .hours .axis,
+.adm .screen-reports .hours .axis {
+  padding: 0;
+}
+
+/* REPORTS: the board */
+.adm .board {
+  padding-bottom: 24px;
+}
+.adm .board .range {
+  margin: 8px 20px 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(244, 236, 221, 0.1);
+  overflow: visible;
+}
+.adm .board .range button {
+  border: 0;
+  border-radius: 8px;
+  padding: 9px 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--chalk-2);
+}
+.adm .board .range button.on {
+  background: var(--chalk);
+  color: var(--board);
+}
+.adm .board .period {
+  margin: 24px 20px 0;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+}
+.adm .board .period span {
+  flex: 1;
+  font-weight: 600;
+  color: var(--chalk);
+  text-align: left;
+}
+.adm .board .period button {
+  width: auto;
+  height: auto;
+  min-height: 32px;
+  padding: 0 0 1px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--chalk);
+  box-shadow: inset 0 -1.5px 0 var(--chalk);
+}
+.adm .board .period button:disabled {
+  opacity: 1;
+  color: #7d7566;
+  box-shadow: inset 0 -1.5px 0 #4a453b;
+}
+.adm .board .custom {
+  margin: 20px 20px 0;
+  padding: 0;
+  color: var(--chalk-2);
+}
+.adm .board .custom input {
+  background: rgba(244, 236, 221, 0.1);
+  border-color: transparent;
+  color: var(--chalk);
+  color-scheme: dark;
+}
+.adm .board .none,
+.adm .board .err {
+  margin: 20px 20px 0;
+  padding: 0;
+  color: var(--chalk-2);
+}
+.adm .board .days .hour .none {
+  margin: 8px 0 0;
+}
+.adm .board .hero {
+  margin: 6px 20px 0;
+}
+.adm .board .hero .n {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 88px;
+  line-height: 0.9;
+  letter-spacing: -0.015em;
+  color: var(--benne);
+  white-space: nowrap;
+}
+.adm .board .hero p {
+  margin-top: 12px;
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--chalk-2);
+}
+.adm .board .hero p b {
+  font-weight: 600;
+  color: var(--chalk);
+}
+.adm .board .hero p .up {
+  font-weight: 600;
+  color: #9fd3ae;
+}
+.adm .board .hero p .down {
+  font-weight: 600;
+  color: #f0a48d;
+}
+.adm .board .days {
+  margin: 34px 20px 0;
+}
+.adm .board .days .bars {
+  height: 112px;
+  background: repeating-linear-gradient(to top, transparent 0 27px, var(--rule) 27px 28px);
+  border-bottom-color: var(--chalk);
+  padding-top: 0;
+}
+.adm .board .days .bars i {
+  background: rgba(244, 236, 221, 0.22);
+}
+.adm .board .days .bars i.hi {
+  background: var(--benne);
+}
+.adm .board .days .bars i.on {
+  background: var(--chalk);
+}
+.adm .board .days .bars i b {
+  font-family: var(--body);
+  font-weight: 600;
+  color: var(--chalk-2);
+}
+.adm .board .days .bars i.hi b {
+  font-weight: 700;
+  color: var(--benne);
+}
+.adm .board .days .bars i.on b {
+  color: var(--chalk);
+}
+.adm .board .days .axis span {
+  color: var(--chalk-3);
+}
+.adm .board .days .note {
+  color: var(--chalk-3);
+}
+.adm .board .days .hour {
+  border-top-color: #4a453b;
+}
+.adm .board .days .hour-h {
+  margin-bottom: 0;
+}
+.adm .board .days .hour-h b {
+  color: var(--chalk);
+}
+.adm .board .days .hour-h span,
+.adm .board .days .hour .none {
+  color: var(--chalk-2);
+}
+
+/* REPORTS: sections that fold. Closed: its name in the display face, a hint and a plus. Open: a small
+   label, a minus, and the headline underneath. */
+.adm .screen-reports .figs + .sec {
+  border-top: 0;
+  margin-top: 6px;
+}
+.adm .screen-reports .sec.fold {
+  padding: 0;
+}
+.adm .screen-reports .sec.fold.open {
+  padding-bottom: 20px;
+}
+.adm .screen-reports .fold-b {
+  min-height: 56px;
+  gap: 10px;
+}
+.adm .screen-reports .fold-b::after {
+  content: '+';
+  flex: none;
+  width: 18px;
+  text-align: right;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 24px;
+  line-height: 1;
+  color: var(--cream);
+}
+.adm .screen-reports .fold.open > div > * > .fold-b::after {
+  content: '−';
+}
+.adm .screen-reports .fold-b span {
+  flex: 1;
+}
+.adm .screen-reports .fold-b small {
+  margin-left: 0;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--cream-2);
+}
+.adm .screen-reports .fold.open > .sec-h .fold-b {
+  min-height: 44px;
+}
+.adm .screen-reports .fold.open .say {
+  margin-top: 0;
+}
+.adm .screen-reports .sec.under {
+  border-top: 0;
+  padding: 0;
+}
+.adm .screen-reports .quiet-h {
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+.adm .screen-reports .quiet .fold-b::after {
+  font-size: 20px;
+}
+
+/* how people paid: one thick bar, the three figures under it */
+.adm .screen-reports .split {
+  margin-top: 16px;
+}
+.adm .screen-reports .split .track {
+  height: 28px;
+  gap: 2px;
+  border-radius: 6px;
+  background: none;
+}
+.adm .screen-reports .split .track i {
+  border-radius: 0;
+}
+
+/* GST and downloads: rows on the page */
+.adm .screen-reports .gst {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.adm .screen-reports .dl {
+  margin: 0 20px;
+  padding: 6px 0 0;
+  border-top: 1.5px solid var(--cream);
+  display: block;
+}
+.adm .screen-reports .dl button {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 16px 0;
+  font-weight: 600;
+}
+.adm .screen-reports .dl svg {
+  color: var(--cream);
+}
