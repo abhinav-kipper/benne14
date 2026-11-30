@@ -339,8 +339,8 @@ for (const [path, name, quietMax, quietMin] of [
     await expect.poll(() => asked, { timeout: 20_000 }).toBeGreaterThan(0);
     await page.waitForTimeout(500);
     asked = 0;
-    await page.waitForTimeout(6000);
-    expect(asked, times.join(' ')).toBeGreaterThanOrEqual(3);
+    await page.waitForTimeout(9000); // six at full speed; a quiet screen would manage two at most
+    expect(asked, times.join(' ')).toBeGreaterThanOrEqual(4);
     if (path === '/board') {
       // the Collected row is asked for when an order leaves, not every ten seconds
       const before = collected;
