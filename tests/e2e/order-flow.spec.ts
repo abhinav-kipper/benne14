@@ -1114,6 +1114,57 @@ test('a dish ticked by mistake on a one-dish order: Undo takes the order off the
   await tv.close();
 });
 
+test('the drink beside a dish has its own counter: three coffees with two dosas, and chai beside the vada', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 800, height: 1280 });
+  await page.goto('/kiosk');
+  await page.getByTestId('start').click();
+  await page.getByTestId('item-masala-dosa').click();
+  const pair = page.locator('.k-sheet .pair');
+  await expect(pair).toContainText('Bengaluru Filter Coffee');
+  const dosaOnly = Number((await page.getByTestId('add-to-order').locator('.amt').innerText()).replace(/\D/g, ''));
+  // one tap adds one, as before; then it is a counter
+  await pair.getByRole('button', { name: 'Add Bengaluru Filter Coffee' }).click();
+  await expect(page.getByTestId('pair-qty')).toHaveText('1');
+  await pair.getByRole('button', { name: /One more/ }).click();
+  await pair.getByRole('button', { name: /One more/ }).click();
+  await expect(page.getByTestId('pair-qty')).toHaveText('3');
+  const coffee =
+    (Number((await page.getByTestId('add-to-order').locator('.amt').innerText()).replace(/\D/g, '')) - dosaOnly) / 3;
+  expect(Number.isInteger(coffee) && coffee > 0).toBe(true);
+  // more dosas is a different number: the coffees stay at three
+  await page.locator('.k-sheet .foot .step button').last().click();
+  await expect(page.getByTestId('pair-qty')).toHaveText('3');
+  await expect(page.getByTestId('add-to-order').locator('.amt')).toHaveText(`₹${2 * dosaOnly + 3 * coffee}`);
+  // down to none takes it off again, and back up
+  for (let i = 0; i < 3; i++) await pair.getByRole('button', { name: /fewer/ }).click();
+  await expect(page.getByTestId('pair-qty')).toHaveCount(0);
+  await expect(page.getByTestId('add-to-order').locator('.amt')).toHaveText(`₹${2 * dosaOnly}`);
+  for (let i = 0; i < 3; i++) await pair.getByRole('button', { name: /^Add|One more/ }).click();
+  await page.getByTestId('add-to-order').click();
+  // the vada and the plain idlis go with chai; coffee is already in this order, tea is not
+  await page.getByTestId('item-medu-vada').click();
+  await expect(page.locator('.k-sheet .pair')).toContainText('Masala Tea');
+  await expect(page.locator('.k-sheet .pair')).not.toContainText('Coffee');
+  await page.locator('.k-sheet .pair').getByRole('button', { name: 'Add Masala Tea' }).click();
+  await page.getByTestId('add-to-order').click();
+  // a dosa now: its drink is in the order already, so it is not offered again
+  await page.getByTestId('item-plain-dosa').click();
+  await expect(page.locator('.k-sheet .pair')).toHaveCount(0);
+  await page.locator('.k-sheet .close').click();
+  // the order: two dosas, three coffees, the vada and one tea
+  await page.getByTestId('cartbar').click();
+  const cart = page.locator('.k-cart');
+  await expect(cart).toContainText('Masala Dosa');
+  await expect(cart).toContainText('Bengaluru Filter Coffee');
+  await expect(cart).toContainText('Masala Tea');
+  const lines = await page.evaluate(() =>
+    [...document.querySelectorAll('.k-cart [data-testid="cart-line"] .step span')].map((e) => e.textContent),
+  );
+  expect(lines.sort()).toEqual(['1', '1', '2', '3']);
+});
+
 // On a tablet that scales the design by an odd factor, the drifting photos once showed a one-pixel
 // line under the outer columns of the wall. Checked on the pixels themselves, at two such sizes.
 test('start screen: no hairline under the photo wall on screens that scale the design', async ({ browser }) => {
