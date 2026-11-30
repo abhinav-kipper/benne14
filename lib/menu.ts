@@ -460,6 +460,8 @@ export const noteTone = (id: string, cat: Catalog = BASE_CATALOG): Tone | undefi
 
 // Shown as "Goes well with" in the item sheet. The cart's "Anything else?" is worked out per order (lib/suggest.ts).
 export const PAIRING = 'filter-coffee';
+// The drinks a food dish's sheet offers beside it, in this order; each with its own counter.
+export const PAIRINGS = [PAIRING, 'masala-tea'];
 
 // What a dish offers now, as one list the owner can edit: its extras and, at ₹0, its free choices.
 // For a dish still on the shared sets this is what the kiosk shows today, so the first edit starts
