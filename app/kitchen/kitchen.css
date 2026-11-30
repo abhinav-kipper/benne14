@@ -1,4 +1,4 @@
-/* Kitchen display — ported from prototype/kitchen.html (light). Design surface: 1280×800 landscape. */
+/* Kitchen display. Design surface: 1280×800 landscape. */
 .kitchen {
   --ink: #16140f;
   --ink-2: #5e584b;
@@ -580,21 +580,6 @@
 .kitchen .plate .how {
   color: var(--cream);
   font-weight: 600;
-}
-.kitchen .pay-actions {
-  display: flex;
-  gap: 8px;
-}
-.kitchen .pay-actions button:first-child {
-  flex: 1;
-}
-.kitchen .plate.due .pay-actions .drop {
-  width: 72px;
-  flex: none;
-  background: var(--s1);
-  border-color: var(--line);
-  color: var(--cream-2);
-  font-size: 16px;
 }
 .kitchen .plate button svg {
   width: 22px;

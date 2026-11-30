@@ -1,6 +1,6 @@
 'use client';
-// Owner dashboard (phone). Design: prototype/admin.html. Behind the staff PIN until the owner gets a
-// login. This file holds the PIN gate and the tabs; each tab's screen lives in ./screens.
+// Owner dashboard (phone). Design: prototype/admin.html. Behind the owner PIN. This file holds the
+// PIN gate and the tabs; each tab's screen lives in ./screens.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CatalogProvider, useMenu } from '@/components/Catalog';
 import { PinGate, OWNER_PIN_KEY as PIN_KEY } from '@/components/PinGate';

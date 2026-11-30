@@ -4,7 +4,7 @@ Self-order kiosk, kitchen display, TV order board and owner app for **Benne 14 �
 
 ## Stack
 
-Next.js 15 (App Router, TS strict) · Supabase (Postgres with RLS; server-only access, no Realtime or Auth yet) · Vercel · CSS variables + one CSS file per surface, scoped by a root class · ESLint + Prettier · Vitest + Playwright. Payments: Easebuzz, either its gateway (`PAYMENTS=easebuzz`) or InstaCollect (`PAYMENTS=instacollect`, `lib/instacollect.ts`, its own Wire keys; proven with a real payment on 2026-11-27 and the one the shop is moving to); mock in tests (`PAYMENTS=mock`). Phone notifications by web push.
+Next.js 15 (App Router, TS strict) · Supabase (Postgres with RLS; server-only access, no Realtime or Auth yet) · Vercel · CSS variables + one CSS file per surface, scoped by a root class · ESLint + Prettier · Vitest + Playwright. Payments: Easebuzz InstaCollect is what the shop runs (`PAYMENTS=instacollect`, `lib/instacollect.ts`, its own Wire keys); Easebuzz's payment page (`PAYMENTS=easebuzz`, `lib/easebuzz.ts`) is a spare, switched to only on purpose; mock in tests (`PAYMENTS=mock`). Phone notifications by web push.
 
 ## Layout
 
@@ -29,7 +29,7 @@ Commands: `npm run dev` · `npm run check` (typecheck, lint, format check, unit 
 
 ## Design source of truth
 
-- **The running app is the design reference.** `prototype/` is history (the pre-build HTML screens: dark theme, Hindi, old numbering); only `prototype/admin.html` matches what was built.
+- **The running app is the design reference.** Of the pre-build HTML screens only `prototype/admin.html` is kept (it matches the owner app as built); the rest are in git history.
 - Tokens in `app/globals.css` (light theme). Fonts: Big Shoulders (display, prices; Google renamed it from Big Shoulders Display), Familjen Grotesk (body). Both are self-hosted in `public/fonts` (latin + latin-ext, which carries ₹) and declared in `app/globals.css`: no `next/font/google`, so builds never depend on Google.
 - Yellow (`--benne`) is for fills and buttons; text/outlines in yellow use `--benne-fg`.
 - Avoid generic "AI-looking" UI: no pill-chip clutter for information, no gradients-on-everything, no emoji as icons. Use real objects (tokens, chits, paper slips), short human wording. **English only** (owner's call): no Hindi in the app.

@@ -46,9 +46,11 @@ wrong order or a wrong report today. **Medium** = correct today, but nothing sto
   (`app/kitchen/Kitchen.tsx`), the dashboard doesn't; `app/admin/screens/Orders.tsx` has a third
   copy of the rule. After a refund the kitchen and the dashboard disagree.
   Fix: one exported rule (`counts` in `lib/reports.ts`) used by every screen.
-- [ ] **A5 Test orders are mixed into the real books.** Test mode is on in production, and there is
+- [x] **A5 Test orders are mixed into the real books.** (Done: test mode is off unless
+  `TEST_MODE=1` since 2026-11-27, and the owner wiped orders, counters and logs that evening, before
+  the first customer on 2026-11-28.) Test mode was on in production, and there was
   no way to tell a test order from a real one or to start clean. Reports, the customer list and
-  order numbers will carry the test data into launch.
+  order numbers would have carried the test data into launch.
   Fix: a go-live step (SQL the owner runs once) that archives or deletes test orders, plus
   `TEST_MODE=0` (`docs/audit.md` A8).
 

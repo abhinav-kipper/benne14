@@ -1,3 +1,12 @@
+// SPARE, not what the shop runs. The shop takes UPI through InstaCollect (PAYMENTS=instacollect,
+// lib/instacollect.ts). This file is the Easebuzz payment-page gateway (PAYMENTS=easebuzz), kept
+// working and tested so the shop can go back to it with one setting. Switch only on purpose.
+//
+// Spare gateway only: easebuzzConfig (EASEBUZZ_KEY / EASEBUZZ_SALT), amountOf, the signatures
+// (requestHash, statusHash, responseHash, signedByEasebuzz), stateOf, startPayment, fetchStatus.
+// Shared with InstaCollect, so in use every day: EasebuzzError, txnIdOf / orderIdOf, and the types
+// PaySession, PayState and TxnStatus (lib/gateway.ts also takes EasebuzzError and the types from here).
+//
 // Easebuzz payment gateway: a UPI payment for one order, confirmed by Easebuzz itself (no staff tap).
 // Server only: the salt signs every request and must never reach a browser.
 //

@@ -39,10 +39,10 @@ Measured: **10 taps** from the start screen to the QR for two dishes; **11** to 
 
 ## 4. Kitchen, TV, dashboard
 
-- [ ] U19 **Kitchen: dine-in vs takeaway is a 24 px grey icon**, yet it decides plate or parcel. Make it loud (a word and a coloured band on the chit).
+- [x] U19 (2026-11-28: the chit says Dine in or Takeaway in words, takeaway on a dark strip) **Kitchen: dine-in vs takeaway is a 24 px grey icon**, yet it decides plate or parcel. Make it loud (a word and a coloured band on the chit).
 - [ ] U20 **Kitchen: top-bar buttons are 44 px tall** and payment buttons 54 px, for hands that may be wet or gloved. Raise to 56 px or more.
 - [ ] U21 **TV when quiet is an empty cream wall** with one grey sentence, and the right half is blank. It is the shop's best advertising space: show dishes and prices while nothing is ready.
-- [ ] U22 **TV: no sound when an order is ready** and no wait estimate; "On the tawa" also lists orders the kitchen hasn't started.
+- [x] U22 (2026-11-28: the TV chimes when a dish or an order becomes ready; no wait estimate) **TV: no sound when an order is ready** and no wait estimate; "On the tawa" also lists orders the kitchen hasn't started.
 - [ ] U23 **Dashboard tap targets are small for a phone**: switches 52×32, "All orders →" and "Reports →" 16 px tall, period arrows 40 px, most text 12–13 px.
 - [ ] U24 **Dashboard looks more generic** than the rest (tiles and switch rows). Owner declined a restyle on 2026-11-13; listed for completeness.
 

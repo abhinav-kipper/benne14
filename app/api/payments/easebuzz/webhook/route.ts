@@ -4,6 +4,9 @@ import { json } from '@/lib/server';
 
 export const dynamic = 'force-dynamic';
 
+// SPARE, not what the shop runs: this is the webhook of the Easebuzz payment-page gateway
+// (PAYMENTS=easebuzz). The shop runs InstaCollect, whose webhook is /api/payments/instacollect/webhook.
+//
 // Easebuzz calls this when a payment succeeds or fails (set the URL in the Easebuzz dashboard:
 // Payment Gateway → Account Settings → Webhooks → Transaction webhook).
 // The body is a form. It must carry Easebuzz's signature; even then it is only a hint: the order is

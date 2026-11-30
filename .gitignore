@@ -7,4 +7,3 @@ playwright-report/
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
-prototype/video/out/
