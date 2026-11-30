@@ -1,7 +1,7 @@
 'use client';
 // Owner dashboard (phone). Design: prototype/admin.html. Behind the staff PIN until the owner gets a
 // login. This file holds the PIN gate and the tabs; each tab's screen lives in ./screens.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CatalogProvider, useMenu } from '@/components/Catalog';
 import { PinGate, OWNER_PIN_KEY as PIN_KEY } from '@/components/PinGate';
 import { admin, api, ApiError, useLiveOrders, usePoll, useWatch, type SystemReport } from '@/lib/client';
@@ -41,10 +41,15 @@ export default function Admin() {
   useWatch('owner', tab);
   // The shop's screens and anything that needs a look, for the line on Today and the System page.
   const [sys, setSys] = useState<SystemReport | null>(null);
+  // Two reads can be out at once (the regular one, and the one straight after the owner changes
+  // something); an older read that comes back last must not put the old picture back on screen.
+  const sysRead = useRef(0);
   const loadSys = useCallback(async () => {
     if (!pin) return;
     try {
-      setSys(await admin.system(pin));
+      const mine = ++sysRead.current;
+      const report = await admin.system(pin);
+      if (mine === sysRead.current) setSys(report);
     } catch (e) {
       onAuthError(e);
       return false;
