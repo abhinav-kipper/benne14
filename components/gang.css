@@ -1,0 +1,520 @@
+/* The stamp card ("collect the gang"), on the kiosk's cart and the phone bill. Every class starts
+   with gang- so nothing here meets a screen's own .card, .head, .foot, .row or .st. */
+.gang-card {
+  --gang-pad: 18px;
+  position: relative;
+  background: var(--benne);
+  color: var(--benne-ink);
+  border-radius: 24px;
+  padding: 20px var(--gang-pad) 18px;
+}
+.gang-top {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  min-height: 92px;
+}
+.gang-host {
+  width: 96px;
+  flex: none;
+  margin-bottom: -6px;
+}
+.gang-host svg,
+.gang-disc svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.gang-host.gang-hop {
+  animation: gang-hop 0.7s ease both;
+}
+.gang-say {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  background: #fff;
+  color: #1c1a15;
+  border-radius: 16px 16px 16px 4px;
+  padding: 12px 14px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  margin-bottom: 14px;
+}
+/* the tear line, with a half-moon bitten out of each side of the card */
+.gang-tear {
+  position: relative;
+  border-top: 2.5px dashed rgba(28, 26, 21, 0.35);
+  margin: 14px -4px 16px;
+}
+.gang-tear::before,
+.gang-tear::after {
+  content: '';
+  position: absolute;
+  top: -14px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--bg);
+}
+.gang-tear::before {
+  left: calc(4px - var(--gang-pad) - 13px);
+}
+.gang-tear::after {
+  right: calc(4px - var(--gang-pad) - 13px);
+}
+.gang-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  align-items: end;
+}
+.gang-slot {
+  text-align: center;
+}
+.gang-disc {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2.5px dashed rgba(28, 26, 21, 0.4);
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.25);
+  position: relative;
+}
+.gang-disc svg {
+  width: 86%;
+  opacity: 0.22;
+  filter: grayscale(1);
+}
+.gang-disc b {
+  position: absolute;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 20px;
+  color: rgba(28, 26, 21, 0.55);
+}
+.gang-got .gang-disc {
+  border: 0;
+  background: #fff;
+  box-shadow: 0 3px 0 rgba(28, 26, 21, 0.9);
+}
+.gang-got .gang-disc svg {
+  opacity: 1;
+  filter: none;
+}
+.gang-got .gang-disc b {
+  display: none;
+}
+.gang-got:nth-child(odd) .gang-disc {
+  transform: rotate(-5deg);
+}
+.gang-got:nth-child(even) .gang-disc {
+  transform: rotate(4deg);
+}
+.gang-new .gang-disc {
+  animation: gang-slam 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.gang-prize .gang-disc {
+  border-color: #1c1a15;
+  border-style: solid;
+  background: #fff;
+}
+.gang-prize .gang-disc svg {
+  opacity: 0.45;
+  filter: none;
+}
+.gang-prize.gang-got .gang-disc {
+  border: 0;
+  box-shadow:
+    0 3px 0 rgba(28, 26, 21, 0.9),
+    0 0 0 5px var(--chilli);
+}
+.gang-prize.gang-got .gang-disc svg {
+  opacity: 1;
+}
+.gang-slot > span {
+  display: block;
+  margin-top: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.gang-slot:not(.gang-got) > span {
+  opacity: 0.6;
+}
+.gang-count {
+  margin-top: 14px;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 14px;
+  font-weight: 600;
+}
+.gang-count b {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 22px;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.gang-count span {
+  text-align: right;
+}
+
+/* the kiosk's size: read at arm's length on the 800-wide design */
+.gang-card.gang-big {
+  --gang-pad: 26px;
+  border-radius: 28px;
+  padding: 26px var(--gang-pad) 22px;
+}
+.gang-big .gang-top {
+  gap: 20px;
+  min-height: 130px;
+}
+.gang-big .gang-host {
+  width: 150px;
+  margin-bottom: -8px;
+}
+.gang-big .gang-say {
+  font-size: 22px;
+  padding: 18px 22px;
+  border-radius: 20px 20px 20px 6px;
+  margin-bottom: 22px;
+}
+.gang-big .gang-tear {
+  margin: 16px -6px 22px;
+}
+.gang-big .gang-tear::before {
+  left: calc(6px - var(--gang-pad) - 13px);
+}
+.gang-big .gang-tear::after {
+  right: calc(6px - var(--gang-pad) - 13px);
+}
+.gang-big .gang-row {
+  gap: 12px;
+}
+.gang-big .gang-disc b {
+  font-size: 30px;
+}
+.gang-big .gang-slot > span {
+  font-size: var(--t-min);
+  margin-top: 12px;
+}
+.gang-big .gang-count {
+  margin-top: 18px;
+  font-size: 18px;
+}
+.gang-big .gang-count b {
+  font-size: 34px;
+}
+
+@keyframes gang-slam {
+  0% {
+    transform: scale(2.2) rotate(-25deg);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes gang-hop {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: translateY(-16px) rotate(-4deg);
+  }
+  60% {
+    transform: translateY(0) rotate(3deg);
+  }
+  80% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes gang-pop {
+  0% {
+    transform: scale(0.4) rotate(-14deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes gang-fall {
+  to {
+    transform: translateY(110vh) rotate(540deg);
+    opacity: 0.9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gang-new .gang-disc,
+  .gang-host.gang-hop {
+    animation: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gang-scratch.gang-done .gang-who {
+    animation: none;
+  }
+  .gang-scratch canvas {
+    transition: none;
+  }
+  .gang-bits {
+    display: none;
+  }
+}
+
+/* ---- on the kiosk's cart: the card, then the number box and the offers tick ---- */
+.gang-ask {
+  margin-top: 18px;
+}
+.gang-num {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 16px;
+}
+.gang-num > input {
+  flex: none;
+  width: 300px;
+  height: 62px;
+  border-radius: 14px;
+  border: 2px solid var(--cream);
+  background: var(--s1);
+  padding: 0 18px;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--cream);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.gang-num > input::placeholder {
+  font-weight: 400;
+  color: var(--cream-3);
+}
+.gang-num label {
+  flex: 1;
+  min-width: 0;
+  min-height: 62px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: var(--t-sm);
+  color: var(--cream-2);
+  line-height: 1.3;
+}
+/* the real box is still there for the keyboard and screen readers; the drawn one is what is seen */
+.gang-num label input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.gang-num label i {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 2px solid var(--cream);
+  background: var(--s1);
+  display: grid;
+  place-items: center;
+}
+.gang-num label input:checked + i::after {
+  content: '';
+  width: 16px;
+  height: 9px;
+  border-left: 3px solid var(--cream);
+  border-bottom: 3px solid var(--cream);
+  transform: translateY(-2px) rotate(-45deg);
+}
+.gang-num label input:focus-visible + i {
+  outline: 3px solid var(--cream);
+  outline-offset: 3px;
+}
+.gang-num small {
+  display: block;
+  font-size: var(--t-min);
+  color: var(--cream-3);
+}
+.gang-num small.gang-warn,
+.gang-keep .gang-warn {
+  color: var(--chilli);
+}
+
+/* ---- on the phone bill: the scratch panel, the card, and the box for a number ---- */
+.gang-bill,
+.gang-keep {
+  margin-top: 26px;
+}
+.gang-bill {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.gang-scratch {
+  position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #fff;
+  color: #1c1a15;
+  border: 2px solid #1c1a15;
+  min-height: 212px;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.gang-under {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+}
+.gang-who {
+  width: 124px;
+  flex: none;
+}
+.gang-who svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.gang-small {
+  font-size: 14px;
+  font-weight: 600;
+  color: #746c5c;
+}
+.gang-met {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 34px;
+  line-height: 0.98;
+  text-transform: uppercase;
+  margin-top: 4px;
+  text-wrap: balance;
+}
+.gang-met em {
+  font-style: normal;
+  color: var(--chilli);
+}
+.gang-of {
+  display: inline-block;
+  margin-top: 10px;
+  background: #1c1a15;
+  color: var(--benne);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 18px;
+  line-height: 1;
+  padding: 7px 12px;
+  border-radius: 999px;
+}
+.gang-scratch canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  transition: opacity 0.45s ease;
+}
+.gang-scratch.gang-done canvas {
+  opacity: 0;
+  pointer-events: none;
+}
+.gang-scratch.gang-done .gang-who {
+  animation: gang-pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.gang-skip {
+  align-self: center;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid var(--benne);
+  padding: 2px 0;
+  min-height: 32px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cream);
+}
+.gang-bits {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 20;
+}
+.gang-bits i {
+  position: absolute;
+  top: -20px;
+  width: 12px;
+  height: 12px;
+  animation: gang-fall 1.8s ease-in forwards;
+}
+.gang-keep {
+  background: var(--s1);
+  border: 1.5px solid var(--line);
+  border-radius: 20px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.gang-keep h3 {
+  font-size: 26px;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.gang-keep-row {
+  display: flex;
+  gap: 10px;
+}
+.gang-keep-row input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  border: 2px solid var(--cream);
+  border-radius: 14px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  background: var(--s1);
+  color: var(--cream);
+}
+.gang-keep-row button {
+  flex: none;
+  height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--cream);
+  color: var(--s1);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+}
+.gang-keep label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--cream-2);
+}
+.gang-keep label input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: #1c1a15;
+}
+.gang-keep p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--cream-3);
+}

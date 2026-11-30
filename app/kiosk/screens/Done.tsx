@@ -6,7 +6,17 @@ import type { Order } from '@/lib/orders';
 import { orderedSentence } from '@/lib/wording';
 import { DONE_GRACE_S, DONE_MORE_S, DONE_STAY_S } from './shared';
 
-export function Done({ orderId, first, onDone }: { orderId: string; first: Order | null; onDone: () => void }) {
+export function Done({
+  orderId,
+  first,
+  onDone,
+  scratch = false,
+}: {
+  orderId: string;
+  first: Order | null;
+  onDone: () => void;
+  scratch?: boolean; // the stamp card is on and this order carries a number: the bill has a scratch waiting
+}) {
   const live = useOrder(orderId, 2000);
   const o = live ?? first;
   const [left, setLeft] = useState(DONE_STAY_S + DONE_GRACE_S);
@@ -105,12 +115,27 @@ export function Done({ orderId, first, onDone }: { orderId: string; first: Order
           {origin && <img src={`/api/qr?u=${encodeURIComponent(`${origin}/r/${o.id}`)}`} alt="Scan for your bill" />}
         </div>
         <div>
-          <span className="nopaper">No paper bill is printed</span>
-          <h3 className="disp">Scan for your bill</h3>
-          <p>
-            Point your phone camera at this code. Your GST bill opens on your phone, and it shows when your order is
-            ready.
-          </p>
+          {scratch ? (
+            <>
+              <span className="nopaper" data-testid="done-scratch">
+                A new friend is waiting
+              </span>
+              <h3 className="disp">Scan for your bill and today’s scratch</h3>
+              <p>
+                Point your phone camera at this code. Scratch to meet today’s friend on your card, and see your GST bill
+                and when your order is ready.
+              </p>
+            </>
+          ) : (
+            <>
+              <span className="nopaper">No paper bill is printed</span>
+              <h3 className="disp">Scan for your bill</h3>
+              <p>
+                Point your phone camera at this code. Your GST bill opens on your phone, and it shows when your order is
+                ready.
+              </p>
+            </>
+          )}
         </div>
       </div>
       <div className="reset">

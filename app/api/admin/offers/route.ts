@@ -1,11 +1,16 @@
 import { adminDenied, cleanPrice } from '@/lib/admin';
-import { cleanCode, describeCode, type DiscountCode, type KioskSettings } from '@/lib/discounts';
+import {
+  cleanCode,
+  describeCode,
+  KIOSK_SWITCHES as SWITCHES,
+  type DiscountCode,
+  type KioskSettings,
+} from '@/lib/discounts';
 import { isDay, istDay, type AdminEvent } from '@/lib/orders';
 import { getStore } from '@/lib/store';
 import { BadRequest, fail, json, readJson } from '@/lib/server';
 
 export const dynamic = 'force-dynamic';
-const SWITCHES = ['codes', 'phone', 'cash', 'card'] as const;
 
 // The dashboard's Offers tab: the kiosk switches and the discount codes.
 export async function GET(req: Request) {
@@ -20,7 +25,7 @@ export async function GET(req: Request) {
   }
 }
 
-// { settings: { codes?, phone? } } switches what the kiosk asks for.
+// { settings: { codes?, phone?, cash?, card?, stamps? } } switches what the kiosk asks for.
 // { code: { code, kind, value, minOrder?, maxDiscount?, expiresOn?, active? } } creates a code or replaces it.
 // { remove: 'CODE' } deletes a code for good (past orders keep their discount and the code's name).
 export async function POST(req: Request) {
@@ -45,6 +50,7 @@ export async function POST(req: Request) {
         phone: 'Phone number on the kiosk',
         cash: 'Cash on the kiosk',
         card: 'Card on the kiosk',
+        stamps: 'Stamp card on the kiosk',
       };
       const events: Omit<AdminEvent, 'at'>[] = SWITCHES.filter(
         (k) => patch[k] !== undefined && patch[k] !== before[k],
@@ -54,6 +60,8 @@ export async function POST(req: Request) {
         before: before[k] ? 'On' : 'Off',
         after: patch[k] ? 'On' : 'Off',
       }));
+      // The first time the stamp card goes on is the day cards start from; it never moves after.
+      if (patch.stamps && !before.stampsSince) patch.stampsSince = istDay();
       return json({ settings: await store.saveSettings(patch, events) });
     }
 

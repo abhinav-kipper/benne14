@@ -13,6 +13,7 @@ export function Pay({
   lines,
   type,
   name,
+  free,
   onBack,
   onChoose,
   noUpi = false,
@@ -23,6 +24,7 @@ export function Pay({
   lines: Line[];
   type: OrderType;
   name: string;
+  free?: string; // the stamp card's free dish on this order, by name
   onBack: () => void;
   onChoose: (m: PayMethod) => Promise<void>;
   noUpi?: boolean; // UPI is not answering right now: card and cash only
@@ -77,6 +79,12 @@ export function Pay({
             <div className="li">
               <b>+</b>
               {lines.length - 4} more
+            </div>
+          )}
+          {free && (
+            <div className="li" data-testid="pay-free">
+              <b>1×</b>
+              {free} · free
             </div>
           )}
           <div className="sf">

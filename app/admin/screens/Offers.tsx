@@ -3,7 +3,15 @@
 // customers gave for offers. Nothing here sends messages; the list downloads for a WhatsApp or SMS tool.
 import { useCallback, useEffect, useState } from 'react';
 import { admin, ApiError } from '@/lib/client';
-import { describeCode, usable, type Customer, type DiscountCode, type KioskSettings } from '@/lib/discounts';
+import {
+  describeCode,
+  usable,
+  type Customer,
+  type DiscountCode,
+  type KioskSettings,
+  type KioskSwitch,
+} from '@/lib/discounts';
+import { KioskSwitches } from './KioskSwitches';
 import { Bar, dayLabel, inr, type Ctx } from './shared';
 
 const SHOWN = 30; // customers listed on the phone; the CSV has all of them
@@ -39,7 +47,7 @@ export function Offers(p: Ctx) {
     load();
   }, [load]);
 
-  const flip = async (k: keyof KioskSettings) => {
+  const flip = async (k: KioskSwitch) => {
     if (!data) return;
     const next = !data.settings[k];
     setData({ ...data, settings: { ...data.settings, [k]: next } });
@@ -75,51 +83,7 @@ export function Offers(p: Ctx) {
       {err && <div className="err pad">{err}</div>}
       {data && s && (
         <>
-          <div className="mcat">
-            <h3>On the kiosk</h3>
-            {(
-              [
-                [
-                  'codes',
-                  'Discount code box',
-                  'Customers can type a code in their order. Shows only while a code is on.',
-                ],
-                ['phone', 'Phone number box', 'Optional. The kiosk says it is for offers from benne 14.'],
-                [
-                  'card',
-                  'Card',
-                  'Customers can choose card and pay on the card machine at the counter. Staff then mark it paid.',
-                ],
-                ['cash', 'Cash', 'Customers can choose to pay cash at the counter. Staff then mark it paid.'],
-              ] as const
-            ).map(([k, title, sub]) => (
-              <div className="orow" key={k}>
-                <div>
-                  <b>{title}</b>
-                  <small>{sub}</small>
-                  {k === 'codes' && s.codes && !data.codes.some((c) => usable(c, data.today)) && (
-                    <small className="why" data-testid="codes-why">
-                      Not on the kiosk now:{' '}
-                      {data.codes.length ? 'every code has ended or is off' : 'there is no code yet'}.{' '}
-                      {data.codes.length
-                        ? 'Switch a code on, give an ended one a later last day, or make a new one.'
-                        : 'Make one below.'}
-                    </small>
-                  )}
-                </div>
-                <button
-                  className={`sw ${s[k] ? '' : 'off'}`}
-                  role="switch"
-                  aria-checked={s[k]}
-                  aria-label={title}
-                  onClick={() => flip(k)}
-                  data-testid={`set-${k}`}
-                >
-                  <span className="swlbl">{s[k] ? 'On' : 'Off'}</span>
-                </button>
-              </div>
-            ))}
-          </div>
+          <KioskSwitches settings={s} codes={data.codes} today={data.today} flip={flip} />
 
           <div className="mcat">
             <h3>Discount codes</h3>
@@ -170,8 +134,8 @@ export function Offers(p: Ctx) {
           <div className="mcat">
             <h3>Customers{customers?.length ? ` · ${customers.length}` : ''}</h3>
             <div className="was">
-              Phone numbers customers typed at the kiosk, next to a line saying they are for offers from benne 14. Paid
-              orders only.
+              Phone numbers customers typed at the kiosk. Each says whether the customer agreed to offers from benne 14:
+              message only those. Paid orders only.
             </div>
             {customers && customers.length === 0 && <div className="none">No numbers yet.</div>}
             {(customers ?? []).slice(0, SHOWN).map((c) => (
@@ -181,6 +145,10 @@ export function Offers(p: Ctx) {
                   <small>
                     {c.phone.slice(0, 5)} {c.phone.slice(5)} · last{' '}
                     {dayLabel(c.lastOrderAt.slice(0, 10), { day: 'numeric', month: 'short' })}
+                  </small>
+                  {/* with the stamp card on, offers are the customer's own tick: say who did not tick it */}
+                  <small data-testid="customer-offers">
+                    {c.offers === false ? 'No offers, please' : 'Agreed to offers'}
                   </small>
                 </div>
                 <div className="r">

@@ -5,12 +5,15 @@ import { fail, json } from '@/lib/server';
 
 export const dynamic = 'force-dynamic';
 
-// Phone numbers customers gave at the kiosk (with the offers line shown). ?format=csv downloads them.
+// Phone numbers customers gave at the kiosk, and whether each agreed to offers. ?format=csv downloads them.
 export async function GET(req: Request) {
   const denied = adminDenied(req);
   if (denied) return denied;
   try {
-    const list = await getStore().listCustomers();
+    const store = getStore();
+    const [rows, consents] = await Promise.all([store.listCustomers(), store.listConsents()]);
+    // A number with no answer kept was taken while the box itself said "for offers": it agreed.
+    const list = rows.map((c) => ({ ...c, offers: consents[c.phone] ?? true }));
     if (new URL(req.url).searchParams.get('format') !== 'csv') return json(list);
     return new Response('﻿' + customersCsv(list), {
       headers: {

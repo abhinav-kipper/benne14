@@ -4,12 +4,13 @@
 import { useState } from 'react';
 import { useCatalog } from '@/components/Catalog';
 import { ApiError } from '@/lib/client';
-import { cleanPhone, describeCode, type DiscountRule, type KioskSettings } from '@/lib/discounts';
+import { cleanPhone, describeCode, type DiscountRule, type KioskAsks } from '@/lib/discounts';
 import { itemById } from '@/lib/menu';
 import type { OrderType } from '@/lib/orders';
-import { itemTotal, packagingOf, type priceOrder } from '@/lib/pricing';
+import { itemTotal, packagingOf, type PricedLine, type priceOrder } from '@/lib/pricing';
 import { suggestFor } from '@/lib/suggest';
 import { BackChevron, BagIcon, Chevron, DineIcon, Photo, StartOverIcon, type Line } from './shared';
+import { StampAsk, type KioskCard } from './StampAsk';
 
 export function Cart(p: {
   lines: Line[];
@@ -17,10 +18,15 @@ export function Cart(p: {
   setType: (t: OrderType) => void;
   name: string;
   setName: (n: string) => void;
-  asks: KioskSettings; // which optional fields the owner has switched on
+  asks: KioskAsks; // which optional fields the owner has switched on
   popular: string[]; // the shop's best sellers, best first
   phone: string;
   setPhone: (p: string) => void;
+  // The stamp card, while the owner has it on: the offers tick, this number's card, the free dish earned.
+  offers: boolean;
+  setOffers: (v: boolean) => void;
+  stampCard: KioskCard | null;
+  free: PricedLine | null;
   code: DiscountRule | null;
   onCode: (typed: string) => Promise<void>; // rejects with the reason when the code doesn't work
   onCodeRemove: () => void;
@@ -159,6 +165,12 @@ export function Cart(p: {
               </span>
               <span className="v">₹{itemTotal(p.priced).toFixed(2)}</span>
             </div>
+            {p.free && (
+              <div className="row off" data-testid="free-row">
+                <span>1 × {p.free.name} · 5th visit, on us</span>
+                <span className="v">₹0.00</span>
+              </div>
+            )}
             {p.priced.savings > 0 && (
               <div className="row off" data-testid="discount-row">
                 <span>
@@ -248,28 +260,41 @@ export function Cart(p: {
             aria-label="Your name"
           />
         </div>
-        {p.asks.phone && (
-          <div className="name">
-            <div>
-              <b>Get offers and discounts</b>
-              {badPhone ? (
-                <span className="warn" data-testid="phone-error">
-                  A mobile number has 10 digits. Fix it or clear the box.
-                </span>
-              ) : (
-                <span>Share your number and we’ll send them on WhatsApp now and then. Optional. Never shared.</span>
-              )}
+        {p.asks.stamps ? (
+          <StampAsk
+            phone={p.phone}
+            setPhone={p.setPhone}
+            offers={p.offers}
+            setOffers={p.setOffers}
+            card={p.stampCard}
+            total={p.priced.total}
+            free={p.free}
+            bad={badPhone}
+          />
+        ) : (
+          p.asks.phone && (
+            <div className="name">
+              <div>
+                <b>Get offers and discounts</b>
+                {badPhone ? (
+                  <span className="warn" data-testid="phone-error">
+                    A mobile number has 10 digits. Fix it or clear the box.
+                  </span>
+                ) : (
+                  <span>Share your number and we’ll send them on WhatsApp now and then. Optional. Never shared.</span>
+                )}
+              </div>
+              <input
+                value={p.phone}
+                onChange={(e) => p.setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                placeholder="10-digit mobile"
+                aria-label="Phone number"
+                inputMode="numeric"
+                autoComplete="off"
+                data-testid="phone-input"
+              />
             </div>
-            <input
-              value={p.phone}
-              onChange={(e) => p.setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-              placeholder="10-digit mobile"
-              aria-label="Phone number"
-              inputMode="numeric"
-              autoComplete="off"
-              data-testid="phone-input"
-            />
-          </div>
+          )
         )}
       </div>
       <div className="foot">

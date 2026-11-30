@@ -251,7 +251,7 @@ export function billsCsv(all: Order[]) {
       o.token,
       o.type === 'dine_in' ? 'Dine-in' : 'Takeaway',
       o.payMethod.toUpperCase(),
-      o.lines.map((l) => `${l.qty} x ${l.name}`).join('; '),
+      o.lines.map((l) => `${l.qty} x ${l.name}${l.reward ? ' (free, 5th visit)' : ''}`).join('; '),
       o.savings ? o.savings.toFixed(2) : '',
       o.discountCode ?? '',
       packagingOf(o.lines) ? packagingOf(o.lines).toFixed(2) : '',
@@ -304,7 +304,7 @@ export function dishesCsv(all: Order[], fromDay: string, toDay: string) {
 // The customer list for a WhatsApp or SMS tool. Numbers with +91 so they import as they are.
 export function customersCsv(list: Customer[]) {
   return csv([
-    ['Phone', 'Name', 'Orders', 'Spent', 'First order (agreed to offers)', 'Last order'],
+    ['Phone', 'Name', 'Orders', 'Spent', 'First order', 'Last order', 'Agreed to offers'],
     ...list.map((c) => [
       `91${c.phone}`,
       c.name ?? '',
@@ -312,6 +312,7 @@ export function customersCsv(list: Customer[]) {
       c.spent.toFixed(2),
       c.firstOrderAt.slice(0, 10),
       c.lastOrderAt.slice(0, 10),
+      (c.offers ?? true) ? 'Yes' : 'No',
     ]),
   ]);
 }

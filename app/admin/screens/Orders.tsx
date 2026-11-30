@@ -232,6 +232,7 @@ function OrderSheet(p: Ctx & { o: Order; close: () => void; changed: (o: Order) 
             const rest = [
               ...l.mods.filter((m) => !m.price && m.id !== 'regular').map((m) => m.name),
               ...l.notes.map((n) => n.label),
+              ...(l.reward ? ['free · 5th visit (stamp card)'] : []),
             ];
             return (
               <div className="li" key={i}>

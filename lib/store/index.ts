@@ -59,6 +59,15 @@ export interface Store {
   getSettings(): Promise<KioskSettings>;
   saveSettings(patch: Partial<KioskSettings>, events: Omit<AdminEvent, 'at'>[]): Promise<KioskSettings>;
   listCustomers(): Promise<Customer[]>; // phone numbers on paid orders, latest order first
+  // The stamp card (lib/loyalty.ts, migration 0019). The number stays out of the Order itself, so
+  // these are the only ways from a number to its orders and back.
+  listByPhone(phone: string, fromDay: string): Promise<Order[]>; // this number's orders placed on or after that IST day, oldest first
+  phoneOf(orderId: string): Promise<string | null>; // the number given with an order, if any
+  setPhone(orderId: string, phone: string): Promise<void>; // only for an order that has none (else 409; 404 if no such order)
+  // Did this number agree to offers on WhatsApp? The latest answer wins. Before 0019 is run nothing
+  // is kept and nothing is listed.
+  saveConsent(phone: string, ok: boolean): Promise<void>;
+  listConsents(): Promise<Record<string, boolean>>;
   // Watching the system (migration 0012). Before it is run these do nothing and list nothing:
   // a screen saying "I'm here" must never be what breaks the screen.
   beat(d: { id: string; kind: DeviceKind; screen: string | null; build: string | null }): Promise<void>;

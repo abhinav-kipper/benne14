@@ -1,4 +1,5 @@
 import { usable } from '@/lib/discounts';
+import { stampsOn } from '@/lib/loyalty';
 import { istDay } from '@/lib/orders';
 import { getStore } from '@/lib/store';
 import { fail, json, kioskOk, newKioskKey, staffCheck, staffDenied } from '@/lib/server';
@@ -14,7 +15,15 @@ export async function GET(req: Request) {
     const today = istDay();
     const codes = s.codes && (await store.listCodes()).some((c) => usable(c, today));
     // enrolled: has this tablet been set up as the shop's kiosk? (It sends its key with the request.)
-    return json({ codes, phone: s.phone, cash: s.cash, card: s.card, enrolled: kioskOk(req) });
+    // stamps: the stamp card shows only while its switch and the number box are both on
+    return json({
+      codes,
+      phone: s.phone,
+      cash: s.cash,
+      card: s.card,
+      stamps: stampsOn(s),
+      enrolled: kioskOk(req),
+    });
   } catch (e) {
     return fail(e);
   }

@@ -2,6 +2,8 @@ import { watchIsDue, watchQuietly } from '@/lib/watch';
 import { cleanCode, cleanPhone, usable, type DiscountRule } from '@/lib/discounts';
 import { priceOrder, type CartLine } from '@/lib/pricing';
 import { itemById, mergeCatalog } from '@/lib/menu';
+import { hasReward, stampsOn } from '@/lib/loyalty';
+import { withEarnedReward } from '@/lib/stamps';
 import { createHash } from 'node:crypto';
 import {
   AUTO_COLLECT_MIN,
@@ -45,6 +47,8 @@ async function place(req: Request) {
       code?: unknown;
       phone?: unknown;
       expectTotal?: unknown;
+      offers?: unknown;
+      reward?: unknown;
     };
     if (!isCheckoutKey(b.key)) return json({ error: 'Missing checkout key' }, 400);
     if (b.type !== 'dine_in' && b.type !== 'takeaway') return json({ error: 'Pick dine-in or takeaway' }, 400);
@@ -65,12 +69,19 @@ async function place(req: Request) {
       return json({ error: 'That item is only for testing' }, 400);
     if (b.expectTotal !== undefined && !Number.isSafeInteger(b.expectTotal))
       return json({ error: 'Bad expected total' }, 400);
+    // The stamp card's two extras: the offers tick box, and whether the kiosk showed the free dish.
+    if (b.offers !== undefined && typeof b.offers !== 'boolean') return json({ error: 'Bad offers choice' }, 400);
+    if (b.reward !== undefined && typeof b.reward !== 'boolean') return json({ error: 'Bad reward flag' }, 400);
     const store = getStore();
 
     // Is this a retry? The same key with the same request is: hand back the order already saved,
     // before any check that may have changed since (a dish sold out, a code switched off).
     const fingerprint = createHash('sha256')
-      .update(JSON.stringify([b.type, b.payMethod, name, phone, code, b.lines]))
+      // (the offers tick is part of the request only when ticked, so every request without it keeps
+      // the fingerprint it always had)
+      .update(
+        JSON.stringify([b.type, b.payMethod, name, phone, code, b.lines, ...(b.offers === true ? ['offers'] : [])]),
+      )
       .digest('hex')
       .slice(0, 24);
     // (The menu and the owner's switches are asked for in the same breath: they are needed for any
@@ -112,6 +123,16 @@ async function place(req: Request) {
     // different amount without the customer seeing it first.
     if (b.expectTotal !== undefined && b.expectTotal !== priced.total)
       return json({ error: `Prices just changed: the total is now ₹${priced.total}. Please check your order.` }, 409);
+    // The stamp card (lib/loyalty.ts), only while the owner has it on and a number was given: a card
+    // that has earned its free dish gets it added as a ₹0 line. Nothing that is charged changes, so
+    // the total checked above stands. If the card cannot be read, the order goes through without the
+    // dish and it stays owed.
+    const stamps = !!phone && !!settings && stampsOn(settings);
+    let saved = priced;
+    if (stamps) saved = await withEarnedReward(store, settings, phone, priced, catalog).catch(() => priced);
+    // The customer was shown a free dish: never leave it off without saying so.
+    if (b.reward === true && !hasReward(saved))
+      return json({ error: 'The free dish can’t be added right now. Please check your order and continue.' }, 409);
     // Same key, different request: the customer changed the order after a checkout whose reply was
     // lost. The earlier order was never shown to them, so it is withdrawn, unless it is already paid.
     if (before) {
@@ -132,8 +153,10 @@ async function place(req: Request) {
       customerName: name,
       customerPhone: settings?.phone ? phone : null,
       payMethod: b.payMethod as PayMethod,
-      priced,
+      priced: saved,
     });
+    // With the card on, offers on WhatsApp are the customer's own tick. Keeping the answer must never fail the order.
+    if (stamps) await store.saveConsent(phone, b.offers === true).catch(() => {});
     // Test mode: treat cash as paid so the whole flow can be tried without the counter step.
     if (isTestMode() && order.payMethod === 'cash' && order.status === 'awaiting_cash')
       order = await store.setStatus(order.id, 'new');
