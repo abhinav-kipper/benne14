@@ -2792,7 +2792,7 @@
   color: var(--cream-2);
 }
 .adm .screen-reports .fold.open > .sec-h .fold-b {
-  min-height: 44px;
+  min-height: 48px;
 }
 .adm .screen-reports .fold.open .say {
   margin-top: 0;
