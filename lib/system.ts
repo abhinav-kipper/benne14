@@ -60,6 +60,7 @@ export interface SystemInput {
   now: number;
   open: boolean; // is the shop open right now? A silent kiosk at 3 am is not a problem.
   build: string; // the version the server is running
+  screensBuild?: string; // the shop screens' own version on this server (lib/version.ts); what their `build` is compared with
   devices: Device[];
   errors: ErrorEntry[]; // newest first
   missingMigrations: string[];
@@ -112,7 +113,8 @@ export function problems(s: SystemInput): Problem[] {
       });
     }
     // on a version from before the last update, ten minutes after it should have reloaded itself
-    const stale = live.filter((d) => d.build && d.build !== s.build && s.now - Date.parse(d.firstSeen) > 10 * 60_000);
+    const want = s.screensBuild ?? s.build;
+    const stale = live.filter((d) => d.build && d.build !== want && s.now - Date.parse(d.firstSeen) > 10 * 60_000);
     if (stale.length)
       out.push({
         key: `old:${kind}`,

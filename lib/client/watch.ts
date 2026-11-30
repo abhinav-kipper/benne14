@@ -2,7 +2,7 @@
 // Telling the owner app this screen is alive, and what goes wrong on it.
 import { useEffect, useRef } from 'react';
 import { BEAT_MS } from '../system';
-import { BUILD_ID } from '../version';
+import { BUILD_ID, SCREENS_ID } from '../version';
 import { FOREIGN_KEY, net, timeLimit } from './http';
 import { HEALED, serverAnswers } from './screen';
 import { usePoll } from './poll';
@@ -142,7 +142,8 @@ export function useWatch(kind: 'kiosk' | 'kitchen' | 'board' | 'owner', screen =
     const r = await fetch('/api/beat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, kind, screen: showing.current, build: BUILD_ID }),
+      // a shop screen says which screens' version it runs: that is what tells whether it is behind
+      body: JSON.stringify({ id, kind, screen: showing.current, build: kind === 'owner' ? BUILD_ID : SCREENS_ID }),
       signal: timeLimit(8000),
     }).catch(() => null);
     // The host challenged some of this screen's requests: say so once a request gets through again.

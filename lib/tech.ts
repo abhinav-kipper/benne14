@@ -50,6 +50,7 @@ export interface ErrorGroup {
 export interface TechReport {
   now: string;
   build: string;
+  screens?: string; // the shop screens' own version
   store: string;
   payments: string;
   testMode: boolean;
@@ -176,6 +177,7 @@ export function reportText(r: TechReport): string {
   const line = (s = '') => out.push(s);
   line(`Benne 14 technical report · ${r.now}`);
   line(`build ${r.build} · store ${r.store} · payments ${r.payments} · test mode ${r.testMode ? 'on' : 'off'}`);
+  if (r.screens) line(`screens version ${r.screens} (what a kiosk, kitchen or TV says as its build)`);
   line(
     `migrations: ${r.migrations.applied} applied${r.migrations.missing.length ? `, MISSING ${r.migrations.missing.join(', ')}` : ', none missing'}`,
   );

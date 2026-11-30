@@ -2,7 +2,7 @@
 // Screens that look after themselves (docs/go-live.md stage 2): reload after a deploy and at night,
 // stay awake, know when the server is unreachable, restart on a long press of the logo.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BUILD_ID } from '../version';
+import { BUILD_ID, SCREENS_ID } from '../version';
 import { call, endStreak, mitigated, net, timeLimit } from './http';
 import { usePoll } from './poll';
 
@@ -49,8 +49,12 @@ export function useAutoReload(safe = true, wait: Wait = [0, 0], wary = false) {
   const range = useRef(wait);
   range.current = wait;
   usePoll(async () => {
-    const { build } = await call<{ build: string }>('/api/version');
-    if (build && build !== BUILD_ID && target.current !== build) {
+    // The screens' own version where the server gives one (lib/version.ts): a release of the owner
+    // app alone then changes nothing here. A server from before that says only `build`.
+    const v = await call<{ build: string; screens?: string }>('/api/version');
+    const build = v.screens ?? v.build;
+    const mine = v.screens ? SCREENS_ID : BUILD_ID;
+    if (build && build !== mine && target.current !== build) {
       target.current = build;
       dueAt.current = Date.now() + pickWait(range.current);
     }
