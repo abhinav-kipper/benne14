@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { net } from '@/lib/client/http';
+import { mitigated, net } from '@/lib/client/http';
 import { challengedLately, healDue, pickWait } from '@/lib/client/screen';
 
 const NOW = 1_800_000_000_000;
@@ -35,5 +35,25 @@ describe('reloading for a new version', () => {
     net.lastChallenge = NOW - 20 * min;
     expect(challengedLately(NOW)).toBe(false);
     net.lastChallenge = 0;
+  });
+});
+
+describe('an answer the host put in the shop’s place', () => {
+  const answer = (status: number, headers: Record<string, string>) => ({ status, headers: new Headers(headers) });
+  it('is a challenge when the host says so, or sends its page with a 403', () => {
+    expect(mitigated(answer(403, { 'x-vercel-mitigated': 'challenge', 'content-type': 'text/html' }))).toBe(
+      'challenge',
+    );
+    expect(mitigated(answer(403, { 'content-type': 'text/html; charset=utf-8' }))).toBe('challenge');
+  });
+  it('is a refusal no reload gets past when it is a deny or "too many requests"', () => {
+    expect(mitigated(answer(403, { 'x-vercel-mitigated': 'deny', 'content-type': 'text/html' }))).toBe('refused');
+    expect(mitigated(answer(429, { 'content-type': 'text/html' }))).toBe('refused');
+  });
+  it('is nothing of the kind when the shop’s own server answered, whatever it said', () => {
+    expect(mitigated(answer(200, { 'content-type': 'application/json' }))).toBe(null);
+    expect(mitigated(answer(403, { 'content-type': 'application/json' }))).toBe(null); // a wrong PIN
+    expect(mitigated(answer(429, { 'content-type': 'application/json' }))).toBe(null); // our own rate limit
+    expect(mitigated(answer(200, { 'content-type': 'text/html' }))).toBe(null); // a router's page
   });
 });

@@ -359,10 +359,19 @@ const challenge = {
   headers: { 'x-vercel-mitigated': 'challenge' },
   body: '<html>Security Checkpoint</html>',
 };
+// Every question a screen asks gets that page, except the two it only tells things through.
+const shutOut = (page: Page, on: () => boolean, count?: (url: string) => void) =>
+  page.route('**/api/**', (r) => {
+    const url = r.request().url();
+    if (/\/api\/(beat|log)$/.test(url) || !on()) return r.fallback();
+    count?.(url);
+    return r.fulfill(challenge);
+  });
 
-test('kitchen: shut out by the host’s browser check, it reloads itself once to pass it, and does not loop', async ({
+test('kitchen: shut out by the host’s browser check, it reloads itself once to pass it, and never while offline', async ({
   page,
 }) => {
+  test.setTimeout(150_000);
   let loads = 0;
   page.on('load', () => loads++);
   const notes: string[] = [];
@@ -370,37 +379,56 @@ test('kitchen: shut out by the host’s browser check, it reloads itself once to
     notes.push(r.request().postDataJSON().message);
     await r.fulfill({ json: { ok: true } });
   });
+  let shut = false;
+  let wifi = true;
+  await shutOut(page, () => shut);
+  // the one last question it asks before reloading: lost with the Wi-Fi, or answered by the host
+  await page.route('**/api/ping', (r) => (wifi ? r.fallback() : r.abort('internetdisconnected')));
   await kitchen(page);
   await expect(page.getByText('Ready at counter')).toBeVisible();
   expect(loads).toBe(1);
-  // every answer is now the host's page: after a few of those the screen loads itself afresh
-  await page.route('**/api/orders', (r) => r.fulfill(challenge));
-  await page.route('**/api/version', (r) => r.fulfill(challenge));
-  await expect.poll(() => loads, { timeout: 30_000 }).toBe(2);
+
+  // Challenged, and then the Wi-Fi goes: a reload now would put the browser's "No internet" page on
+  // the kitchen's wall, so it stays where it is.
+  shut = true;
+  wifi = false;
+  await page.waitForTimeout(16_000);
+  expect(loads).toBe(1);
+
+  // Wi-Fi back and still challenged: after a few such answers the screen loads itself afresh.
+  wifi = true;
+  await expect.poll(() => loads, { timeout: 45_000 }).toBe(2);
   // still challenged after that (a browser that did not pass): it must not reload again and again
   await page.waitForTimeout(15_000);
   expect(loads).toBe(2);
-  // the check lifts: the screen carries on by itself and says what it did
-  await page.unroute('**/api/orders');
-  await page.unroute('**/api/version');
-  await expect(page.getByText('Ready at counter')).toBeVisible();
-  await expect.poll(() => notes.some((n) => n.includes('reloaded itself to pass')), { timeout: 30_000 }).toBe(true);
+  expect(notes.some((n) => n.includes('reloaded itself to pass'))).toBe(true); // it says what it did
+
+  // the check lifts: the screen is answered again by itself
+  shut = false;
+  await page.waitForResponse((r) => r.url().endsWith('/api/orders') && r.status() === 200, { timeout: 30_000 });
+  expect(loads).toBe(2);
 });
 
 test('TV: shut out by the host’s browser check, it stays on its page, asks rarely, and carries on when let back in', async ({
   page,
 }) => {
+  test.setTimeout(120_000);
   let loads = 0;
   page.on('load', () => loads++);
   let asked = 0;
   let shut = false;
-  await page.route('**/api/orders', async (r) => {
-    asked++;
-    if (shut) return r.fulfill(challenge);
-    await r.fulfill({
+  await page.route('**/api/orders', (r) =>
+    r.fulfill({
       json: [{ id: '00000000-0000-4000-8000-000000000002', token: '902', status: 'new', lines: [], given: [] }],
-    });
-  });
+    }),
+  );
+  await shutOut(
+    page,
+    () => shut,
+    (url) => {
+      if (url.endsWith('/api/orders')) asked++;
+    },
+  );
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/board');
   await expect(page.getByTestId('board-prep-902')).toBeVisible();

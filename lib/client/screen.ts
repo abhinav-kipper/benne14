@@ -3,7 +3,7 @@
 // stay awake, know when the server is unreachable, restart on a long press of the logo.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BUILD_ID } from '../version';
-import { call, net } from './http';
+import { call, endStreak, mitigated, net, timeLimit } from './http';
 import { usePoll } from './poll';
 
 // After a deploy, open screens are still running the old code. This asks the server once a minute
@@ -14,7 +14,8 @@ import { usePoll } from './poll';
 // address with its "verify your browser" check (2026-11-30: a deploy reloaded every screen in the
 // same second, and the TV, which cannot pass that check, was shut out for the evening). So each
 // screen waits its own while after noticing a new build: `wait` is [shortest, longest] in ms and the
-// moment is picked at random between them. A `wary` screen (the TV) also puts a reload off while
+// moment is picked at random between them. (Each screen also notices the build on its own minute's
+// check, so this spreads them out without promising an order; the nightly restart has fixed minutes.) A `wary` screen (the TV) also puts a reload off while
 // the host has been challenging it: loading a page then is exactly what it cannot do.
 export type Wait = readonly [min: number, max: number];
 export const pickWait = ([min, max]: Wait, random = Math.random()) => Math.round(min + (max - min) * random);
@@ -172,6 +173,29 @@ export function healDue(n: { streak: number; since: number }, past: number[], no
   const recent = past.filter((t) => now - t < HEAL_WINDOW_MS);
   return recent.length < HEAL_MAX && recent.every((t) => now - t >= HEAL_GAP_MS);
 }
+// Reloading with no connection would swap the screen for the browser's own "No internet" page, and
+// the shop's Wi-Fi drops many times an hour. So one last question is asked first, and the screen
+// reloads only if the answer to that, just now, is the host's check page again.
+let healing = false;
+async function heal() {
+  if (healing || navigator.onLine === false) return;
+  healing = true;
+  try {
+    const r = await fetch('/api/ping', { cache: 'no-store', signal: timeLimit(6000) });
+    if (mitigated(r) !== 'challenge') {
+      if (r.ok) endStreak(); // the shop's server answered: there is nothing to get past
+      return;
+    }
+    const past = (JSON.parse(sessionStorage.getItem(HEALED) ?? '[]') as number[]).filter((x) => typeof x === 'number');
+    if (!healDue(net, past, Date.now())) return;
+    sessionStorage.setItem(HEALED, JSON.stringify([...past, Date.now()].slice(-HEAL_MAX)));
+    window.location.reload();
+  } catch {
+    endStreak(); // no answer: the connection is down, and a reload now would lose the screen
+  } finally {
+    healing = false;
+  }
+}
 export function useChallengeHeal(safe = true) {
   const ok = useRef(safe);
   ok.current = safe;
@@ -183,11 +207,10 @@ export function useChallengeHeal(safe = true) {
           (x) => typeof x === 'number',
         );
         if (!healDue(net, past, Date.now())) return;
-        sessionStorage.setItem(HEALED, JSON.stringify([...past, Date.now()].slice(-HEAL_MAX)));
       } catch {
         return; // nowhere to count the tries: better shut out than reloading for ever
       }
-      window.location.reload();
+      void heal();
     }, 2000);
     return () => clearInterval(t);
   }, []);

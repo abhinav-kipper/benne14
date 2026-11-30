@@ -52,7 +52,7 @@ export default function Kitchen() {
   }, []);
 
   // Orders live on the server, so the kitchen can reload soon after a new version is out. Each of the
-  // shop's screens takes its own moment for that (lib/client/screen.ts): the kitchen goes first.
+  // shop's screens takes its own moment for that (lib/client/screen.ts): the kitchen's window is the earliest.
   useAutoReload(true, [0, 20_000]);
   useNightlyReload();
   useChallengeHeal(); // shut out by the host's browser check: reload and pass it

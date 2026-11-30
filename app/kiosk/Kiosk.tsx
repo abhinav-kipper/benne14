@@ -132,7 +132,7 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
     PAY_WAYS_MS,
     screen === 'pay' || screen === 'upi',
   );
-  // Pick up a new version between customers, never mid-order; after the kitchen, before the TV.
+  // Pick up a new version between customers, never mid-order; in a window between the kitchen's and the TV's.
   useAutoReload(screen === 'home', [20_000, 50_000]);
   useNightlyReload(screen === 'home', 5);
   useChallengeHeal(screen === 'home'); // shut out by the host's browser check: reload and pass it

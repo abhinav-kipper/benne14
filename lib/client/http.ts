@@ -69,19 +69,32 @@ export const net: {
   streak: 0,
   since: 0,
 };
+// What kind of answer the host put in the shop's place, if it did. 'challenge' is its "verify your
+// browser" page, which a browser gets past by loading a page; 'refused' is anything else of the
+// host's (a flat deny, "too many requests"), which no reload gets past.
+export function mitigated(r: Pick<Response, 'status' | 'headers'>): 'challenge' | 'refused' | null {
+  const said = r.headers.get('x-vercel-mitigated');
+  const page = (r.headers.get('content-type') ?? '').includes('text/html');
+  if (said === 'challenge' || (!said && r.status === 403 && page)) return 'challenge';
+  return said || (r.status === 429 && page) ? 'refused' : null;
+}
+// The run of challenged answers is over: a real answer came, or no answer at all (the connection).
+export function endStreak() {
+  net.streak = 0;
+  net.since = 0;
+}
 function listen(r: Response) {
   try {
     const at = Date.parse(r.headers.get('date') ?? '');
     if (!Number.isNaN(at)) net.skewMs = Date.now() - at;
-    const page = (r.headers.get('content-type') ?? '').includes('text/html');
-    if (r.headers.get('x-vercel-mitigated') || ((r.status === 403 || r.status === 429) && page)) {
+    const kind = mitigated(r);
+    if (kind) {
       net.challenged++;
       net.lastChallenge = Date.now();
-      if (!net.streak++) net.since = net.lastChallenge;
-    } else {
-      net.streak = 0;
-      net.since = 0;
     }
+    if (kind === 'challenge') {
+      if (!net.streak++) net.since = net.lastChallenge;
+    } else endStreak();
   } catch {
     // a report about the connection must never be what breaks a request
   }
@@ -93,6 +106,9 @@ export async function call<T>(url: string, init?: RequestInit & { timeoutMs?: nu
     signal: rest.signal ?? timeLimit(timeoutMs ?? TIMEOUT_MS),
     cache: 'no-store',
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+  }).catch((e) => {
+    endStreak(); // no answer at all is the connection, not the host's check: "in a row" ends here
+    throw e;
   });
   // Not JSON at all: on a failing connection something in between (a router's "no internet" page,
   // a sign-in page, a TV box's own offline screen) can answer 200 with a page of its own. That is
