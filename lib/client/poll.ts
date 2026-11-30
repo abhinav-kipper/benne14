@@ -9,12 +9,17 @@ import { ApiError } from './http';
 // sleeping tablet or a phone in a pocket makes no requests) and catches up at once when it shows
 // again or the device comes back online. After a failure it waits longer, up to MAX_BACKOFF_MS.
 // `fn` returns false (or throws) to report a failed attempt. Returns a function that polls right now.
+// `ms` may be a function: the gap is then read afresh before each wait, so a screen can ask less
+// often while there is nothing to see without the polling being torn down and started again.
 const MAX_BACKOFF_MS = 4000;
 // Longer than any single request may take (12 s, lib/client/http.ts): a call still out after this is lost.
 const STUCK_MS = 20_000;
-export function usePoll(fn: () => Promise<boolean | void>, ms: number, on = true) {
+export function usePoll(fn: () => Promise<boolean | void>, ms: number | (() => number), on = true) {
   const latest = useRef(fn);
   latest.current = fn;
+  const pace = useRef(ms);
+  pace.current = ms;
+  const fixed = typeof ms === 'number' ? ms : 0;
   const kick = useRef<() => void>(() => {});
   useEffect(() => {
     if (!on) return;
@@ -24,7 +29,12 @@ export function usePoll(fn: () => Promise<boolean | void>, ms: number, on = true
       running = false,
       again = false,
       fails = 0,
+      doneAt = 0, // when the last call came back
       turn = 0; // which call is the current one: an abandoned call's late answer is not acted on
+    const every = () => {
+      const p = pace.current;
+      return typeof p === 'function' ? p() : p;
+    };
     const run = async () => {
       if (stop) return;
       if (running) {
@@ -56,6 +66,7 @@ export function usePoll(fn: () => Promise<boolean | void>, ms: number, on = true
       if (turn !== mine) return; // given up on meanwhile: a newer call has taken over
       clearTimeout(watchdog);
       running = false;
+      doneAt = Date.now();
       fails = ok ? 0 : fails + 1;
       if (again && !stop) {
         again = false;
@@ -63,11 +74,23 @@ export function usePoll(fn: () => Promise<boolean | void>, ms: number, on = true
         return;
       }
       // fast polls back off up to MAX_BACKOFF_MS; slow ones retry sooner than their interval (15 s at most)
+      const ms = every();
       const retry = Math.min(ms * 2 ** fails, ms > MAX_BACKOFF_MS ? Math.min(ms, 15_000) : MAX_BACKOFF_MS);
       if (!stop) timer = setTimeout(run, ok ? ms : retry);
     };
+    // The page showed again, or the connection came back. A browser often says so three or four
+    // times at once (visible, pageshow, focus, online), and on a Wi-Fi that drops all day that was
+    // a small burst of requests from every screen each time. So: nothing extra while a call is
+    // already out, and if the last answer is fresher than one interval, just keep to the timetable.
     const wake = () => {
-      if (!document.hidden) run();
+      if (stop || document.hidden || running) return;
+      const wait = every() - (Date.now() - doneAt);
+      if (fails === 0 && doneAt && wait > 0) {
+        clearTimeout(timer);
+        timer = setTimeout(run, wait);
+        return;
+      }
+      run();
     };
     kick.current = run;
     run();
@@ -82,29 +105,47 @@ export function usePoll(fn: () => Promise<boolean | void>, ms: number, on = true
       document.removeEventListener('visibilitychange', wake);
       for (const s of signs) window.removeEventListener(s, wake);
     };
-  }, [ms, on]);
+  }, [fixed, on]);
   return useCallback(() => kick.current(), []);
 }
 
+// Nothing a screen is waiting on: no order being paid for, cooked or waiting to be picked up.
+// (Orders handed over a moment ago stay in the list for a while; they do not make the shop busy.)
+export const isQuiet = (orders: Pick<Order, 'status'>[]) =>
+  orders.every((o) => o.status === 'handed_over' || o.status === 'cancelled');
+
 // Live orders for the kitchen, TV and dashboard. Polling (1.5 s) instead of Supabase Realtime: simple,
 // and fast enough for a few devices; `online` turns false after a failed fetch so screens can show it.
-export function useLiveOrders(intervalMs = 1500) {
+// With `quietMs`, a screen asks only that often while the shop is quiet (isQuiet), and goes back to
+// `intervalMs` with the first answer that has an open order in it: an order appears on the pay
+// screen's "pending" before it is paid, so the screens are usually back at full speed by then.
+export function useLiveOrders(intervalMs = 1500, quietMs = intervalMs) {
   const [orders, setOrders] = useState<Order[] | null>(null);
+  const quiet = useRef(false);
+  quiet.current = !!orders && isQuiet(orders);
+  const up = useRef(true); // after a missed answer it asks at full speed again, so signs clear as fast as ever
   const [online, setOnline] = useState(true);
   const localAt = useRef(0);
-  const refresh = usePoll(async () => {
-    const started = Date.now();
-    try {
-      const data = await api.live();
-      // A poll that began before the latest tap on this screen carries stale state; dropping it
-      // stops the order from flickering back (and replaying its animation) after a tap.
-      if (started >= localAt.current) setOrders(data);
-      setOnline(true);
-    } catch {
-      setOnline(false);
-      return false;
-    }
-  }, intervalMs);
+  const refresh = usePoll(
+    async () => {
+      const started = Date.now();
+      try {
+        const data = await api.live();
+        // A poll that began before the latest tap on this screen carries stale state; dropping it
+        // stops the order from flickering back (and replaying its animation) after a tap.
+        if (started >= localAt.current) setOrders(data);
+        // read by the very next wait, before React has drawn again
+        quiet.current = isQuiet(data);
+        up.current = true;
+        setOnline(true);
+      } catch {
+        up.current = false;
+        setOnline(false);
+        return false;
+      }
+    },
+    quietMs === intervalMs ? intervalMs : () => (quiet.current && up.current ? quietMs : intervalMs),
+  );
   const noteLocalChange = useCallback(() => {
     localAt.current = Date.now();
   }, []);
@@ -125,11 +166,18 @@ export function useTodayOrders(on: boolean, intervalMs = 10_000) {
 }
 
 // The TV's "Collected" row: the last few collected order numbers, nothing else.
-export function useCollected(intervalMs = 10_000) {
+// A number only joins it when an order leaves the live list, so it is fetched when `key` (the live
+// list's ids) changes, and otherwise only every `intervalMs` as a safety net.
+export function useCollected(intervalMs = 60_000, key = '') {
   const [list, setList] = useState<{ id: string; token: string; auto?: boolean }[]>([]);
-  usePoll(async () => {
+  const refresh = usePoll(async () => {
     setList(await api.collected());
   }, intervalMs);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) first.current = false;
+    else refresh();
+  }, [key, refresh]);
   return list;
 }
 

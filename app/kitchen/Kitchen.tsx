@@ -21,6 +21,8 @@ import { Tray } from './Tray';
 import { useKitchenMenu, useKitchenSound, useRailOverflow } from './hooks';
 
 const DOWN_AFTER_MS = 20_000;
+// With no order being paid for, cooked or waiting, the kitchen asks this often instead of every 1.5 s.
+const QUIET_MS = 5000;
 const PIN_KEY = 'benne14.staffPin';
 const NARROW_FROM = 5; // this many orders on the rail → narrower chits, so five fit instead of four
 
@@ -39,7 +41,7 @@ export default function Kitchen() {
     setPinChecked(true);
   }, []);
 
-  const { orders, setOrders, online, refresh, noteLocalChange } = useLiveOrders(1500);
+  const { orders, setOrders, online, refresh, noteLocalChange } = useLiveOrders(1500, QUIET_MS);
   // Clock starts in the browser only: a time rendered at build/server time would never match (React #418).
   const [now, setNow] = useState(0);
   useEffect(() => {

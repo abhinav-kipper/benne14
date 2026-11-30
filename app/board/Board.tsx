@@ -14,6 +14,8 @@ const DONE_MAX = 5; // collected numbers that fit under it
 // Without an answer for this long, the TV says "reconnecting". Two missed answers in a row, with the
 // waits between tries, are about seven seconds: those pass unseen.
 const RECONNECT_AFTER_MS = 8000;
+// With no order being paid for, cooked or waiting, the TV asks this often instead of every 1.5 s.
+const QUIET_MS = 15_000;
 const MINI_MAX = 24; // ready orders shown besides the big one; past that the last tile says "+N"
 
 const Bell = () => (
@@ -67,7 +69,7 @@ function heroLines(p: ReturnType<typeof parts>, max: number): SideLine[] {
 }
 
 export default function Board() {
-  const { orders, online } = useLiveOrders(1500);
+  const { orders, online } = useLiveOrders(1500, QUIET_MS);
   // "reconnecting" is for customers to know the numbers may be stale. One missed answer is not that:
   // on the shop's Wi-Fi it happens every few seconds and the next answer is a second behind. The
   // sign shows once the TV has gone RECONNECT_AFTER_MS without an answer, and goes with the next one.
@@ -80,7 +82,12 @@ export default function Board() {
     const t = setTimeout(() => setStale(true), RECONNECT_AFTER_MS);
     return () => clearTimeout(t);
   }, [online]);
-  const done = useCollected(10_000);
+  // The Collected row changes only when an order leaves the live list, so it is fetched then.
+  const liveIds = (orders ?? [])
+    .filter((o) => o.status !== 'handed_over')
+    .map((o) => o.id)
+    .join();
+  const done = useCollected(60_000, liveIds);
   const sound = useBoardSound(orders);
   useAutoReload(); // nothing is typed on the TV, so it can reload the moment a new version is out
   useNightlyReload();

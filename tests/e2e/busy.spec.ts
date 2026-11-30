@@ -211,7 +211,7 @@ test('TV board keeps itself awake with a silent video, and says how it is doing 
   // (the code is worked out every five seconds; the TV says "I'm here" every thirty, and at once when asked)
   await page.waitForTimeout(6000);
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect.poll(() => beats.some((b) => /^c\d+ [Ll]V a0\/0m o0$/.test(b)), { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => beats.some((b) => /^c\d+ [Ll]V a0\/0m o0$/.test(b)), { timeout: 40_000 }).toBe(true);
 });
 
 test('TV board shows every ready order, however many', async ({ page, request }) => {
@@ -293,3 +293,56 @@ test('kiosk waits for the start screen before reloading for a new version', asyn
   await page.clock.runFor(6_000);
   await expect.poll(() => loads, { timeout: 15_000 }).toBe(2);
 });
+
+// ---- Lighter checking: a quiet shop is asked about less often ----
+for (const [path, name, quietMax, quietMin] of [
+  ['/board', 'TV', 2, 0],
+  ['/kitchen', 'kitchen', 4, 1],
+] as const)
+  test(`${name}: asks rarely while the shop is quiet, and at full speed from the first open order`, async ({
+    page,
+  }) => {
+    let open = false;
+    let asked = 0;
+    let collected = 0;
+    const order = { id: '00000000-0000-4000-8000-000000000001', token: '901', status: 'new', lines: [], given: [] };
+    await page.route('**/api/orders', async (route) => {
+      asked++;
+      await route.fulfill({ json: open ? [order] : [] });
+    });
+    await page.route('**/api/orders?view=collected', async (route) => {
+      collected++;
+      await route.fulfill({ json: [] });
+    });
+    if (path === '/kitchen') await page.addInitScript((pin) => localStorage.setItem('benne14.staffPin', pin), PIN);
+    await page.goto(path);
+    await expect.poll(() => asked).toBeGreaterThan(0);
+    // quiet: over nine seconds the TV asks once at most (every 15 s), the kitchen about twice (every 5 s);
+    // at the old pace it was six times in nine seconds
+    await page.waitForTimeout(1000);
+    asked = 0;
+    await page.waitForTimeout(9000);
+    expect(asked).toBeLessThanOrEqual(quietMax);
+    expect(asked).toBeGreaterThanOrEqual(quietMin);
+    // the browser saying "visible, focused, online" all at once does not start a burst
+    asked = 0;
+    await page.evaluate(() => {
+      for (const e of ['online', 'pageshow', 'focus']) window.dispatchEvent(new Event(e));
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForTimeout(400);
+    expect(asked).toBeLessThanOrEqual(1);
+    // an order opens: with the next answer the screen is back to every second and a half
+    open = true;
+    await expect.poll(() => asked, { timeout: 20_000 }).toBeGreaterThan(0);
+    await page.waitForTimeout(500);
+    asked = 0;
+    await page.waitForTimeout(6000);
+    expect(asked).toBeGreaterThanOrEqual(3);
+    if (path === '/board') {
+      // the Collected row is asked for when an order leaves, not every ten seconds
+      const before = collected;
+      open = false;
+      await expect.poll(() => collected, { timeout: 5000 }).toBeGreaterThan(before);
+    }
+  });
