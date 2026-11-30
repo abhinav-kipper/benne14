@@ -5,17 +5,15 @@ import { PinGate } from '@/components/PinGate';
 import {
   api,
   ApiError,
-  reportError,
   useAutoReload,
-  useAwake,
   useChallengeHeal,
+  useAwake,
   useFreshIds,
   useHoldToReload,
   useLiveOrders,
   useNightlyReload,
   useWatch,
 } from '@/lib/client';
-import { OLD_BUILD } from '@/lib/system';
 import { Check, List, Speaker, Undo } from './icons';
 import { Chit } from './Chit';
 import { History } from './History';
@@ -55,10 +53,7 @@ export default function Kitchen() {
 
   // Orders live on the server, so the kitchen can reload soon after a new version is out. Each of the
   // shop's screens takes its own moment for that (lib/client/screen.ts): the kitchen's window is the earliest.
-  useAutoReload(true, [0, 20_000], false, {
-    afterMs: 5 * 60_000,
-    tell: (why) => reportError('kitchen', OLD_BUILD + why),
-  });
+  useAutoReload(true, [0, 20_000]);
   useNightlyReload();
   useChallengeHeal(); // shut out by the host's browser check: reload and pass it
   useAwake();

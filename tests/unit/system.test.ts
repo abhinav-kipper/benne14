@@ -4,7 +4,6 @@ import {
   clip,
   isDeviceId,
   isOnline,
-  OLD_BUILD,
   problems,
   UPI_DOWN,
   UPI_UP,
@@ -113,21 +112,6 @@ describe('system page: what needs the owner’s eye', () => {
     expect(problems(input({ devices: fresh }))).toEqual([]);
   });
 
-  it('tells the owner when a screen is still on the old version long after an update, until it catches up', () => {
-    const said: ErrorEntry = { ...err(3, 'kitchen'), message: `${OLD_BUILD}it has not reloaded` };
-    const kitchenOn = (build: string, seenMinsAgo: number) => dev('kitchen', seenMinsAgo, { build });
-    const behind = (i: SystemInput) => problems(i).filter((x) => x.key.startsWith('behind:'));
-    const p = behind(input({ errors: [said], devices: [kitchenOn('v1', 0)] }));
-    expect(p.map((x) => x.key)).toEqual(['behind:kitchen']);
-    expect(p[0]).toMatchObject({ level: 'bad', text: 'Kitchen screen has not picked up the last update' });
-    expect(p[0].hint).toContain('it has not reloaded. Hold the logo');
-    expect(worthAPush(p[0])).toBe(true);
-    // heard from on the server's build since it said so: nothing to tell
-    expect(behind(input({ errors: [said], devices: [kitchenOn('v2', 1)] }))).toEqual([]);
-    // an old report says nothing about today
-    const old: ErrorEntry = { ...said, at: at(45) };
-    expect(behind(input({ errors: [old], devices: [kitchenOn('v1', 0)] }))).toEqual([]);
-  });
   it('says UPI is not working at the first failed start, for ten minutes, and counts it once', () => {
     const down = (minsAgo: number): ErrorEntry => ({
       ...err(minsAgo, 'server'),

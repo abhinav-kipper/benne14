@@ -117,6 +117,8 @@ test('a bad day: flaky Wi-Fi, the host’s check, a release, the payment provide
     page.on('pageerror', (e) => crashes.push(`${path}: ${e.message}`));
     await page.route('**/api/**', (r) => {
       const url = r.request().url();
+      // (the two a screen only tells things through are let by: kinder than the real host, which
+      // would answer those with its page too, but nothing on a screen waits for them)
       if (state.shut && !/\/api\/(beat|log)$/.test(url)) return r.fulfill(challenge);
       if (state.released && url.endsWith('/api/version')) return r.fulfill({ json: { build: 'the-next-build' } });
       return r.fallback();
@@ -154,14 +156,17 @@ test('a bad day: flaky Wi-Fi, the host’s check, a release, the payment provide
         await kitchen.page.waitForTimeout(3500);
       }
     })();
-    for (const o of orders) await serve(o);
-    flapping = false;
-    await flap;
+    try {
+      for (const o of orders) await serve(o);
+    } finally {
+      flapping = false;
+      await flap;
+    }
   });
 
   await test.step('the host challenges both screens for a while', async () => {
-    const o = await paidOrder(request); // paid while the screens are shut out
     state.shut = true;
+    const o = await paidOrder(request); // paid while the screens are shut out
     const before = kitchenLoads;
     await expect.poll(() => kitchenLoads, { timeout: 45_000 }).toBeGreaterThan(before); // the kitchen reloads to pass the check
     await expect(tv.page.getByText('reconnecting')).toBeVisible({ timeout: 30_000 }); // the TV waits where it is
