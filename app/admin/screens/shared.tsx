@@ -179,7 +179,7 @@ export function Days({ s }: { s: Summary }) {
   const sel = s.days.find((d) => d.day === picked);
   return (
     <div data-testid="days">
-      <div className="bars">
+      <div className={week ? 'bars' : 'bars many'}>
         {s.days.map((d) => (
           <button
             key={d.day}

@@ -1034,6 +1034,16 @@
   color: var(--cream-2);
   white-space: nowrap;
 }
+/* a month's bars are thin: at either end the amount stays inside the chart */
+.adm .days .bars.many button:first-child i b {
+  left: 0;
+  transform: none;
+}
+.adm .days .bars.many button:last-child i b {
+  left: auto;
+  right: 0;
+  transform: none;
+}
 .adm .days .note {
   font-size: 12px;
   color: var(--cream-2);
