@@ -2648,7 +2648,7 @@
   background: rgba(244, 236, 221, 0.05);
   color: #5d574b;
 }
-.adm .board .period .pick {
+.adm .board .period .ondate {
   position: relative;
   min-height: 48px;
   display: flex;
@@ -2657,18 +2657,18 @@
   justify-content: center;
   text-align: center;
 }
-.adm .board .period .pick span {
+.adm .board .period .ondate span {
   flex: none;
   font-size: 16px;
   font-weight: 600;
   color: var(--chalk);
   text-align: center;
 }
-.adm .board .period .pick small {
+.adm .board .period .ondate small {
   font-size: 12px;
   color: var(--chalk-3);
 }
-.adm .board .period .pick input {
+.adm .board .period .ondate input {
   position: absolute;
   inset: 0;
   width: 100%;

@@ -130,7 +130,7 @@ export function Reports(p: Ctx) {
               <Chevron left />
             </button>
             {/* the date is a calendar too: the phone's own date picker lies over it, unseen */}
-            <label className="pick">
+            <label className="ondate">
               <span data-testid="period">{label}</span>
               <small>Tap to pick a date</small>
               <input
