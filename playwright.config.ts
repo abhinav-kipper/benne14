@@ -46,6 +46,14 @@ export default defineConfig({
     { name: 'gateway', testMatch: 'gateway.spec.ts', use: { baseURL: 'http://localhost:3104' } },
     // What the shop runs: InstaCollect (PAYMENTS=instacollect), against the same stand-in Easebuzz.
     { name: 'instacollect', testMatch: 'instacollect.spec.ts', use: { baseURL: 'http://localhost:3108' } },
+    // A bad day: every kind of trouble over the same screens while orders keep coming. On the
+    // InstaCollect server once that suite is done (both switch the stand-in Easebuzz "down").
+    {
+      name: 'badday',
+      testMatch: 'bad-day.spec.ts',
+      dependencies: ['instacollect'],
+      use: { baseURL: 'http://localhost:3108' },
+    },
     // One whole day, checked from every screen: a server to itself, so the day's totals are exactly its own.
     { name: 'day', testMatch: 'shop-day.spec.ts', use: { baseURL: 'http://localhost:3105' } },
     // A lunch rush and a long shift: hundreds of orders, so again a server of its own.
