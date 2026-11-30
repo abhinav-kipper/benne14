@@ -1097,20 +1097,8 @@ test('a dish ticked by mistake on a one-dish order: Undo takes the order off the
   });
 
   await staff(page);
-  const seen: string[] = [];
-  const t0 = Date.now();
-  const short = (u: string) => u.replace(/^https?:\/\/[^/]+/, '').slice(0, 90);
-  page.on('request', (r) => seen.push(`${Date.now() - t0} > ${r.method()} ${short(r.url())}`));
-  page.on('requestfinished', (r) => seen.push(`${Date.now() - t0} < ${short(r.url())}`));
-  page.on('requestfailed', (r) => seen.push(`${Date.now() - t0} x ${short(r.url())} ${r.failure()?.errorText}`));
-  page.on('console', (m) => seen.push(`${Date.now() - t0} console ${m.type()} ${m.text().slice(0, 200)}`));
-  page.on('pageerror', (e) => seen.push(`${Date.now() - t0} pageerror ${e.message}`));
   await page.goto('/kitchen');
-  await expect(page.getByTestId(`ln-${o.token}-0`)).toBeVisible();
-  seen.push(`${Date.now() - t0} CLICK`);
   await page.getByTestId(`ln-${o.token}-0`).click(); // its only dish: the order is ready
-  await page.waitForTimeout(4000);
-  console.log('KREQ\n' + seen.join('\n'));
   await expect.poll(async () => (await (await request.get(`/api/orders/${o.id}`)).json()).status).toBe('ready');
   await expect(onTv).toBeVisible({ timeout: 5000 });
   await page.locator('.toast button', { hasText: 'Undo' }).click();
