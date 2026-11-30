@@ -433,6 +433,11 @@
   font-weight: 700;
   color: var(--cream-2);
 }
+.adm .hours .bars i b.q {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--cream-3);
+}
 .adm .hours .axis {
   display: flex;
   gap: 5px;
@@ -992,14 +997,47 @@
   align-items: flex-end;
   gap: 8px;
   height: 120px;
+  padding-top: 20px; /* room for the amount above the tallest bar */
+  box-sizing: border-box;
+}
+.adm .days .bars button {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 .adm .days .bars i {
-  flex: 1;
+  display: block;
+  width: 100%;
+  min-height: 3px; /* an empty day still shows where to tap */
   background: var(--s3);
   border-radius: 5px 5px 0 0;
+  position: relative;
 }
 .adm .days .bars i.hi {
   background: var(--benne);
+}
+.adm .days .bars i.on {
+  background: var(--cream);
+}
+.adm .days .bars i b {
+  position: absolute;
+  top: -17px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--cream-2);
+  white-space: nowrap;
+}
+.adm .days .note {
+  font-size: 12px;
+  color: var(--cream-2);
+  margin-top: 10px;
 }
 .adm .days .axis {
   display: flex;

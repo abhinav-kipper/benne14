@@ -5,7 +5,7 @@ import { admin, ApiError, usePoll, type Report } from '@/lib/client';
 import { useCatalog } from '@/components/Catalog';
 import { itemById, photoFor, placeholderOf } from '@/lib/menu';
 import type { OrderStatus } from '@/lib/orders';
-import { billsNotListed, type Summary } from '@/lib/reports';
+import { billsNotListed, shortInr, type Summary } from '@/lib/reports';
 
 export type Tab = 'today' | 'orders' | 'menu' | 'offers' | 'reports' | 'history' | 'system' | 'tech';
 export const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
@@ -170,6 +170,55 @@ function HourDetail({ h, days }: { h: Summary['hours'][number]; days: number }) 
   );
 }
 
+// Takings day by day. A tap on a bar shows that day's orders and takings underneath; a week has
+// room for the amount on every bar, a month only for the tapped one.
+export function Days({ s }: { s: Summary }) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const max = Math.max(...s.days.map((d) => d.takings), 0);
+  const week = s.days.length <= 7;
+  const sel = s.days.find((d) => d.day === picked);
+  return (
+    <div data-testid="days">
+      <div className="bars">
+        {s.days.map((d) => (
+          <button
+            key={d.day}
+            onClick={() => setPicked(picked === d.day ? null : d.day)}
+            aria-pressed={picked === d.day}
+            aria-label={`${dayLabel(d.day)}, ${inr(d.takings)}`}
+            data-testid={`day-${d.day}`}
+          >
+            <i
+              className={picked === d.day ? 'on' : d.takings === max && max > 0 ? 'hi' : ''}
+              style={{ height: `${max ? (d.takings / max) * 100 : 0}%` }}
+            >
+              {d.takings > 0 && (week || picked === d.day) && <b>{shortInr(d.takings)}</b>}
+            </i>
+          </button>
+        ))}
+      </div>
+      <div className="axis">
+        {s.days.map((d, i) => (
+          <span key={d.day}>{week ? dayLabel(d.day, { weekday: 'short' }) : i % 5 === 0 ? d.day.slice(8) : ''}</span>
+        ))}
+      </div>
+      {sel ? (
+        <div className="hour" data-testid="day-detail">
+          <div className="hour-h">
+            <b>{dayLabel(sel.day, { weekday: 'short', day: 'numeric', month: 'short' })}</b>
+            <span data-testid="day-total">
+              {sel.orders} {sel.orders === 1 ? 'order' : 'orders'} · {inr(sel.takings)}
+            </span>
+          </div>
+          {sel.orders === 0 && <div className="none">No orders on this day.</div>}
+        </div>
+      ) : (
+        <div className="note">Tap a day to see its orders and takings.</div>
+      )}
+    </div>
+  );
+}
+
 // `now`: the hour that is still running (Today only), so its low bar is not read as a quiet hour.
 export function Hours({ s, days, now }: { s: Summary; days: number; now?: number }) {
   const [picked, setPicked] = useState<number | null>(null);
@@ -193,7 +242,7 @@ export function Hours({ s, days, now }: { s: Summary; days: number; now?: number
               className={picked === h.hour ? 'on' : peak && h.hour === peak.hour ? 'peak' : ''}
               style={{ height: `${max ? (vals[i] / max) * 100 : 0}%` }}
             >
-              {peak && h.hour === peak.hour && <b>{fmt(vals[i])}</b>}
+              {vals[i] > 0 && <b className={peak && h.hour === peak.hour ? '' : 'q'}>{fmt(vals[i])}</b>}
             </i>
           </button>
         ))}

@@ -2186,3 +2186,30 @@ test('reports: the dishes that did not sell open from one line, and a dish that 
   await head.click();
   await expect(page.getByTestId('not-selling')).toHaveCount(0);
 });
+
+test('reports: each day of the week shows its takings on its bar, and a tap shows that day’s orders', async ({
+  page,
+  request,
+}) => {
+  const o = await (await order(request, 'masala-dosa')).json();
+  await request.post(`/api/orders/${o.id}/status`, { data: { to: 'new' }, headers: H });
+  const d = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  const s = await today(request);
+  expect(s.orders).toBeGreaterThan(0);
+
+  await owner(page);
+  await page.getByTestId('tab-reports').click();
+  const days = page.getByTestId('days');
+  if (!(await days.isVisible())) await page.getByTestId('fold-days').click();
+  const bar = days.getByTestId(`day-${d}`);
+  await expect(bar.locator('b')).toHaveText(/^₹[\d.]+k?$/); // the amount sits on the bar
+  await expect(page.getByTestId('day-detail')).toHaveCount(0);
+  await bar.click();
+  await expect(page.getByTestId('day-total')).toContainText(/^\d+ orders? · ₹[\d,]+$/);
+  // a day with nothing: no amount on its bar, and the tap says so
+  const empty = days.locator('button:not(:has(b))').first();
+  await empty.click();
+  await expect(page.getByTestId('day-detail')).toContainText('No orders on this day.');
+  await empty.click();
+  await expect(page.getByTestId('day-detail')).toHaveCount(0);
+});
