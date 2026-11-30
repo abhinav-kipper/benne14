@@ -353,11 +353,25 @@ test('owner makes a code; a customer uses it and leaves a number; the bill and t
   await owner(page);
   await page.getByTestId('tab-offers').click();
   await expect(page.getByTestId('set-codes')).toHaveAttribute('aria-checked', 'true');
+  // the switch is on but no code works today: the page says why the kiosk shows no code box
+  await expect(page.getByTestId('codes-why')).toContainText('Not on the kiosk now');
   await page.getByTestId('new-code').click();
   await page.getByTestId('dc-code').fill('welcome10');
   await page.getByTestId('dc-value').fill('10');
   await page.getByTestId('dc-save').click();
   await expect(page.getByTestId('code-WELCOME10')).toContainText('10% off');
+  await expect(page.getByTestId('codes-why')).toHaveCount(0);
+  // a code past its last day says "Ended", not "On", and opens for a new date
+  await request.post('/api/admin/offers', {
+    data: { code: { code: 'OLDONE', kind: 'percent', value: 5, expiresOn: '2026-01-01' } },
+    headers: H,
+  });
+  await page.reload();
+  await page.getByTestId('tab-offers').click();
+  await expect(page.getByTestId('code-ended-OLDONE')).toHaveText('Ended');
+  await expect(page.getByTestId('code-sw-OLDONE')).toHaveCount(0);
+  await expect(page.getByTestId('code-sw-WELCOME10')).toHaveAttribute('aria-checked', 'true');
+  await request.post('/api/admin/offers', { data: { remove: 'OLDONE' }, headers: H });
 
   // customer: the cart now offers a code box and a phone box
   await page.setViewportSize({ width: 800, height: 1280 });

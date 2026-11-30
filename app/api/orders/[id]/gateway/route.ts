@@ -4,6 +4,7 @@ import { instaCollectConfig, startCollect } from '@/lib/instacollect';
 import { SHOP } from '@/lib/shop';
 import { settle } from '@/lib/gateway';
 import { getStore } from '@/lib/store';
+import { UPI_DOWN } from '@/lib/system';
 import { fail, isOrderId, json, notFound, paymentMode, readJson, recordServerError, timed } from '@/lib/server';
 
 export const dynamic = 'force-dynamic';
@@ -75,7 +76,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       // The gateway is down or refused. No QR from the app then (owner's call): the kiosk sends the
       // customer to card or cash, and the shop's printed QR at the counter is there for staff to use.
       console.error('Easebuzz start failed: the kiosk offers card and cash', e);
-      recordServerError(e); // Easebuzz's own reason, for the owner app's technical page
+      // Easebuzz's own reason, for the owner app's technical page; marked so the owner's phone is
+      // told "UPI is not working" at once (lib/system.ts)
+      const why = e instanceof Error ? e : new Error(String(e));
+      const marked = new Error(UPI_DOWN + why.message);
+      marked.stack = why.stack;
+      recordServerError(marked);
       return json({ kind: 'down' });
     }
   } catch (e) {

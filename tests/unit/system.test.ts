@@ -5,6 +5,8 @@ import {
   isDeviceId,
   isOnline,
   problems,
+  UPI_DOWN,
+  worthAPush,
   type Device,
   type ErrorEntry,
   type SystemInput,
@@ -108,6 +110,20 @@ describe('system page: what needs the owner’s eye', () => {
     expect(problems(input({ devices: fresh }))).toEqual([]);
   });
 
+  it('says UPI is not working at the first failed start, for ten minutes, and counts it once', () => {
+    const down = (minsAgo: number): ErrorEntry => ({
+      ...err(minsAgo, 'server'),
+      message: `${UPI_DOWN}Easebuzz answered 503`,
+    });
+    const p = problems(input({ errors: [down(1)] }));
+    expect(p).toHaveLength(1);
+    expect(p[0]).toMatchObject({ key: 'upi-down', level: 'bad', text: 'UPI is not working on the kiosk' });
+    expect(p[0].hint).toContain('turn Cash on');
+    expect(worthAPush(p[0])).toBe(true);
+    expect(problems(input({ errors: [down(11)] }))).toEqual([]);
+    // three of them are still one message, not also "3 errors"
+    expect(problems(input({ errors: [down(1), down(3), down(5)] })).map((x) => x.key)).toEqual(['upi-down']);
+  });
   it('three errors in fifteen minutes is worth a look; server errors make it urgent; old ones do not count', () => {
     expect(problems(input({ errors: [err(1), err(20), err(40)] }))).toEqual([]);
     expect(problems(input({ errors: [err(1), err(5), err(9)] }))[0]).toMatchObject({ level: 'warn' });

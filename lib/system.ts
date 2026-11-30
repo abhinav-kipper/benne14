@@ -69,6 +69,11 @@ export interface SystemInput {
   fssaiFeePaidUpto?: string; // YYYY-MM-DD: the registration lapses if the yearly fee is not paid by then
 }
 
+// The server marks an error this way when the payment provider would not start a UPI payment, so
+// the owner hears "UPI is not working" at the first failure instead of "3 errors" at the third.
+export const UPI_DOWN = 'UPI could not start: ';
+const UPI_DOWN_MS = 10 * 60_000; // the kiosk tries UPI again every two minutes, when a customer taps it
+
 // Everything that needs the owner's eye, worst first.
 export function problems(s: SystemInput): Problem[] {
   const out: Problem[] = [];
@@ -103,7 +108,16 @@ export function problems(s: SystemInput): Problem[] {
         hint: 'Hold the logo on that screen for five seconds to restart it.',
       });
   }
-  const recent = s.errors.filter((e) => s.now - Date.parse(e.at) < 15 * 60_000);
+  const upi = s.errors.find((e) => e.message.startsWith(UPI_DOWN) && s.now - Date.parse(e.at) < UPI_DOWN_MS);
+  if (upi)
+    out.push({
+      key: 'upi-down',
+      level: 'bad',
+      text: 'UPI is not working on the kiosk',
+      hint: 'Customers are being sent to the counter. To keep taking orders: Offers → On the kiosk → turn Cash on, take the money at the counter, tap Paid on each order. Turn Cash off when UPI works again.',
+    });
+  // those are told above, once; they are not counted a second time here
+  const recent = s.errors.filter((e) => s.now - Date.parse(e.at) < 15 * 60_000 && !e.message.startsWith(UPI_DOWN));
   if (recent.length >= 3)
     out.push({
       key: 'errors',
