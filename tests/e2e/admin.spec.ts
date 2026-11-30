@@ -2272,8 +2272,31 @@ test('today and reports open with the answer in words: the kitchen, the best sel
   );
   await unfold(page, 'pay');
   await expect(page.getByTestId('say-pay')).toContainText(/UPI|card|cash/i);
-  // earlier and later are words, and later is not offered past today
+  // an arrow either side of the date, and later is not offered past today
   await expect(page.getByRole('button', { name: 'Later' })).toBeDisabled();
   await page.getByRole('button', { name: 'Earlier' }).click();
   await expect(page.getByRole('button', { name: 'Later' })).toBeEnabled();
+});
+
+test('reports: the date itself opens a calendar, and a picked date is the day shown', async ({ page }) => {
+  await owner(page);
+  await page.getByTestId('tab-reports').click();
+  await page.getByTestId('range-day').click();
+  const d = new Date(Date.now() + 5.5 * 3600_000 - 3 * 86_400_000).toISOString().slice(0, 10);
+  const pick = page.getByTestId('pick-date');
+  // the picker lies over the whole date, big enough for a thumb
+  const box = (await pick.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(48);
+  expect(box.width).toBeGreaterThanOrEqual(150);
+  await pick.fill(d);
+  const day = String(Number(d.slice(8)));
+  await expect(page.getByTestId('period')).toContainText(new RegExp(`\\b${day} `));
+  await expect(page.getByRole('button', { name: 'Later' })).toBeEnabled();
+  // each arrow is a full tap target
+  for (const name of ['Earlier', 'Later'])
+    expect((await page.getByRole('button', { name }).boundingBox())!.width).toBeGreaterThanOrEqual(48);
+  // the two-date range is still there under Custom
+  await page.getByTestId('range-custom').click();
+  await expect(page.getByLabel('From')).toBeVisible();
+  await expect(page.getByLabel('To')).toBeVisible();
 });

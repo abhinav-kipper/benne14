@@ -126,10 +126,24 @@ export function Reports(p: Ctx) {
           </div>
         ) : (
           <div className="period">
-            <span data-testid="period">{label}</span>
-            <button onClick={() => setAnchor(stepAnchor(kind, anchor, -1))}>Earlier</button>
-            <button onClick={() => setAnchor(stepAnchor(kind, anchor, 1))} disabled={to >= today}>
-              Later
+            <button onClick={() => setAnchor(stepAnchor(kind, anchor, -1))} aria-label="Earlier">
+              <Chevron left />
+            </button>
+            {/* the date is a calendar too: the phone's own date picker lies over it, unseen */}
+            <label className="pick">
+              <span data-testid="period">{label}</span>
+              <small>Tap to pick a date</small>
+              <input
+                type="date"
+                value={anchor}
+                max={today}
+                onChange={(e) => e.target.value && e.target.value <= today && setAnchor(e.target.value)}
+                aria-label="Pick a date"
+                data-testid="pick-date"
+              />
+            </label>
+            <button onClick={() => setAnchor(stepAnchor(kind, anchor, 1))} disabled={to >= today} aria-label="Later">
+              <Chevron />
             </button>
           </div>
         )}
@@ -313,5 +327,21 @@ export function Reports(p: Ctx) {
         </>
       )}
     </section>
+  );
+}
+
+function Chevron({ left }: { left?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={left ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
+    </svg>
   );
 }
