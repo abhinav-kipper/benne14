@@ -1,11 +1,14 @@
 name: CI
+# Once per change: on the pull request while it is being worked on, and on main once it is merged.
+# (Before, a push to a branch with a pull request open ran everything twice, side by side.)
 on:
   push:
+    branches: [main]
   pull_request:
 
 # A new push to the same branch cancels the run still going for the previous one.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -76,9 +79,25 @@ jobs:
         run: docker logs postgrest
 
   e2e:
-    name: Browser tests (kiosk, kitchen, board, API, failures)
+    # The same tests as ever, on four machines at once instead of one after another on one. Each
+    # group is whole suites that already have a test server to themselves (playwright.config.ts), so
+    # nothing that ran together before is split and nothing is dropped: a suite added to the config
+    # and not to a group below fails the "Every suite is in a group" step.
+    name: Browser tests (${{ matrix.name }})
     runs-on: ubuntu-24.04 # pinned: Playwright 1.56 has no browsers for ubuntu-latest (26.04)
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: kiosk and kitchen flow
+            projects: flow test-mode
+          - name: failures, clock, API
+            projects: robustness
+          - name: owner app and phones
+            projects: admin android iphone
+          - name: payments, a bad day, a whole day, a rush
+            projects: gateway instacollect badday day load
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -86,17 +105,38 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Every suite is in a group
+        run: |
+          have=$(npx playwright test --list --reporter=json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.log([...new Set(j.config.projects.map(p=>p.name))].sort().join(" "))})')
+          want=$(echo "flow test-mode robustness admin android iphone gateway instacollect badday day load" | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//')
+          echo "in the config: $have"; echo "in the groups: $want"
+          [ "$have" = "$want" ]
+        env:
+          CI: '1'
+      # the browsers are a 300 MB download: kept between runs, fetched again only when Playwright changes
+      - name: Playwright version
+        id: pw
+        run: echo "v=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ steps.pw.outputs.v }}
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       # WebKit is for the iPhone run of the owner app and the bill (tests/e2e/phones.spec.ts)
       - run: npx playwright install --with-deps chromium webkit
-      # Builds once, then runs three servers on the in-memory store (never the real database).
-      - run: npm run e2e
+      # Builds once, then runs the test servers on the in-memory store (never the real database).
+      - run: npm run e2e -- $(for p in ${{ matrix.projects }}; do printf -- '--project=%s ' "$p"; done)
         env:
           CI: '1'
       - name: Keep the report and traces when something fails
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ strategy.job-index }}
           path: |
             playwright-report/
             test-results/
