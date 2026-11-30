@@ -17,6 +17,7 @@ export interface InstaCollectConfig {
   key: string;
   salt: string;
   wireUrl: string;
+  timeoutMs?: number; // per call to Easebuzz; 8 s unless a caller with a customer waiting sets less
 }
 
 export function instaCollectConfig(env: Record<string, string | undefined> = process.env): InstaCollectConfig | null {
@@ -88,7 +89,7 @@ async function call(
       ...(body ? { 'Content-Type': 'application/json' } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(c.timeoutMs ?? 8000),
     cache: 'no-store',
   });
   const text = await r.text();

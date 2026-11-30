@@ -15,6 +15,7 @@ const byAccess = new Map(); // access key -> txnid
 const icOrders = new Map(); // InstaCollect: unique request number -> order
 let down = false;
 let icDown = false;
+let icDownFor = Infinity;
 let seq = 0;
 
 const body = (req) =>
@@ -143,12 +144,15 @@ createServer(async (req, res) => {
   }
   if (url.pathname === '/__ic/orders') return send(res, 200, [...icOrders.values()]);
   if (url.pathname === '/__ic/down') {
-    icDown = JSON.parse(raw || '{}').on !== false;
+    const b = JSON.parse(raw || '{}');
+    icDown = b.on !== false;
+    icDownFor = icDown && b.times ? Number(b.times) : Infinity; // { times: n }: only the next n requests fail
     return send(res, 200, { down: icDown });
   }
 
   // each product goes down by itself: the two suites share this server and run side by side
   const forIc = url.pathname.startsWith('/api/v1/insta-collect/');
+  if (forIc && icDown && --icDownFor < 0) icDown = false;
   if (forIc ? icDown : down) return send(res, 503, '<html>Service unavailable</html>', 'text/html');
 
   // ---- InstaCollect's own endpoints (wire.easebuzz.in) ----

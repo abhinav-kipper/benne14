@@ -2,7 +2,7 @@
 // whichever way the news arrived (Easebuzz's webhook, or our own status check while the QR is on
 // screen), and it always asks Easebuzz directly: a message alone is never trusted.
 import 'server-only';
-import { easebuzzConfig, fetchStatus, type PayState, type TxnStatus } from './easebuzz';
+import { EasebuzzError, easebuzzConfig, fetchStatus, type PayState, type TxnStatus } from './easebuzz';
 import { cancelCollect, fetchCollect, instaCollectConfig } from './instacollect';
 import { isPaid, type Order } from './orders';
 import { wantedPayments } from './server';
@@ -106,3 +106,12 @@ export async function closeQr(orderId: string): Promise<void> {
     console.error('Could not close an InstaCollect QR', e);
   }
 }
+
+// A QR could not be made. Worth asking once more? Not when Easebuzz understood and said no (wrong
+// keys, a bad request, a QR already closed): the same question gets the same answer. No answer at
+// all, or their server erroring, often passes within a second.
+export const passing = (e: unknown) =>
+  !(
+    e instanceof EasebuzzError &&
+    /: 4\d\d |answered 4\d\d|refused the payment|QR is (cancelled|dropped)/.test(e.message)
+  );

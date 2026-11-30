@@ -210,6 +210,11 @@ test('kiosk: if the gateway is down, UPI steps aside and the customer pays by ca
     const paid = (await (await request.get('/api/orders?view=today')).json())[0];
     expect(paid.id).not.toBe(first.id);
     expect(paid).toMatchObject({ payMethod: 'cash', status: 'new' }); // the counter said it was paid
+    // the owner is told at the first failure, with what to do about it
+    const sys = await (await request.get('/api/admin/system', { headers: H })).json();
+    const told = sys.problems.find((p: { key: string }) => p.key === 'upi-down');
+    expect(told).toMatchObject({ level: 'bad', text: 'UPI is not working on the kiosk' });
+    expect(told.hint).toContain('turn Cash on');
   } finally {
     await request.post(`${FAKE}/__down`, { data: { on: false } });
   }

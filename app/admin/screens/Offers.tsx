@@ -97,6 +97,15 @@ export function Offers(p: Ctx) {
                 <div>
                   <b>{title}</b>
                   <small>{sub}</small>
+                  {k === 'codes' && s.codes && !data.codes.some((c) => usable(c, data.today)) && (
+                    <small className="why" data-testid="codes-why">
+                      Not on the kiosk now:{' '}
+                      {data.codes.length ? 'every code has ended or is off' : 'there is no code yet'}.{' '}
+                      {data.codes.length
+                        ? 'Switch a code on, give an ended one a later last day, or make a new one.'
+                        : 'Make one below.'}
+                    </small>
+                  )}
                 </div>
                 <button
                   className={`sw ${s[k] ? '' : 'off'}`}
@@ -130,18 +139,26 @@ export function Offers(p: Ctx) {
                       {c.expiresOn
                         ? ` · ${expired ? 'ended' : 'until'} ${dayLabel(c.expiresOn, { day: 'numeric', month: 'short' })}`
                         : ''}
+                      {expired && c.active ? ' · tap to give it a later last day' : ''}
                     </small>
                   </button>
-                  <button
-                    className={`sw ${c.active ? '' : 'off'}`}
-                    role="switch"
-                    aria-checked={c.active}
-                    aria-label={`Code ${c.code}`}
-                    onClick={() => flipCode(c)}
-                    data-testid={`code-sw-${c.code}`}
-                  >
-                    <span className="swlbl">{c.active ? 'On' : 'Off'}</span>
-                  </button>
+                  {/* A code past its last day does nothing whatever its switch says: say "Ended", not "On". */}
+                  {expired && c.active ? (
+                    <button className="ended" onClick={() => setEdit(c)} data-testid={`code-ended-${c.code}`}>
+                      Ended
+                    </button>
+                  ) : (
+                    <button
+                      className={`sw ${c.active ? '' : 'off'}`}
+                      role="switch"
+                      aria-checked={c.active}
+                      aria-label={`Code ${c.code}`}
+                      onClick={() => flipCode(c)}
+                      data-testid={`code-sw-${c.code}`}
+                    >
+                      <span className="swlbl">{c.active ? 'On' : 'Off'}</span>
+                    </button>
+                  )}
                 </div>
               );
             })}

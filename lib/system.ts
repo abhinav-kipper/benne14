@@ -66,8 +66,23 @@ export interface SystemInput {
   testMode: boolean;
   payments: { at: string; subject: string; note?: string | null }[]; // payments flagged for a look
   ownerPinSet?: boolean; // does the owner app have its own PIN yet?
+  upiBackAt?: string | null; // when a QR was last made after UPI had failed (lib/system.ts upiState)
   fssaiFeePaidUpto?: string; // YYYY-MM-DD: the registration lapses if the yearly fee is not paid by then
 }
+
+// The server marks an error this way when the payment provider would not start a UPI payment, so
+// the owner hears "UPI is not working" at the first failure instead of "3 errors" at the third.
+export const UPI_DOWN = 'UPI could not start: ';
+// ...and notes the first QR made after such a failure, so the alert goes the moment UPI works again.
+export const UPI_UP = `${NOTE}UPI is working again`;
+// From the log, newest first: is UPI down right now, and has it just come back?
+export function upiState(log: Pick<ErrorEntry, 'at' | 'message'>[]): { downAt: string | null; backAt: string | null } {
+  const down = log.find((e) => e.message.startsWith(UPI_DOWN))?.at ?? null;
+  const up = log.find((e) => e.message === UPI_UP)?.at ?? null;
+  if (down && (!up || up < down)) return { downAt: down, backAt: null };
+  return { downAt: null, backAt: down && up ? up : null };
+}
+const UPI_DOWN_MS = 10 * 60_000; // the kiosk offers UPI again a minute after a failure; this outlasts a few tries
 
 // Everything that needs the owner's eye, worst first.
 export function problems(s: SystemInput): Problem[] {
@@ -103,7 +118,17 @@ export function problems(s: SystemInput): Problem[] {
         hint: 'Hold the logo on that screen for five seconds to restart it.',
       });
   }
-  const recent = s.errors.filter((e) => s.now - Date.parse(e.at) < 15 * 60_000);
+  // not once a QR has been made since (s.upiBackAt): then it is working, whatever happened a minute ago
+  const upi = s.errors.find((e) => e.message.startsWith(UPI_DOWN) && s.now - Date.parse(e.at) < UPI_DOWN_MS);
+  if (upi && !(s.upiBackAt && s.upiBackAt >= upi.at))
+    out.push({
+      key: 'upi-down',
+      level: 'bad',
+      text: 'UPI is not working on the kiosk',
+      hint: 'Customers are being sent to the counter. To keep taking orders: Offers → On the kiosk → turn Cash on, take the money at the counter, tap Paid on each order. Turn Cash off when UPI works again.',
+    });
+  // those are told above, once; they are not counted a second time here
+  const recent = s.errors.filter((e) => s.now - Date.parse(e.at) < 15 * 60_000 && !e.message.startsWith(UPI_DOWN));
   if (recent.length >= 3)
     out.push({
       key: 'errors',
