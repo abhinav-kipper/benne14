@@ -54,10 +54,20 @@ export async function callPayCheck<T>(url: string, init?: RequestInit & { timeou
 // What the answers themselves say about the connection, for the screen's own report: how far this
 // device's clock is from the server's, and how often the host answered with its "verify your
 // browser" challenge in place of the shop's server.
-export const net: { skewMs: number | null; challenged: number; lastChallenge: number } = {
+// `streak` counts challenged answers in a row and `since` is when that run began: a real answer of
+// any kind ends it. Screens read these to decide what to do about a challenge (lib/client/screen.ts).
+export const net: {
+  skewMs: number | null;
+  challenged: number;
+  lastChallenge: number;
+  streak: number;
+  since: number;
+} = {
   skewMs: null,
   challenged: 0,
   lastChallenge: 0,
+  streak: 0,
+  since: 0,
 };
 function listen(r: Response) {
   try {
@@ -67,6 +77,10 @@ function listen(r: Response) {
     if (r.headers.get('x-vercel-mitigated') || ((r.status === 403 || r.status === 429) && page)) {
       net.challenged++;
       net.lastChallenge = Date.now();
+      if (!net.streak++) net.since = net.lastChallenge;
+    } else {
+      net.streak = 0;
+      net.since = 0;
     }
   } catch {
     // a report about the connection must never be what breaks a request

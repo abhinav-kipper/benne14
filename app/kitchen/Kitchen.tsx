@@ -6,6 +6,7 @@ import {
   api,
   ApiError,
   useAutoReload,
+  useChallengeHeal,
   useAwake,
   useFreshIds,
   useHoldToReload,
@@ -50,8 +51,11 @@ export default function Kitchen() {
     return () => clearInterval(t);
   }, []);
 
-  useAutoReload(); // orders live on the server, so the kitchen can reload as soon as a new version is out
+  // Orders live on the server, so the kitchen can reload soon after a new version is out. Each of the
+  // shop's screens takes its own moment for that (lib/client/screen.ts): the kitchen goes first.
+  useAutoReload(true, [0, 20_000]);
   useNightlyReload();
+  useChallengeHeal(); // shut out by the host's browser check: reload and pass it
   useAwake();
   useWatch('kitchen');
   const holdLogo = useHoldToReload();

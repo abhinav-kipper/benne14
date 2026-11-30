@@ -264,6 +264,8 @@ test('kitchen reloads itself when a new version is deployed', async ({ page }) =
   let loads = 0;
   page.on('load', () => loads++);
   await page.route('**/api/version', (r) => r.fulfill({ json: { build: 'a-newer-build' } }), { times: 1 });
+  // each screen picks its own moment within a window, so they do not all reload together: here the earliest
+  await page.addInitScript(() => (Math.random = () => 0));
   await kitchen(page);
   await expect.poll(() => loads, { timeout: 15_000 }).toBe(2); // loaded, noticed the new build, reloaded once
   await expect(page.getByText('Ready at counter')).toBeVisible();
@@ -348,3 +350,69 @@ for (const [path, name, quietMax, quietMin] of [
       await expect.poll(() => collected, { timeout: 5000 }).toBeGreaterThan(before);
     }
   });
+
+// ---- The host's "verify your browser" check ----
+// What the host sends in place of the shop's answer while it is challenging an address.
+const challenge = {
+  status: 403,
+  contentType: 'text/html',
+  headers: { 'x-vercel-mitigated': 'challenge' },
+  body: '<html>Security Checkpoint</html>',
+};
+
+test('kitchen: shut out by the host’s browser check, it reloads itself once to pass it, and does not loop', async ({
+  page,
+}) => {
+  let loads = 0;
+  page.on('load', () => loads++);
+  const notes: string[] = [];
+  await page.route('**/api/log', async (r) => {
+    notes.push(r.request().postDataJSON().message);
+    await r.fulfill({ json: { ok: true } });
+  });
+  await kitchen(page);
+  await expect(page.getByText('Ready at counter')).toBeVisible();
+  expect(loads).toBe(1);
+  // every answer is now the host's page: after a few of those the screen loads itself afresh
+  await page.route('**/api/orders', (r) => r.fulfill(challenge));
+  await page.route('**/api/version', (r) => r.fulfill(challenge));
+  await expect.poll(() => loads, { timeout: 30_000 }).toBe(2);
+  // still challenged after that (a browser that did not pass): it must not reload again and again
+  await page.waitForTimeout(15_000);
+  expect(loads).toBe(2);
+  // the check lifts: the screen carries on by itself and says what it did
+  await page.unroute('**/api/orders');
+  await page.unroute('**/api/version');
+  await expect(page.getByText('Ready at counter')).toBeVisible();
+  await expect.poll(() => notes.some((n) => n.includes('reloaded itself to pass')), { timeout: 30_000 }).toBe(true);
+});
+
+test('TV: shut out by the host’s browser check, it stays on its page, asks rarely, and carries on when let back in', async ({
+  page,
+}) => {
+  let loads = 0;
+  page.on('load', () => loads++);
+  let asked = 0;
+  let shut = false;
+  await page.route('**/api/orders', async (r) => {
+    asked++;
+    if (shut) return r.fulfill(challenge);
+    await r.fulfill({
+      json: [{ id: '00000000-0000-4000-8000-000000000002', token: '902', status: 'new', lines: [], given: [] }],
+    });
+  });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/board');
+  await expect(page.getByTestId('board-prep-902')).toBeVisible();
+  shut = true;
+  await expect(page.getByText('reconnecting')).toBeVisible({ timeout: 20_000 });
+  // a TV's browser may not pass the check: a reload would put the host's error page on the wall
+  asked = 0;
+  await page.waitForTimeout(15_000);
+  expect(loads).toBe(1);
+  expect(asked).toBeLessThanOrEqual(2); // at the old pace it would have asked four times or more
+  await expect(page.getByTestId('board-prep-902')).toBeVisible(); // what it knew is still on screen
+  shut = false;
+  await expect(page.getByText('reconnecting')).toHaveCount(0, { timeout: 30_000 });
+  expect(loads).toBe(1);
+});

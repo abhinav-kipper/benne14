@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { BEAT_MS } from '../system';
 import { BUILD_ID } from '../version';
 import { net, timeLimit } from './http';
+import { HEALED } from './screen';
 import { usePoll } from './poll';
 
 const DEVICE_KEY = 'benne14.device';
@@ -157,6 +158,21 @@ export function useWatch(kind: 'kiosk' | 'kitchen' | 'board' | 'owner', screen =
   // once per page load: what this browser is
   useEffect(() => {
     const t = setTimeout(() => sendNote(kind, 'browser', browserDetails()), DETAILS_AFTER_MS);
+    // this load was the screen reloading itself to get past the host's check: say that it worked
+    try {
+      const healed = (JSON.parse(sessionStorage.getItem(HEALED) ?? '[]') as number[]).filter(
+        (x) => typeof x === 'number',
+      );
+      const last = healed[healed.length - 1];
+      if (last && Date.now() - last < 60_000)
+        sendNote(
+          kind,
+          'reloaded itself to pass the host’s check',
+          `shut out at ${new Date(last).toISOString()}, back ${Math.round((Date.now() - last) / 1000)} s later; ${healed.length} such reload(s) in this sitting`,
+        );
+    } catch {
+      // no storage: nothing to say
+    }
     return () => clearTimeout(t);
   }, [kind]);
   useEffect(() => {

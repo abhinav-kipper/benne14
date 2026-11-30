@@ -29,9 +29,10 @@ const paidOrder = async (r: APIRequestContext) => {
 // 3:58 in the morning, by the screen's own clock
 const BEFORE_FOUR = new Date(2026, 10, 17, 3, 58, 0);
 
-for (const [name, path, size] of [
-  ['kitchen', '/kitchen', { width: 1280, height: 800 }],
-  ['TV board', '/board', { width: 1920, height: 1080 }],
+// Each screen has its own minute past four, so the shop's screens never all load in the same second.
+for (const [name, path, size, minute] of [
+  ['kitchen', '/kitchen', { width: 1280, height: 800 }, 0],
+  ['TV board', '/board', { width: 1920, height: 1080 }, 10],
 ] as const)
   test(`${name}: restarts itself once in the small hours, and only once`, async ({ page }) => {
     let loads = 0;
@@ -44,6 +45,11 @@ for (const [name, path, size] of [
     await page.clock.runFor(90_000); // 3:59: not yet
     expect(loads).toBe(1);
     await page.clock.runFor(2 * 60_000); // just past four
+    if (minute) {
+      await page.waitForTimeout(300);
+      expect(loads).toBe(1); // not this screen's minute yet
+      await page.clock.runFor(minute * 60_000);
+    }
     await expect.poll(() => loads, { timeout: 15_000 }).toBe(2);
     await page.clock.runFor(40 * 60_000); // the rest of that hour: it does not keep restarting
     await page.waitForTimeout(500);
@@ -71,6 +77,7 @@ test('kiosk: a 4 am customer finishes their order before the kiosk restarts', as
   await page.clock.runFor(121_000);
   await page.clock.runFor(16_000);
   await page.clock.runFor(61_000);
+  await page.clock.runFor(3 * 60_000); // the kiosk's own minute is five past (the kitchen goes first)
   await expect.poll(() => loads, { timeout: 15_000 }).toBe(2);
   await expect(page.getByTestId('start')).toBeVisible();
 });

@@ -5,5 +5,13 @@ export { ApiError } from './http';
 export { api, newKey, type GatewayView } from './api';
 export { admin, type Report, type SystemReport } from './admin';
 export { usePoll, useLiveOrders, useTodayOrders, useCollected, useOrder, useOrderState, useFreshIds } from './poll';
-export { useAutoReload, chime, useServerUp, useAwake, useNightlyReload, useHoldToReload } from './screen';
+export {
+  useAutoReload,
+  chime,
+  useServerUp,
+  useAwake,
+  useNightlyReload,
+  useHoldToReload,
+  useChallengeHeal,
+} from './screen';
 export { reportError, useWatch, SCREEN_KEY, SCREEN_PATH } from './watch';

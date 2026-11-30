@@ -89,8 +89,12 @@ export default function Board() {
     .join();
   const done = useCollected(60_000, liveIds);
   const sound = useBoardSound(orders);
-  useAutoReload(); // nothing is typed on the TV, so it can reload the moment a new version is out
-  useNightlyReload();
+  // Nothing is typed on the TV, so it can reload by itself for a new version: last of the shop's
+  // screens, and never while the host is challenging it. A TV's browser may not pass that check (the
+  // shop's does not), and a reload would then leave the host's error page on the wall: it keeps
+  // showing what it has, says "reconnecting", and waits (no useChallengeHeal here, on purpose).
+  useAutoReload(true, [60_000, 180_000], true);
+  useNightlyReload(true, 10, true);
   const health = useBoardAwake(); // stays awake, and says how that is going with each "I'm here"
   useWatch('board', health);
   const holdLogo = useHoldToReload();
