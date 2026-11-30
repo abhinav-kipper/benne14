@@ -263,12 +263,6 @@
   font-size: 20px;
   color: var(--cream);
 }
-.adm .split.two {
-  margin-top: 0;
-}
-.adm .split.two .legend {
-  grid-template-columns: repeat(2, 1fr);
-}
 .adm .split .legend small {
   font-size: 12px;
   color: var(--cream-3);
@@ -398,7 +392,7 @@
   background: var(--s1);
   border: 1px solid var(--line);
   border-radius: 14px;
-  padding: 14px 12px 10px;
+  padding: 26px 12px 10px; /* room for the number above the tallest bar */
 }
 .adm .hours .bars {
   display: flex;
@@ -1052,18 +1046,71 @@
   font-size: 13px;
   padding-left: 12px;
 }
-/* dishes that sold nothing in the period: a quiet list under the table */
-.adm .quiet {
-  margin-top: 16px;
+/* a report section that opens and closes on its heading (Fold.tsx). The heading is a 48px button;
+   the section's own gaps shrink by what the button adds, so an open section sits where it always did. */
+.adm .sec.fold {
+  margin-top: 9px;
+}
+.adm .fold > .sec-h,
+.adm .fold > .quiet-h {
+  align-items: center;
+  margin-bottom: 0;
+  gap: 10px;
+}
+.adm .fold h2,
+.adm .fold h3 {
+  flex: 1;
+  min-width: 0;
+}
+.adm .fold-b {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  text-align: left;
+}
+.adm .fold-b svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--cream-3);
+  transform: rotate(-90deg);
+}
+.adm .fold.open > div > * > .fold-b svg {
+  transform: none;
+}
+.adm .fold-b small {
+  margin-left: auto;
+  font-family: var(--body);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: none;
+  color: var(--cream-3);
+  white-space: nowrap;
+}
+.adm .fold .split {
+  margin-top: 0;
+}
+.adm .split.two .legend {
+  grid-template-columns: repeat(2, 1fr);
+}
+/* dishes that sold nothing in the period: one quiet line under Dishes that opens to the list */
+.adm .sec.under {
+  margin-top: 0;
 }
 .adm .quiet-h {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 10px;
-  font-size: 14px;
-  padding-bottom: 6px;
   border-bottom: 1px solid var(--line);
+}
+.adm .quiet-h h3 {
+  font-size: 14px;
+  font-weight: 700;
 }
 .adm .quiet .row {
   display: flex;

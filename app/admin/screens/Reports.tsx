@@ -5,7 +5,8 @@ import { admin, ApiError } from '@/lib/client';
 import { useCatalog } from '@/components/Catalog';
 import { addDays, istDay } from '@/lib/orders';
 import { notSelling } from '@/lib/reports';
-import { Bar, Hours, Split, Types, dayLabel, inr, inr2, useReport, type Ctx } from './shared';
+import { Fold } from './Fold';
+import { Bar, Hours, Split, Types, dayLabel, hourLabel, inr, inr2, useReport, type Ctx } from './shared';
 
 type Range = 'day' | 'week' | 'month' | 'custom';
 function rangeFor(kind: Range, anchor: string, custom: { from: string; to: string }) {
@@ -36,7 +37,6 @@ export function Reports(p: Ctx) {
   const { from, to } = useMemo(() => rangeFor(kind, anchor, custom), [kind, anchor, custom]);
   const { r, err } = useReport(p, from, to);
   const [allDishes, setAllDishes] = useState(false);
-  const [allQuiet, setAllQuiet] = useState(false);
   const catalog = useCatalog();
   const [dl, setDl] = useState<string | null>(null);
   const s = r?.current,
@@ -80,6 +80,10 @@ export function Reports(p: Ctx) {
     );
   };
   const maxDay = Math.max(...(s?.days.map((d) => d.takings) ?? [0]), 0);
+  const peak = s?.hours.reduce<{ hour: number; orders: number } | null>(
+    (a, h) => (h.orders > (a?.orders ?? 0) ? h : a),
+    null,
+  );
   return (
     <section>
       <Bar />
@@ -144,20 +148,19 @@ export function Reports(p: Ctx) {
               </small>
             </div>
           </div>
-          <div className="sec">
+          <Fold id="pay" title="Payments">
             <Split s={s} />
-          </div>
-          <div className="sec">
-            <div className="sec-h">
-              <h2>Dine-in and takeaway</h2>
-            </div>
+          </Fold>
+          <Fold
+            id="types"
+            title="Dine-in and takeaway"
+            open={false}
+            summary={s.orders > 0 && `${Math.round((s.types.dine_in.orders / s.orders) * 100)}% dine-in`}
+          >
             <Types s={s} />
-          </div>
+          </Fold>
           {days > 1 && days <= 31 && (
-            <div className="sec days">
-              <div className="sec-h">
-                <h2>By day</h2>
-              </div>
+            <Fold id="days" title="By day" className="days">
               <div className="bars">
                 {s.days.map((d) => (
                   <i
@@ -175,17 +178,20 @@ export function Reports(p: Ctx) {
                   </span>
                 ))}
               </div>
-            </div>
+            </Fold>
           )}
-          <div className="sec">
-            <div className="sec-h">
-              <h2>Dishes</h2>
-              {s.dishes.length > 5 && (
+          <Fold
+            id="dishes"
+            title="Dishes"
+            summary={s.dishes.length > 0 && `${s.dishes.length} sold`}
+            right={
+              s.dishes.length > 5 && (
                 <button className="link" onClick={() => setAllDishes(!allDishes)}>
                   {allDishes ? 'Top 5' : `All ${s.dishes.length} →`}
                 </button>
-              )}
-            </div>
+              )
+            }
+          >
             {s.dishes.length === 0 ? (
               <div className="none">No orders in this period.</div>
             ) : (
@@ -223,37 +229,30 @@ export function Reports(p: Ctx) {
               </table>
             )}
             <div className="was">Amounts before GST.</div>
-            {s.dishes.length > 0 && quiet.length > 0 && (
-              <div className="quiet" data-testid="not-selling">
-                <div className="quiet-h">
-                  <b>
-                    {quiet.length} {quiet.length === 1 ? 'dish' : 'dishes'} did not sell in this period
-                  </b>
-                  {quiet.length > 4 && (
-                    <button className="link" onClick={() => setAllQuiet(!allQuiet)}>
-                      {allQuiet ? 'Show fewer' : 'Show all →'}
-                    </button>
-                  )}
+          </Fold>
+          {s.dishes.length > 0 && quiet.length > 0 && (
+            <div className="sec under">
+              <Fold
+                id="quiet"
+                small
+                open={false}
+                title={`${quiet.length} ${quiet.length === 1 ? 'dish' : 'dishes'} did not sell in this period`}
+              >
+                <div data-testid="not-selling">
+                  {quiet.map((i) => (
+                    <div className="row" key={i.id}>
+                      <span>{i.name}</span>
+                      <small>{inr(i.price)}</small>
+                    </div>
+                  ))}
                 </div>
-                {(allQuiet ? quiet : quiet.slice(0, 4)).map((i) => (
-                  <div className="row" key={i.id}>
-                    <span>{i.name}</span>
-                    <small>{inr(i.price)}</small>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="sec">
-            <div className="sec-h">
-              <h2>Busy hours</h2>
+              </Fold>
             </div>
+          )}
+          <Fold id="hours" title="Busy hours" summary={peak && `Busiest ${hourLabel(peak.hour)}`}>
             <Hours s={s} days={days} />
-          </div>
-          <div className="sec">
-            <div className="sec-h">
-              <h2>GST for the CA</h2>
-            </div>
+          </Fold>
+          <Fold id="gst" title="GST for the CA">
             <div className="gst" data-testid="gst">
               <div className="row">
                 <span>Taxable value</span>
@@ -286,7 +285,7 @@ export function Reports(p: Ctx) {
               {s.discounts.amount > 0 &&
                 ` Discount codes took off ${inr(s.discounts.amount)} on ${s.discounts.count} ${s.discounts.count === 1 ? 'order' : 'orders'} (already left out of these numbers).`}
             </div>
-          </div>
+          </Fold>
           <div className="dl">
             {(
               [

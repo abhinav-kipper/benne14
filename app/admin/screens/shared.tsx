@@ -5,7 +5,7 @@ import { admin, ApiError, usePoll, type Report } from '@/lib/client';
 import { useCatalog } from '@/components/Catalog';
 import { itemById, photoFor, placeholderOf } from '@/lib/menu';
 import type { OrderStatus } from '@/lib/orders';
-import type { Summary } from '@/lib/reports';
+import { billsNotListed, type Summary } from '@/lib/reports';
 
 export type Tab = 'today' | 'orders' | 'menu' | 'offers' | 'reports' | 'history' | 'system' | 'tech';
 export const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
@@ -22,7 +22,7 @@ export const dayLabel = (
   d: string,
   opts: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'short' },
 ) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-IN', { ...opts, timeZone: 'UTC' });
-const hourLabel = (h: number) => (h % 12 || 12) + (h < 12 ? ' am' : ' pm');
+export const hourLabel = (h: number) => (h % 12 || 12) + (h < 12 ? ' am' : ' pm');
 const hourTick = (h: number) => String(h % 12 || 12);
 
 export interface Ctx {
@@ -130,7 +130,7 @@ function HourDetail({ h, days }: { h: Summary['hours'][number]; days: number }) 
         <b>
           {hourLabel(h.hour)}–{hourLabel(h.hour + 1)}
         </b>
-        <span>
+        <span data-testid="hour-total">
           {h.orders} {h.orders === 1 ? 'order' : 'orders'} · {inr(h.takings)}
         </span>
       </div>
@@ -161,9 +161,9 @@ function HourDetail({ h, days }: { h: Summary['hours'][number]; days: number }) 
           </tbody>
         </table>
       )}
-      {h.orders > h.bills.length && (
-        <div className="was">
-          The latest {h.bills.length} of {h.orders} orders.
+      {billsNotListed(h) > 0 && (
+        <div className="was" data-testid="hour-more">
+          and {billsNotListed(h)} more
         </div>
       )}
     </div>
@@ -244,7 +244,7 @@ export function Types({ s }: { s: Summary }) {
           <div key={k} style={{ '--c': c } as React.CSSProperties}>
             <span>{k}</span>
             <b>{inr(v.takings)}</b>
-            <small>
+            <small data-testid={`types-${k === 'Dine-in' ? 'dine_in' : 'takeaway'}`}>
               {v.orders} {v.orders === 1 ? 'order' : 'orders'}
               {s.orders > 0 && ` · ${Math.round((v.orders / s.orders) * 100)}% of orders`}
             </small>

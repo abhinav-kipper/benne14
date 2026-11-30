@@ -105,7 +105,7 @@ export function summarize(all: Order[], fromDay: string, toDay: string): Summary
       orders: on.length,
       takings: on.reduce((a, o) => a + o.total, 0),
       bills: [...on]
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
         .slice(0, HOUR_BILLS)
         .map((o) => ({ token: o.token, day: o.tokenDay, at: o.createdAt, total: o.total, type: o.type })),
     };
@@ -147,6 +147,9 @@ export function previousPeriod(fromDay: string, toDay: string) {
   return { from: addDays(fromDay, -n), to: addDays(fromDay, -1) };
 }
 
+// How many of an hour's bills its list leaves out (the "and 7 more" under a very busy hour).
+export const billsNotListed = (h: { orders: number; bills: unknown[] }) => Math.max(0, h.orders - h.bills.length);
+
 // Dishes on the menu that sold nothing in a summary's period. Test-only dishes, hidden ones and
 // unpublished drafts are not on sale, so they are left out. In menu order.
 export function notSelling<T extends { id: string; testOnly?: boolean; hidden?: boolean; draft?: boolean }>(
@@ -164,12 +167,19 @@ export interface WeekAgo {
   takings: number;
   byNow: number | null; // null: no moment to compare at (the day asked about is over)
 }
+// Days are the shop's own (IST) days: an order belongs to its `tokenDay`, as everywhere else here.
+// "By this time" is the same moment exactly seven days earlier (India has no clock changes, so
+// that is the same time of day), compared as instants, not as text.
 export function weekAgo(orders: Order[], day: string, nowIso?: string): WeekAgo {
   const then = addDays(day, -7);
   const kept = orders.filter((o) => o.tokenDay === then && counts(o));
   const sum = (list: Order[]) => list.reduce((a, o) => a + o.total, 0);
-  const cut = nowIso ? new Date(Date.parse(nowIso) - 7 * 86_400_000).toISOString() : null;
-  return { day: then, takings: sum(kept), byNow: cut ? sum(kept.filter((o) => o.createdAt <= cut)) : null };
+  const cut = nowIso ? Date.parse(nowIso) - 7 * 86_400_000 : null;
+  return {
+    day: then,
+    takings: sum(kept),
+    byNow: cut === null ? null : sum(kept.filter((o) => Date.parse(o.createdAt) <= cut)),
+  };
 }
 
 // "₹420 more than last Monday by this time". Nothing to say when the shop took nothing that day
