@@ -5,7 +5,7 @@ import { admin, ApiError, usePoll, type Report } from '@/lib/client';
 import { useCatalog } from '@/components/Catalog';
 import { itemById, photoFor, placeholderOf } from '@/lib/menu';
 import type { OrderStatus } from '@/lib/orders';
-import type { Summary } from '@/lib/reports';
+import { billsNotListed, type Summary } from '@/lib/reports';
 
 export type Tab = 'today' | 'orders' | 'menu' | 'offers' | 'reports' | 'history' | 'system' | 'tech';
 export const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
@@ -22,7 +22,7 @@ export const dayLabel = (
   d: string,
   opts: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'short' },
 ) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-IN', { ...opts, timeZone: 'UTC' });
-const hourLabel = (h: number) => (h % 12 || 12) + (h < 12 ? ' am' : ' pm');
+export const hourLabel = (h: number) => (h % 12 || 12) + (h < 12 ? ' am' : ' pm');
 const hourTick = (h: number) => String(h % 12 || 12);
 
 export interface Ctx {
@@ -122,27 +122,87 @@ export function DishRow({ d, max }: { d: Summary['dishes'][number]; max: number 
   );
 }
 
-export function Hours({ s, days }: { s: Summary; days: number }) {
+// What one hour did, under the chart: its orders and takings, then the bills themselves.
+function HourDetail({ h, days }: { h: Summary['hours'][number]; days: number }) {
+  return (
+    <div className="hour" data-testid="hour-detail">
+      <div className="hour-h">
+        <b>
+          {hourLabel(h.hour)}–{hourLabel(h.hour + 1)}
+        </b>
+        <span data-testid="hour-total">
+          {h.orders} {h.orders === 1 ? 'order' : 'orders'} · {inr(h.takings)}
+        </span>
+      </div>
+      {h.orders === 0 ? (
+        <div className="none">No orders in this hour.</div>
+      ) : (
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Order</th>
+              <th>Time</th>
+              <th>Type</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {h.bills.map((b) => (
+              <tr key={b.day + b.token}>
+                <td>{b.token}</td>
+                <td>
+                  {days > 1 ? `${dayLabel(b.day, { day: 'numeric', month: 'short' })}, ` : ''}
+                  {time(b.at)}
+                </td>
+                <td>{b.type === 'dine_in' ? 'Dine-in' : 'Takeaway'}</td>
+                <td>{inr(b.total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {billsNotListed(h) > 0 && (
+        <div className="was" data-testid="hour-more">
+          and {billsNotListed(h)} more
+        </div>
+      )}
+    </div>
+  );
+}
+
+// `now`: the hour that is still running (Today only), so its low bar is not read as a quiet hour.
+export function Hours({ s, days, now }: { s: Summary; days: number; now?: number }) {
+  const [picked, setPicked] = useState<number | null>(null);
   const vals = s.hours.map((h) => h.orders / days);
   const max = Math.max(...vals, 0);
   const peak = max > 0 ? s.hours[vals.indexOf(max)] : null;
   const fmt = (v: number) => (days > 1 ? v.toFixed(v < 10 ? 1 : 0) : String(v));
+  const sel = s.hours.find((h) => h.hour === picked);
   return (
     <div className="hours" data-testid="hours">
       <div className="bars">
         {s.hours.map((h, i) => (
-          <i
+          <button
             key={h.hour}
-            className={peak && h.hour === peak.hour ? 'peak' : ''}
-            style={{ height: `${max ? (vals[i] / max) * 100 : 0}%` }}
+            onClick={() => setPicked(picked === h.hour ? null : h.hour)}
+            aria-pressed={picked === h.hour}
+            aria-label={`${hourLabel(h.hour)}, ${h.orders} ${h.orders === 1 ? 'order' : 'orders'}`}
+            data-testid={`hour-${h.hour}`}
           >
-            {peak && h.hour === peak.hour && <b>{fmt(vals[i])}</b>}
-          </i>
+            <i
+              className={picked === h.hour ? 'on' : peak && h.hour === peak.hour ? 'peak' : ''}
+              style={{ height: `${max ? (vals[i] / max) * 100 : 0}%` }}
+            >
+              {peak && h.hour === peak.hour && <b>{fmt(vals[i])}</b>}
+            </i>
+          </button>
         ))}
       </div>
       <div className="axis">
         {s.hours.map((h) => (
-          <span key={h.hour}>{hourTick(h.hour)}</span>
+          <span key={h.hour} className={h.hour === now ? 'now' : ''}>
+            {h.hour === now ? 'now' : hourTick(h.hour)}
+          </span>
         ))}
       </div>
       <div className="note">
@@ -152,11 +212,44 @@ export function Hours({ s, days }: { s: Summary; days: number }) {
             <b>
               {hourLabel(peak.hour)}–{hourLabel(peak.hour + 1)}
             </b>
-            {days > 1 ? '' : `, ${peak.orders} orders`}.
+            {days > 1 ? '' : `, ${peak.orders} orders`}. Tap an hour to see its orders.
           </>
         ) : (
           'No orders yet.'
         )}
+      </div>
+      {sel && <HourDetail h={sel} days={days} />}
+    </div>
+  );
+}
+
+// Dine-in against takeaway, drawn like the payment split: the bar is rupees, the legend adds the orders.
+export function Types({ s }: { s: Summary }) {
+  const t = s.types.dine_in.takings + s.types.takeaway.takings;
+  const parts = [
+    ['Dine-in', s.types.dine_in, 'var(--cream)'],
+    ['Takeaway', s.types.takeaway, 'var(--benne)'],
+  ] as const;
+  return (
+    <div className="split two" data-testid="types">
+      <div className="track">
+        {t > 0 ? (
+          parts.map(([k, v, c]) => <i key={k} style={{ flex: v.takings, background: c }} />)
+        ) : (
+          <i style={{ flex: 1, background: 'var(--s2)' }} />
+        )}
+      </div>
+      <div className="legend">
+        {parts.map(([k, v, c]) => (
+          <div key={k} style={{ '--c': c } as React.CSSProperties}>
+            <span>{k}</span>
+            <b>{inr(v.takings)}</b>
+            <small data-testid={`types-${k === 'Dine-in' ? 'dine_in' : 'takeaway'}`}>
+              {v.orders} {v.orders === 1 ? 'order' : 'orders'}
+              {s.orders > 0 && ` · ${Math.round((v.orders / s.orders) * 100)}% of orders`}
+            </small>
+          </div>
+        ))}
       </div>
     </div>
   );

@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { billsCsv, dishesCsv, gstCsv, previousPeriod, summarize, payRefOf } from '@/lib/reports';
+import {
+  billsCsv,
+  billsNotListed,
+  dishesCsv,
+  gstCsv,
+  HOUR_BILLS,
+  notSelling,
+  previousPeriod,
+  summarize,
+  payRefOf,
+  weekAgo,
+  weekAgoLine,
+} from '@/lib/reports';
 import { priceOrder } from '@/lib/pricing';
 import type { Order, OrderStatus, PayMethod } from '@/lib/orders';
 
@@ -159,5 +171,153 @@ describe('owner reports', () => {
     });
     const row = billsCsv([evil]).trim().split('\r\n')[1];
     expect(row).toContain(`"'=HYPERLINK(""http://x"",""click""), ""quoted"""`);
+  });
+
+  it('each busy hour carries its takings and its bills, by the same rule as the totals', () => {
+    const at8 = s.hours.find((h) => h.hour === 8)!;
+    expect(at8.takings).toBe(491 + 51);
+    expect(at8.bills.map((b) => b.total)).toEqual([51, 491]); // latest first
+    expect(at8.bills[1]).toEqual({
+      token: orders[0].token,
+      day,
+      at: orders[0].createdAt,
+      total: 491,
+      type: 'takeaway',
+    });
+    const at9 = s.hours.find((h) => h.hour === 9)!; // one paid; the refund, the cancelled and the unpaid are left out
+    expect(at9).toMatchObject({ orders: 1, takings: 51 });
+    expect(at9.bills).toHaveLength(1);
+    expect(s.hours.find((h) => h.hour === 10)).toMatchObject({ orders: 0, takings: 0, bills: [] });
+    expect(s.hours.reduce((a, h) => a + h.takings, 0)).toBe(s.takings);
+    expect(s.hours.every((h) => Number.isInteger(h.takings))).toBe(true);
+  });
+
+  it('a very busy hour lists only its latest bills, but still counts them all', () => {
+    const many = Array.from({ length: HOUR_BILLS + 5 }, (_, i) =>
+      order(day, `12:${String(i).padStart(2, '0')}`, 'handed_over', 'upi', tea),
+    );
+    const noon = summarize(many, day, day).hours.find((h) => h.hour === 12)!;
+    expect(noon.orders).toBe(HOUR_BILLS + 5);
+    expect(noon.takings).toBe(51 * (HOUR_BILLS + 5));
+    expect(noon.bills).toHaveLength(HOUR_BILLS);
+    expect(noon.bills[0].token).toBe(many.at(-1)!.token);
+    expect(billsNotListed(noon)).toBe(5); // "and 5 more" under the list
+    expect(billsNotListed(s.hours[0])).toBe(0);
+    expect(billsNotListed({ orders: 0, bills: [] })).toBe(0);
+  });
+
+  it('splits orders and takings into dine-in and takeaway, adding up to the totals', () => {
+    const mixed = [
+      order(day, '10:00', 'handed_over', 'upi', dosa, { type: 'dine_in' }),
+      order(day, '10:05', 'ready', 'cash', tea, { type: 'dine_in' }),
+      order(day, '10:10', 'new', 'upi', tea),
+      order(day, '10:15', 'cancelled', 'upi', dosa, { type: 'dine_in' }), // never paid
+      order(day, '10:20', 'handed_over', 'upi', dosa, { refundedAt: '2026-11-13T06:00:00Z' }), // refunded
+    ];
+    const m = summarize(mixed, day, day);
+    expect(m.types).toEqual({ dine_in: { orders: 2, takings: 542 }, takeaway: { orders: 1, takings: 51 } });
+    expect(m.types.dine_in.orders + m.types.takeaway.orders).toBe(m.orders);
+    expect(m.types.dine_in.takings + m.types.takeaway.takings).toBe(m.takings);
+    expect(summarize([], day, day).types).toEqual({
+      dine_in: { orders: 0, takings: 0 },
+      takeaway: { orders: 0, takings: 0 },
+    });
+  });
+
+  it('names the dishes on the menu that did not sell, leaving out what is not on sale', () => {
+    const menu = [
+      { id: 'masala-dosa', name: 'Masala Dosa' },
+      { id: 'plain-dosa', name: 'Plain Dosa' },
+      { id: 'masala-tea', name: 'Masala Tea' },
+      { id: 'test-1', name: 'Test', testOnly: true },
+      { id: 'c-abc123', name: 'Old special', hidden: true },
+      { id: 'c-def456', name: 'Not out yet', draft: true },
+      { id: 'filter-coffee', name: 'Filter Coffee' },
+    ];
+    expect(notSelling(s.dishes, menu).map((i) => i.id)).toEqual(['plain-dosa', 'filter-coffee']); // menu order
+    expect(notSelling([], menu)).toHaveLength(4);
+    expect(notSelling(s.dishes, [])).toEqual([]);
+  });
+
+  it('compares today with the same weekday a week ago, up to the same time of day', () => {
+    const friday = '2026-11-20'; // a week after `day`
+    const w = weekAgo(orders, friday, '2026-11-20T03:35:00.000Z'); // 09:05 IST
+    expect(w).toEqual({ day, takings: 644, byNow: 491 + 51 }); // only the two bills before 09:05 that day
+    expect(weekAgo(orders, friday, '2026-11-20T02:00:00.000Z').byNow).toBe(0); // 07:30: nothing sold yet
+    expect(weekAgo(orders, friday)).toEqual({ day, takings: 644, byNow: null }); // a past day: the whole day
+    expect(weekAgo(orders, '2026-11-21').takings).toBe(0); // only that one day is looked at
+  });
+
+  it('says the comparison in words, and says nothing when last week has no takings', () => {
+    const w = { day, takings: 644, byNow: 542 };
+    expect(weekAgoLine(962, w)).toEqual({ text: '₹420 more than last Friday by this time', down: false });
+    expect(weekAgoLine(500, w)).toEqual({ text: '₹42 less than last Friday by this time', down: true });
+    expect(weekAgoLine(542, w)).toEqual({ text: 'Same as last Friday by this time', down: false });
+    expect(weekAgoLine(1000, { ...w, byNow: null })).toEqual({ text: '₹356 more than last Friday', down: false });
+    expect(weekAgoLine(125000, { ...w, byNow: 0 })?.text).toBe('₹1,25,000 more than last Friday by this time');
+    expect(weekAgoLine(500, { day, takings: 0, byNow: 0 })).toBeNull();
+  });
+
+  it('hours and order types each add up exactly to the totals; unpaid, cancelled and refunded orders are in neither', () => {
+    const mixed = [
+      ...orders, // paid, refunded, cancelled, QR open, cash not confirmed, one after hours
+      order(day, '12:10', 'handed_over', 'upi', dosa, { type: 'dine_in' }),
+      order(day, '12:20', 'cancelled', 'upi', dosa, { type: 'dine_in' }),
+      order(day, '12:30', 'ready', 'card', tea, { type: 'dine_in', refundedAt: '2026-11-13T08:00:00Z' }),
+      order(day, '12:40', 'awaiting_cash', 'cash', tea, { type: 'dine_in' }),
+    ];
+    const m = summarize(mixed, day, day);
+    const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+    expect(m.takings).toBe(644 + 491);
+    expect(sum(m.hours.map((h) => h.takings))).toBe(m.takings);
+    expect(sum(m.hours.map((h) => h.orders))).toBe(m.orders);
+    expect(m.types.dine_in.takings + m.types.takeaway.takings).toBe(m.takings);
+    expect(m.types.dine_in.orders + m.types.takeaway.orders).toBe(m.orders);
+    expect(m.types.dine_in).toEqual({ orders: 1, takings: 491 });
+    // an hour's list holds only orders that count as takings
+    const listed = m.hours.flatMap((h) => h.bills.map((b) => b.token));
+    const counted = mixed.filter(
+      (o) => !['cancelled', 'pending_payment', 'awaiting_cash'].includes(o.status) && !o.refundedAt,
+    );
+    expect(listed.sort()).toEqual(counted.map((o) => o.token).sort());
+    expect(m.hours.find((h) => h.hour === 12)!.bills).toHaveLength(1);
+    for (const h of m.hours) {
+      expect(Number.isInteger(h.takings)).toBe(true);
+      expect(sum(h.bills.map((b) => b.total))).toBe(h.takings);
+      expect(h.bills.every((b) => Number.isInteger(b.total))).toBe(true);
+    }
+    expect(Number.isInteger(m.types.dine_in.takings) && Number.isInteger(m.types.takeaway.takings)).toBe(true);
+  });
+
+  it('a week ago is an IST day: around midnight only that day, and only up to the same IST time', () => {
+    const last = '2026-11-13',
+      now = '2026-11-20';
+    const around = [
+      order('2026-11-12', '23:55', 'handed_over', 'upi', dosa), // the evening before: another day
+      order(last, '00:05', 'handed_over', 'upi', tea), // just after midnight IST (18:35 UTC the day before)
+      order(last, '23:50', 'handed_over', 'upi', tea),
+      order('2026-11-14', '00:02', 'handed_over', 'upi', dosa), // the next day
+    ];
+    const istNow = (hhmm: string) => new Date(Date.parse(`${now}T${hhmm}:00+05:30`)).toISOString();
+    expect(weekAgo(around, now, istNow('00:01'))).toEqual({ day: last, takings: 102, byNow: 0 });
+    expect(weekAgo(around, now, istNow('00:10')).byNow).toBe(51);
+    expect(weekAgo(around, now, istNow('23:59')).byNow).toBe(102);
+    // the database may write the same instant with an offset and no "Z": still the same moment
+    const offset = around.map((o) => ({ ...o, createdAt: o.createdAt.replace('.000Z', '+00:00') }));
+    expect(weekAgo(offset, now, istNow('00:10')).byNow).toBe(51);
+    // refunded and unpaid orders that day are not takings there either
+    const void2 = [
+      order(last, '10:00', 'handed_over', 'upi', dosa, { refundedAt: '2026-11-13T06:00:00Z' }),
+      order(last, '10:05', 'cancelled', 'upi', dosa),
+      order(last, '10:10', 'awaiting_cash', 'cash', dosa),
+    ];
+    expect(weekAgo(void2, now, istNow('12:00'))).toEqual({ day: last, takings: 0, byNow: 0 });
+  });
+
+  it('a week-ago day with no orders gives zeros, and no line on the slip', () => {
+    const w = weekAgo([], '2026-11-20', '2026-11-20T10:00:00.000Z');
+    expect(w).toEqual({ day: '2026-11-13', takings: 0, byNow: 0 });
+    expect(weekAgoLine(900, w)).toBeNull();
+    expect(weekAgoLine(900, weekAgo([], '2026-11-20'))).toBeNull();
   });
 });

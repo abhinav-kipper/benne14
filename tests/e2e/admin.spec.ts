@@ -2061,3 +2061,128 @@ test('a screen tells the owner app what browser it is, and that is never counted
   expect(sys.errors.some((e) => e.message.startsWith('NOTE'))).toBe(false);
   expect(sys.problems.some((p) => /NOTE/.test(p.text))).toBe(false);
 });
+
+// ---- Owner app insights: busy hours that open, and the Reports sections that fold ----
+const paidOrder = async (r: APIRequestContext, type: 'dine_in' | 'takeaway', itemId: string) => {
+  const o = await (
+    await r.post('/api/orders', {
+      data: {
+        key: `ins-${Date.now()}-${k++}`,
+        type,
+        name: null,
+        payMethod: 'cash',
+        lines: [{ itemId, qty: 1, choices: {}, notes: [] }],
+      },
+    })
+  ).json();
+  expect(o.id, JSON.stringify(o)).toBeTruthy();
+  expect((await r.post(`/api/orders/${o.id}/status`, { data: { to: 'new' }, headers: H })).ok()).toBe(true);
+  return o as { id: string; token: string; total: number; createdAt: string; lines: { name: string }[] };
+};
+const rupees = (n: number) => '₹' + n.toLocaleString('en-IN');
+
+test('today: tapping a busy hour shows its orders and takings, tapping again puts them away', async ({
+  page,
+  request,
+}) => {
+  const o = await paidOrder(request, 'dine_in', 'masala-tea');
+  const hour = new Date(Date.parse(o.createdAt) + 5.5 * 3600_000).getUTCHours();
+  const s = await today(request);
+  const h = (s.hours as { hour: number; orders: number; takings: number }[]).find((x) => x.hour === hour)!;
+  expect(h.orders).toBeGreaterThan(0);
+  await owner(page);
+  const bar = page.getByTestId(`hour-${hour}`);
+  await bar.scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('hour-detail')).toHaveCount(0);
+  await bar.click();
+  await expect(bar).toHaveAttribute('aria-pressed', 'true');
+  const detail = page.getByTestId('hour-detail');
+  await expect(detail).toBeVisible();
+  // the hour's own numbers (an order from another test may land while we look: take what the page shows now)
+  await expect(page.getByTestId('hour-total')).toContainText(/\d+ orders? · ₹/);
+  await expect(page.getByTestId('hour-total')).toContainText(new RegExp(`^(${h.orders}|${h.orders + 1}) orders?`));
+  const row = detail
+    .locator('tbody tr')
+    .filter({ hasText: rupees(o.total) })
+    .filter({ hasText: 'Dine-in' });
+  await expect(row.first()).toBeVisible(); // the order just made is the latest, so it is in the list
+  await expect(detail.locator('tbody tr').first().locator('td').first()).toHaveText(o.token);
+  await bar.click();
+  await expect(page.getByTestId('hour-detail')).toHaveCount(0);
+  await expect(bar).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('reports: dine-in and takeaway starts closed, opens on a tap with the right counts, and stays open', async ({
+  page,
+  request,
+}) => {
+  const day = (n: number) => new Date(Date.now() + 5.5 * 3600_000 + n * 86_400_000).toISOString().slice(0, 10);
+  const week = async () =>
+    (await (await request.get(`/api/admin/report?from=${day(-6)}&to=${day(0)}`, { headers: H })).json()).current as {
+      orders: number;
+      takings: number;
+      types: Record<'dine_in' | 'takeaway', { orders: number; takings: number }>;
+    };
+  const before = await week();
+  const a = await paidOrder(request, 'dine_in', 'masala-tea');
+  const b = await paidOrder(request, 'takeaway', 'masala-tea');
+  const s = await week();
+  expect(s.types.dine_in.orders).toBe(before.types.dine_in.orders + 1);
+  expect(s.types.takeaway.orders).toBe(before.types.takeaway.orders + 1);
+  expect(s.types.dine_in.takings).toBe(before.types.dine_in.takings + a.total);
+  expect(s.types.takeaway.takings).toBe(before.types.takeaway.takings + b.total);
+  expect(s.types.dine_in.orders + s.types.takeaway.orders).toBe(s.orders);
+  expect(s.types.dine_in.takings + s.types.takeaway.takings).toBe(s.takings);
+
+  await owner(page);
+  await page.getByTestId('tab-reports').click();
+  await expect(page.getByTestId('gst')).toContainText('Taxable value'); // what was always there starts open
+  const head = page.getByTestId('fold-types');
+  await expect(head).toHaveAttribute('aria-expanded', 'false');
+  await expect(head).toContainText('% dine-in');
+  await expect(page.getByTestId('types')).toHaveCount(0);
+  await head.click();
+  await expect(head).toHaveAttribute('aria-expanded', 'true');
+  const words = (n: number) => `${n} ${n === 1 ? 'order' : 'orders'}`;
+  await expect(page.getByTestId('types-dine_in')).toContainText(words(s.types.dine_in.orders));
+  await expect(page.getByTestId('types-takeaway')).toContainText(words(s.types.takeaway.orders));
+  await expect(page.getByTestId('types')).toContainText(rupees(s.types.dine_in.takings));
+  await expect(page.getByTestId('types')).toContainText(rupees(s.types.takeaway.takings));
+  expect((await head.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+
+  await page.reload();
+  await page.getByTestId('tab-reports').click();
+  await expect(page.getByTestId('fold-types')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('types')).toBeVisible();
+  // and a section that was open can be put away, and stays away
+  await page.getByTestId('fold-gst').click();
+  await expect(page.getByTestId('gst')).toHaveCount(0);
+  await page.reload();
+  await page.getByTestId('tab-reports').click();
+  await expect(page.getByTestId('fold-gst')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('gst')).toHaveCount(0);
+  await expect(page.getByTestId('dishes')).toBeVisible();
+});
+
+test('reports: the dishes that did not sell open from one line, and a dish that sold is not among them', async ({
+  page,
+  request,
+}) => {
+  const sold = (await paidOrder(request, 'takeaway', 'masala-tea')).lines[0].name; // whatever the owner calls it now
+  await owner(page);
+  await page.getByTestId('tab-reports').click();
+  await page.getByTestId('range-day').click(); // today only: fewer dishes have sold, so the list is not empty
+  await expect(page.getByTestId('dishes')).toBeVisible();
+  const head = page.getByTestId('fold-quiet');
+  await expect(head).toHaveAttribute('aria-expanded', 'false');
+  await expect(head).toContainText(/^\d+ dish(es)? did not sell in this period$/);
+  await expect(page.getByTestId('not-selling')).toHaveCount(0);
+  await head.click();
+  const list = page.getByTestId('not-selling');
+  await expect(list).toBeVisible();
+  const n = Number((await head.innerText()).match(/^\d+/)![0]);
+  await expect(list.locator('.row')).toHaveCount(n);
+  expect(await list.locator('.row span').allInnerTexts()).not.toContain(sold);
+  await head.click();
+  await expect(page.getByTestId('not-selling')).toHaveCount(0);
+});

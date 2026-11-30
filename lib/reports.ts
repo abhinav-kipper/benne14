@@ -2,7 +2,17 @@
 // reports). Pure functions: the API passes in the orders for a range of IST days.
 import type { Customer } from './discounts';
 import { packagingOf } from './pricing';
-import { addDays, counts, daysBetween, isPaid, istDay, istHour, type Order, type PayMethod } from './orders';
+import {
+  addDays,
+  counts,
+  daysBetween,
+  isPaid,
+  istDay,
+  istHour,
+  type Order,
+  type OrderType,
+  type PayMethod,
+} from './orders';
 
 export { counts }; // the one rule for what counts as takings lives in lib/orders.ts
 import { SHOP } from './shop';
@@ -14,6 +24,16 @@ export interface DishRow {
   amount: number;
 }
 
+// One bill in an hour's list on the busy-hours chart: just enough to recognise the order.
+export interface HourBill {
+  token: string;
+  day: string;
+  at: string;
+  total: number;
+  type: OrderType;
+}
+export const HOUR_BILLS = 20; // an hour lists its latest bills up to this many; `orders` is the full count
+
 export interface Summary {
   takings: number; // paid, not refunded, whole rupees (bills are whole rupees)
   orders: number;
@@ -21,10 +41,12 @@ export interface Summary {
   refunds: { count: number; amount: number };
   discounts: { count: number; amount: number }; // given through codes, already taken off the takings
   split: Record<PayMethod, number>;
+  types: Record<OrderType, { orders: number; takings: number }>; // dine-in and takeaway; they add up to the totals
   dishes: DishRow[]; // by quantity, then amount
   extras: { qty: number; amount: number };
   packaging: { qty: number; amount: number }; // takeaway packaging charged: items packed, rupees before GST
-  hours: { hour: number; orders: number }[]; // shop hours, stretched to any order outside them
+  // shop hours, stretched to any order outside them; takings and bills follow the same counts() rule
+  hours: { hour: number; orders: number; takings: number; bills: HourBill[] }[];
   days: { day: string; takings: number; orders: number }[]; // every day in the range, empty ones too
   gst: { taxable: number; cgst: number; sgst: number; roundOff: number; total: number }; // the four add up to total
 }
@@ -60,15 +82,34 @@ export function summarize(all: Order[], fromDay: string, toDay: string): Summary
         }
     }
 
-  const byHour = new Map<number, number>();
-  for (const o of kept) byHour.set(istHour(o.createdAt), (byHour.get(istHour(o.createdAt)) ?? 0) + 1);
+  const types: Summary['types'] = { dine_in: { orders: 0, takings: 0 }, takeaway: { orders: 0, takings: 0 } };
+  for (const o of kept) {
+    const t = o.type === 'dine_in' ? 'dine_in' : 'takeaway'; // an order with no type must not break the report
+    types[t].orders += 1;
+    types[t].takings += o.total;
+  }
+
+  const byHour = new Map<number, Order[]>();
+  for (const o of kept) {
+    const h = istHour(o.createdAt);
+    byHour.set(h, byHour.get(h) ?? []);
+    byHour.get(h)!.push(o);
+  }
   const seen = [...byHour.keys()];
   const first = Math.min(SHOP.hours.open, ...seen);
   const last = Math.max(SHOP.hours.close - 1, ...seen);
-  const hours = Array.from({ length: last - first + 1 }, (_, i) => ({
-    hour: first + i,
-    orders: byHour.get(first + i) ?? 0,
-  }));
+  const hours = Array.from({ length: last - first + 1 }, (_, i) => {
+    const on = byHour.get(first + i) ?? [];
+    return {
+      hour: first + i,
+      orders: on.length,
+      takings: on.reduce((a, o) => a + o.total, 0),
+      bills: [...on]
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+        .slice(0, HOUR_BILLS)
+        .map((o) => ({ token: o.token, day: o.tokenDay, at: o.createdAt, total: o.total, type: o.type })),
+    };
+  });
 
   const n = daysBetween(fromDay, toDay);
   const days = Array.from({ length: Math.max(0, n) }, (_, i) => {
@@ -84,6 +125,7 @@ export function summarize(all: Order[], fromDay: string, toDay: string): Summary
     refunds: { count: refunded.length, amount: refunded.reduce((a, o) => a + (o.refundAmount ?? o.total), 0) },
     discounts: { count: kept.filter((o) => o.savings > 0).length, amount: kept.reduce((a, o) => a + o.savings, 0) },
     split,
+    types,
     dishes: [...dishes.values()].sort((a, b) => b.qty - a.qty || b.amount - a.amount),
     extras,
     packaging,
@@ -103,6 +145,55 @@ export function summarize(all: Order[], fromDay: string, toDay: string): Summary
 export function previousPeriod(fromDay: string, toDay: string) {
   const n = daysBetween(fromDay, toDay);
   return { from: addDays(fromDay, -n), to: addDays(fromDay, -1) };
+}
+
+// How many of an hour's bills its list leaves out (the "and 7 more" under a very busy hour).
+export const billsNotListed = (h: { orders: number; bills: unknown[] }) => Math.max(0, h.orders - h.bills.length);
+
+// Dishes on the menu that sold nothing in a summary's period. Test-only dishes, hidden ones and
+// unpublished drafts are not on sale, so they are left out. In menu order.
+export function notSelling<T extends { id: string; testOnly?: boolean; hidden?: boolean; draft?: boolean }>(
+  dishes: DishRow[],
+  items: T[],
+): T[] {
+  const sold = new Set(dishes.filter((d) => d.qty > 0).map((d) => d.itemId));
+  return items.filter((i) => !i.testOnly && !i.hidden && !i.draft && !sold.has(i.id));
+}
+
+// The same weekday a week before a day: what it took in all, and (when asked for a moment in that
+// day) what it had taken by then, so today at 1 pm is compared with last week at 1 pm.
+export interface WeekAgo {
+  day: string;
+  takings: number;
+  byNow: number | null; // null: no moment to compare at (the day asked about is over)
+}
+// Days are the shop's own (IST) days: an order belongs to its `tokenDay`, as everywhere else here.
+// "By this time" is the same moment exactly seven days earlier (India has no clock changes, so
+// that is the same time of day), compared as instants, not as text.
+export function weekAgo(orders: Order[], day: string, nowIso?: string): WeekAgo {
+  const then = addDays(day, -7);
+  const kept = orders.filter((o) => o.tokenDay === then && counts(o));
+  const sum = (list: Order[]) => list.reduce((a, o) => a + o.total, 0);
+  const cut = nowIso ? Date.parse(nowIso) - 7 * 86_400_000 : null;
+  return {
+    day: then,
+    takings: sum(kept),
+    byNow: cut === null ? null : sum(kept.filter((o) => Date.parse(o.createdAt) <= cut)),
+  };
+}
+
+// "₹420 more than last Monday by this time". Nothing to say when the shop took nothing that day
+// (closed, or before it opened for business): a comparison with zero tells the owner nothing.
+export function weekAgoLine(takings: number, w: WeekAgo): { text: string; down: boolean } | null {
+  if (w.takings <= 0) return null;
+  const weekday = new Date(w.day + 'T12:00:00Z').toLocaleDateString('en-IN', { weekday: 'long', timeZone: 'UTC' });
+  const than = `last ${weekday}${w.byNow === null ? '' : ' by this time'}`;
+  const diff = takings - (w.byNow ?? w.takings);
+  if (diff === 0) return { text: `Same as ${than}`, down: false };
+  return {
+    text: `₹${Math.abs(diff).toLocaleString('en-IN')} ${diff > 0 ? 'more' : 'less'} than ${than}`,
+    down: diff < 0,
+  };
 }
 
 // ---------- CSV for the CA ----------
