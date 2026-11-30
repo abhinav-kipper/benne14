@@ -14,6 +14,8 @@ import { ApiError } from './http';
 const MAX_BACKOFF_MS = 4000;
 // Longer than any single request may take (12 s, lib/client/http.ts): a call still out after this is lost.
 const STUCK_MS = 20_000;
+const FROZEN_MS = 2000; // a call out this long when the page shows again was probably frozen with the page
+const KEEP_PACE_MS = 15_000;
 export function usePoll(fn: () => Promise<boolean | void>, ms: number | (() => number), on = true) {
   const latest = useRef(fn);
   latest.current = fn;
@@ -30,6 +32,7 @@ export function usePoll(fn: () => Promise<boolean | void>, ms: number | (() => n
       again = false,
       fails = 0,
       doneAt = 0, // when the last call came back
+      startedAt = 0, // when the call now out was sent
       turn = 0; // which call is the current one: an abandoned call's late answer is not acted on
     const every = () => {
       const p = pace.current;
@@ -44,6 +47,7 @@ export function usePoll(fn: () => Promise<boolean | void>, ms: number | (() => n
       clearTimeout(timer);
       if (document.hidden) return; // visibilitychange restarts it
       running = true;
+      startedAt = Date.now();
       const mine = ++turn;
       // A call that never comes back must not stop the polling for good. It happens on phones: the
       // app is put away mid-request, the request is frozen with it, and its time limit never fires.
@@ -80,12 +84,22 @@ export function usePoll(fn: () => Promise<boolean | void>, ms: number | (() => n
     };
     // The page showed again, or the connection came back. A browser often says so three or four
     // times at once (visible, pageshow, focus, online), and on a Wi-Fi that drops all day that was
-    // a small burst of requests from every screen each time. So: nothing extra while a call is
-    // already out, and if the last answer is fresher than one interval, just keep to the timetable.
+    // a small burst of requests from every screen each time. So: nothing extra while a call that
+    // was only just sent is still out, and if the last answer is fresher than one interval, just
+    // keep to the timetable. Three limits keep that from ever costing a screen its freshness:
+    // a call out for a while (a phone put away mid-request) is followed by another at once, as
+    // before; a poll slower than KEEP_PACE_MS (the owner's reports, refreshed on coming back to
+    // them) always asks at once; and a wait longer than one interval (the device's clock was set
+    // back) is not believed.
     const wake = () => {
-      if (stop || document.hidden || running) return;
-      const wait = every() - (Date.now() - doneAt);
-      if (fails === 0 && doneAt && wait > 0) {
+      if (stop || document.hidden) return;
+      if (running) {
+        if (Date.now() - startedAt > FROZEN_MS) again = true;
+        return;
+      }
+      const ms = every();
+      const wait = ms - (Date.now() - doneAt);
+      if (fails === 0 && doneAt && ms <= KEEP_PACE_MS && wait > 0 && wait <= ms) {
         clearTimeout(timer);
         timer = setTimeout(run, wait);
         return;
