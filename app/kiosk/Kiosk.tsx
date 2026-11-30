@@ -8,6 +8,7 @@ import {
   ApiError,
   newKey,
   useAutoReload,
+  useChallengeHeal,
   useAwake,
   useNightlyReload,
   usePoll,
@@ -131,8 +132,10 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
     PAY_WAYS_MS,
     screen === 'pay' || screen === 'upi',
   );
-  useAutoReload(screen === 'home'); // pick up a new version between customers, never mid-order
-  useNightlyReload(screen === 'home');
+  // Pick up a new version between customers, never mid-order; in a window between the kitchen's and the TV's.
+  useAutoReload(screen === 'home', [20_000, 50_000]);
+  useNightlyReload(screen === 'home', 5);
+  useChallengeHeal(screen === 'home'); // shut out by the host's browser check: reload and pass it
   useAwake();
   useWatch('kiosk', screen);
   // While the shop can't take an order (Wi-Fi or database down) customers are sent to the counter.

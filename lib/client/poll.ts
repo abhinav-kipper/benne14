@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Order } from '../orders';
 import { api } from './api';
-import { ApiError } from './http';
+import { ApiError, net } from './http';
 
 // Runs `fn` now and then every `ms`, one call at a time. It pauses while the page is hidden (a
 // sleeping tablet or a phone in a pocket makes no requests) and catches up at once when it shows
@@ -14,6 +14,8 @@ import { ApiError } from './http';
 const MAX_BACKOFF_MS = 4000;
 // Longer than any single request may take (12 s, lib/client/http.ts): a call still out after this is lost.
 const STUCK_MS = 20_000;
+const CHALLENGED_STREAK = 3; // the same count lib/client/screen.ts heals at
+const CHALLENGED_RETRY_MS = 20_000;
 const FROZEN_MS = 2000; // a call out this long when the page shows again was probably frozen with the page
 const KEEP_PACE_MS = 15_000;
 export function usePoll(fn: () => Promise<boolean | void>, ms: number | (() => number), on = true) {
@@ -80,7 +82,10 @@ export function usePoll(fn: () => Promise<boolean | void>, ms: number | (() => n
       // fast polls back off up to MAX_BACKOFF_MS; slow ones retry sooner than their interval (15 s at most)
       const ms = every();
       const retry = Math.min(ms * 2 ** fails, ms > MAX_BACKOFF_MS ? Math.min(ms, 15_000) : MAX_BACKOFF_MS);
-      if (!stop) timer = setTimeout(run, ok ? ms : retry);
+      // The host is challenging this screen (several such answers in a row): every further request
+      // only feeds the check that is keeping it out, so it asks rarely until a real answer comes.
+      const shut = !ok && net.streak >= CHALLENGED_STREAK;
+      if (!stop) timer = setTimeout(run, ok ? ms : shut ? Math.max(retry, CHALLENGED_RETRY_MS) : retry);
     };
     // The page showed again, or the connection came back. A browser often says so three or four
     // times at once (visible, pageshow, focus, online), and on a Wi-Fi that drops all day that was

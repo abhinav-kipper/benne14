@@ -3,21 +3,42 @@
 // stay awake, know when the server is unreachable, restart on a long press of the logo.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BUILD_ID } from '../version';
-import { call } from './http';
+import { call, endStreak, mitigated, net, timeLimit } from './http';
 import { usePoll } from './poll';
 
 // After a deploy, open screens are still running the old code. This asks the server once a minute
 // which build it runs and reloads the page when it differs, but only while `safe` is true (the
 // kiosk passes "on the start screen", so a customer's order is never interrupted).
-export function useAutoReload(safe = true) {
+//
+// The shop's screens share one internet address, and the host answers a sudden burst from one
+// address with its "verify your browser" check (2026-11-30: a deploy reloaded every screen in the
+// same second, and the TV, which cannot pass that check, was shut out for the evening). So each
+// screen waits its own while after noticing a new build: `wait` is [shortest, longest] in ms and the
+// moment is picked at random between them. (Each screen also notices the build on its own minute's
+// check, so this spreads them out without promising an order; the nightly restart has fixed minutes.) A `wary` screen (the TV) also puts a reload off while
+// the host has been challenging it: loading a page then is exactly what it cannot do.
+export type Wait = readonly [min: number, max: number];
+export const pickWait = ([min, max]: Wait, random = Math.random()) => Math.round(min + (max - min) * random);
+// Has the host challenged this screen's requests in the last quarter of an hour?
+const WARY_MS = 15 * 60_000;
+export const challengedLately = (now = Date.now()) => !!net.lastChallenge && now - net.lastChallenge < WARY_MS;
+
+export function useAutoReload(safe = true, wait: Wait = [0, 0], wary = false) {
   const target = useRef<string | null>(null);
+  const dueAt = useRef(0);
+  const range = useRef(wait);
+  range.current = wait;
   usePoll(async () => {
     const { build } = await call<{ build: string }>('/api/version');
-    if (build && build !== BUILD_ID) target.current = build;
+    if (build && build !== BUILD_ID && target.current !== build) {
+      target.current = build;
+      dueAt.current = Date.now() + pickWait(range.current);
+    }
   }, 60_000);
   const maybeReload = useCallback(() => {
     const to = target.current;
-    if (!to) return;
+    if (!to || Date.now() < dueAt.current) return;
+    if (wary && challengedLately()) return;
     // Reload once per new build. If the page still isn't on that build afterwards (a misconfigured
     // build id), it must not reload again and again: remember which build we already reloaded for.
     try {
@@ -27,7 +48,7 @@ export function useAutoReload(safe = true) {
       return;
     }
     window.location.reload();
-  }, []);
+  }, [wary]);
   useEffect(() => {
     if (safe) maybeReload();
   });
@@ -109,14 +130,17 @@ export function useAwake() {
 
 // Start fresh once a night: a browser left running for weeks slows down and collects odd state.
 // Between 4 and 5 am, once per night, and only when `safe` (nobody is in the middle of anything).
+// Each screen from its own minute past four (`fromMinute`), so the shop's screens do not all load
+// at once; a `wary` screen waits out a host challenge here too (see useAutoReload).
 const NIGHTLY = 'benne14.nightly';
-export function useNightlyReload(safe = true) {
+export function useNightlyReload(safe = true, fromMinute = 0, wary = false) {
   const ok = useRef(safe);
   ok.current = safe;
   useEffect(() => {
     const t = setInterval(() => {
       const now = new Date();
-      if (now.getHours() !== 4 || !ok.current) return;
+      if (now.getHours() !== 4 || now.getMinutes() < fromMinute || !ok.current) return;
+      if (wary && challengedLately()) return;
       const night = now.toDateString();
       try {
         if (sessionStorage.getItem(NIGHTLY) === night) return;
@@ -126,6 +150,68 @@ export function useNightlyReload(safe = true) {
       }
       window.location.reload();
     }, 60_000);
+    return () => clearInterval(t);
+  }, [fromMinute, wary]);
+}
+
+// The host is answering this screen's requests with its "verify your browser" page. A browser gets
+// past that check only by loading a page, and then for an hour; a request made from a page that is
+// already open cannot. So a screen whose answers have all been that page for HEAL_AFTER_MS reloads
+// itself: its browser passes the check on the way in and the screen is working again in seconds
+// (before this, the kitchen and kiosk stayed shut out until somebody restarted them). Only while
+// `safe`; at most HEAL_MAX times in HEAL_WINDOW_MS, so a screen that comes back still challenged
+// does not reload for ever. Not for the TV: its browser fails the check, and a reload would leave it
+// on the host's error page (it waits instead, and asks less often: usePoll).
+export const HEAL_STREAK = 3;
+const HEAL_AFTER_MS = 8000;
+const HEAL_MAX = 3;
+const HEAL_WINDOW_MS = 30 * 60_000;
+const HEAL_GAP_MS = 3 * 60_000;
+export const HEALED = 'benne14.healed';
+export function healDue(n: { streak: number; since: number }, past: number[], now: number): boolean {
+  if (n.streak < HEAL_STREAK || !n.since || now - n.since < HEAL_AFTER_MS) return false;
+  const recent = past.filter((t) => now - t < HEAL_WINDOW_MS);
+  return recent.length < HEAL_MAX && recent.every((t) => now - t >= HEAL_GAP_MS);
+}
+// Reloading with no connection would swap the screen for the browser's own "No internet" page, and
+// the shop's Wi-Fi drops many times an hour. So one last question is asked first, and the screen
+// reloads only if the answer to that, just now, is the host's check page again.
+let healing = false;
+async function heal() {
+  if (healing || navigator.onLine === false) return;
+  healing = true;
+  try {
+    const r = await fetch('/api/ping', { cache: 'no-store', signal: timeLimit(6000) });
+    if (mitigated(r) !== 'challenge') {
+      if (r.ok) endStreak(); // the shop's server answered: there is nothing to get past
+      return;
+    }
+    const past = (JSON.parse(sessionStorage.getItem(HEALED) ?? '[]') as number[]).filter((x) => typeof x === 'number');
+    if (!healDue(net, past, Date.now())) return;
+    sessionStorage.setItem(HEALED, JSON.stringify([...past, Date.now()].slice(-HEAL_MAX)));
+    window.location.reload();
+  } catch {
+    endStreak(); // no answer: the connection is down, and a reload now would lose the screen
+  } finally {
+    healing = false;
+  }
+}
+export function useChallengeHeal(safe = true) {
+  const ok = useRef(safe);
+  ok.current = safe;
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (!ok.current) return;
+      try {
+        const past = (JSON.parse(sessionStorage.getItem(HEALED) ?? '[]') as number[]).filter(
+          (x) => typeof x === 'number',
+        );
+        if (!healDue(net, past, Date.now())) return;
+      } catch {
+        return; // nowhere to count the tries: better shut out than reloading for ever
+      }
+      void heal();
+    }, 2000);
     return () => clearInterval(t);
   }, []);
 }
