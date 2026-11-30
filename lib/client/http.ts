@@ -62,13 +62,32 @@ export const net: {
   lastChallenge: number;
   streak: number;
   since: number;
+  foreign: number; // answers that were not the shop's server's, of any kind
+  lastForeign: string; // what the last of those looked like, for the report
 } = {
   skewMs: null,
   challenged: 0,
   lastChallenge: 0,
   streak: 0,
   since: 0,
+  foreign: 0,
+  lastForeign: '',
 };
+// An answer that was not ours: keep what it looked like. What the host really sends to a page that
+// is already open is not written down anywhere, and the screens' handling of it was built on a
+// guess; this is how the next one tells us. Kept across a reload too (FOREIGN_KEY), because the
+// screen often reloads before it next gets a word through.
+export const FOREIGN_KEY = 'benne14.foreign';
+function noteForeign(r: Response) {
+  try {
+    const h = (k: string) => r.headers.get(k) ?? '-';
+    net.foreign++;
+    net.lastForeign = `${r.status} ${h('content-type')} · mitigated ${h('x-vercel-mitigated')} · server ${h('server')} · ${new Date().toISOString()}`;
+    sessionStorage.setItem(FOREIGN_KEY, JSON.stringify({ n: net.foreign, last: net.lastForeign }));
+  } catch {
+    // nowhere to keep it: nothing lost but the note
+  }
+}
 // What kind of answer the host put in the shop's place, if it did. 'challenge' is its "verify your
 // browser" page, which a browser gets past by loading a page; 'refused' is anything else of the
 // host's (a flat deny, "too many requests"), which no reload gets past.
@@ -117,6 +136,7 @@ export async function call<T>(url: string, init?: RequestInit & { timeoutMs?: nu
   const body = await r.json().catch(() => NOT_JSON);
   // An error the server did not write (a page, with any status) is not its word either: a stray
   // "404" must not read as "no such order", nor a stray "401" as "the PIN was changed".
+  if (body === NOT_JSON) noteForeign(r);
   if (body === NOT_JSON)
     throw r.ok || r.status === 404 || r.status === 401 ? foreign() : new ApiError(`HTTP ${r.status}`, r.status);
   if (!r.ok) throw new ApiError((body as { error?: string } | null)?.error ?? `HTTP ${r.status}`, r.status);

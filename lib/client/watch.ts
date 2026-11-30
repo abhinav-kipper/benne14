@@ -2,9 +2,9 @@
 // Telling the owner app this screen is alive, and what goes wrong on it.
 import { useEffect, useRef } from 'react';
 import { BEAT_MS } from '../system';
-import { BUILD_ID } from '../version';
-import { net, timeLimit } from './http';
-import { HEALED } from './screen';
+import { BUILD_ID, SCREENS_ID } from '../version';
+import { FOREIGN_KEY, net, timeLimit } from './http';
+import { HEALED, serverAnswers } from './screen';
 import { usePoll } from './poll';
 
 const DEVICE_KEY = 'benne14.device';
@@ -142,7 +142,8 @@ export function useWatch(kind: 'kiosk' | 'kitchen' | 'board' | 'owner', screen =
     const r = await fetch('/api/beat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, kind, screen: showing.current, build: BUILD_ID }),
+      // a shop screen says which screens' version it runs: that is what tells whether it is behind
+      body: JSON.stringify({ id, kind, screen: showing.current, build: kind === 'owner' ? BUILD_ID : SCREENS_ID }),
       signal: timeLimit(8000),
     }).catch(() => null);
     // The host challenged some of this screen's requests: say so once a request gets through again.
@@ -173,7 +174,32 @@ export function useWatch(kind: 'kiosk' | 'kitchen' | 'board' | 'owner', screen =
     } catch {
       // no storage: nothing to say
     }
-    return () => clearTimeout(t);
+    // …and what the answers that were not the shop's looked like, from before this load or during it
+    const tell = setInterval(() => {
+      try {
+        const kept = sessionStorage.getItem(FOREIGN_KEY);
+        if (!kept) return;
+        const f = JSON.parse(kept) as { n: number; last: string };
+        void serverAnswers()
+          .then((up) => {
+            if (!up) return; // still shut out: keep it for later
+            sessionStorage.removeItem(FOREIGN_KEY);
+            sendNote(kind, 'answered by something that was not the shop', `${f.n} such answer(s); the last: ${f.last}`);
+          })
+          .catch(() => {});
+      } catch {
+        // unreadable: drop it
+        try {
+          sessionStorage.removeItem(FOREIGN_KEY);
+        } catch {
+          // no storage at all
+        }
+      }
+    }, 20_000);
+    return () => {
+      clearTimeout(t);
+      clearInterval(tell);
+    };
   }, [kind]);
   useEffect(() => {
     try {

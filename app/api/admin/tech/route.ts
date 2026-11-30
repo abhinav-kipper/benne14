@@ -28,6 +28,7 @@ export async function GET(req: Request) {
     const report: TechReport = {
       now: sys.now,
       build: sys.build,
+      screens: sys.screens,
       store: sys.store,
       payments: sys.payments,
       testMode: sys.testMode,

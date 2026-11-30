@@ -209,7 +209,10 @@ function Screens({
       (on
         ? `Online${d.screen && SHOWING[d.screen] ? ` · ${SHOWING[d.screen]}` : ''}`
         : `Silent · last heard ${ago(d.seenAt, now)}`) +
-      (on && d.build && d.build !== sys.build ? ' · old version' : '')
+      // a shop screen is compared with the screens' own version: an owner-app release leaves it current
+      (on && d.build && d.build !== (d.kind === 'owner' ? sys.build : (sys.screens ?? sys.build))
+        ? ' · old version'
+        : '')
     );
   };
   const others = sys.devices.filter((d) => d.kind !== 'owner' && !d.shop);

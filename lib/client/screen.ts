@@ -2,7 +2,7 @@
 // Screens that look after themselves (docs/go-live.md stage 2): reload after a deploy and at night,
 // stay awake, know when the server is unreachable, restart on a long press of the logo.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BUILD_ID } from '../version';
+import { BUILD_ID, SCREENS_ID } from '../version';
 import { call, endStreak, mitigated, net, timeLimit } from './http';
 import { usePoll } from './poll';
 
@@ -23,14 +23,38 @@ export const pickWait = ([min, max]: Wait, random = Math.random()) => Math.round
 const WARY_MS = 15 * 60_000;
 export const challengedLately = (now = Date.now()) => !!net.lastChallenge && now - net.lastChallenge < WARY_MS;
 
+// Is the shop's own server answering this screen, right now? Asked before any reload a screen
+// decides on by itself. A reload with the Wi-Fi down leaves the browser's "No internet" page where
+// the screen was, with nobody at the shop who knows to press anything; one while the host is
+// challenging leaves the TV on the host's error page. The shop's Wi-Fi drops many times an hour,
+// so "it answered a minute ago" is not enough.
+const ASK_AGAIN_MS = 30_000;
+export async function serverAnswers(): Promise<boolean> {
+  if (navigator.onLine === false) return false;
+  try {
+    const r = await fetch('/api/ping', { cache: 'no-store', signal: timeLimit(6000) });
+    return r.ok && !mitigated(r) && (r.headers.get('content-type') ?? '').includes('json');
+  } catch {
+    return false;
+  }
+}
+
 export function useAutoReload(safe = true, wait: Wait = [0, 0], wary = false) {
   const target = useRef<string | null>(null);
   const dueAt = useRef(0);
+  const asking = useRef(false);
+  const askAgainAt = useRef(0);
+  const ok = useRef(safe);
+  ok.current = safe;
   const range = useRef(wait);
   range.current = wait;
   usePoll(async () => {
-    const { build } = await call<{ build: string }>('/api/version');
-    if (build && build !== BUILD_ID && target.current !== build) {
+    // The screens' own version where the server gives one (lib/version.ts): a release of the owner
+    // app alone then changes nothing here. A server from before that says only `build`.
+    const v = await call<{ build: string; screens?: string }>('/api/version');
+    const build = v.screens ?? v.build;
+    const mine = v.screens ? SCREENS_ID : BUILD_ID;
+    if (build && build !== mine && target.current !== build) {
       target.current = build;
       dueAt.current = Date.now() + pickWait(range.current);
     }
@@ -43,11 +67,24 @@ export function useAutoReload(safe = true, wait: Wait = [0, 0], wary = false) {
     // build id), it must not reload again and again: remember which build we already reloaded for.
     try {
       if (sessionStorage.getItem(RELOADED_FOR) === to) return;
-      sessionStorage.setItem(RELOADED_FOR, to);
     } catch {
       return;
     }
-    window.location.reload();
+    if (asking.current || Date.now() < askAgainAt.current) return;
+    asking.current = true;
+    void serverAnswers().then((up) => {
+      asking.current = false;
+      // no answer: ask again in half a minute, not at every look (each ask is a request from the
+      // shop's one address, and that is the thing the host counts)
+      if (!up) askAgainAt.current = Date.now() + ASK_AGAIN_MS;
+      if (!up || !ok.current) return; // not reachable, or a customer began meanwhile: a later look tries again
+      try {
+        sessionStorage.setItem(RELOADED_FOR, to);
+      } catch {
+        return;
+      }
+      window.location.reload();
+    });
   }, [wary]);
   useEffect(() => {
     if (safe) maybeReload();
@@ -137,6 +174,7 @@ export function useNightlyReload(safe = true, fromMinute = 0, wary = false) {
   const ok = useRef(safe);
   ok.current = safe;
   useEffect(() => {
+    let asking = false;
     const t = setInterval(() => {
       const now = new Date();
       if (now.getHours() !== 4 || now.getMinutes() < fromMinute || !ok.current) return;
@@ -144,11 +182,21 @@ export function useNightlyReload(safe = true, fromMinute = 0, wary = false) {
       const night = now.toDateString();
       try {
         if (sessionStorage.getItem(NIGHTLY) === night) return;
-        sessionStorage.setItem(NIGHTLY, night);
       } catch {
         return;
       }
-      window.location.reload();
+      if (asking) return;
+      asking = true;
+      void serverAnswers().then((up) => {
+        asking = false;
+        if (!up || !ok.current) return; // tried again next minute, for the rest of that hour
+        try {
+          sessionStorage.setItem(NIGHTLY, night);
+        } catch {
+          return;
+        }
+        window.location.reload();
+      });
     }, 60_000);
     return () => clearInterval(t);
   }, [fromMinute, wary]);

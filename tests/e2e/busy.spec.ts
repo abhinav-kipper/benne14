@@ -282,6 +282,50 @@ test('kitchen reloads itself when a new version is deployed', async ({ page }) =
   expect(loads).toBe(3); // only the reload this test did itself
 });
 
+// 2026-11-30: a release went out and the shop's kiosk went silent at the moment it was due to reload.
+// A reload with the connection down leaves the browser's own error page on the tablet, so a screen
+// first makes sure the shop's server answers.
+test('a screen does not reload for a new version while it cannot reach the server; it does once it can', async ({
+  page,
+}) => {
+  let loads = 0;
+  page.on('load', () => loads++);
+  let wifi = false;
+  await page.addInitScript(() => (Math.random = () => 0));
+  await page.route('**/api/version', (r) => r.fulfill({ json: { build: 'a-newer-build' } }), { times: 1 });
+  await page.route('**/api/ping', (r) => (wifi ? r.fallback() : r.abort('internetdisconnected')));
+  await kitchen(page);
+  await page.waitForTimeout(14_000); // it has noticed the new version, and looked twice at whether to reload
+  expect(loads).toBe(1);
+  await expect(page.getByText('Ready at counter')).toBeVisible(); // still the kitchen screen, not an error page
+  wifi = true;
+  await expect.poll(() => loads, { timeout: 45_000 }).toBe(2); // it asks again half a minute after a failed ask
+  await expect(page.getByText('Ready at counter')).toBeVisible();
+});
+
+test('a release of the owner app alone reloads no shop screen; one that changes the screens does', async ({
+  page,
+  request,
+}) => {
+  let loads = 0;
+  page.on('load', () => loads++);
+  await page.addInitScript(() => (Math.random = () => 0));
+  // what the server says of itself: the build, and the shop screens' own version
+  const now = await (await request.get('/api/version')).json();
+  expect(now.screens).toMatch(/^[0-9a-f]{16}$/);
+  let answer = { build: 'a-newer-build-of-the-owner-app', screens: now.screens as string };
+  await page.route('**/api/version', (r) => r.fulfill({ json: answer }));
+  await kitchen(page);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus'))); // its version check, now
+  await page.waitForTimeout(9000);
+  expect(loads).toBe(1); // a new build, the same screens: nothing to reload for
+  await expect(page.getByText('Ready at counter')).toBeVisible();
+  // …and a release that does change what the screens run
+  answer = { build: 'another-build', screens: 'feedfacefeedface' };
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect.poll(() => loads, { timeout: 20_000 }).toBe(2);
+});
+
 test('kiosk waits for the start screen before reloading for a new version', async ({ page }) => {
   let loads = 0;
   page.on('load', () => loads++);
