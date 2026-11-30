@@ -1,12 +1,12 @@
 # When UPI is not working
 
-One page for the owner and whoever runs the counter. The owner's phone gets a notification, "UPI is not working on the kiosk", the first time the kiosk cannot make a QR.
+One page for the owner and whoever runs the counter. The owner's phone gets a notification, "UPI is not working on the kiosk", when the payment provider fails to make a QR twice in a row for one customer (a single hiccup is tried again quietly and the customer just gets their QR).
 
 ## What customers see
 
-The kiosk does not show a broken QR. The UPI tile turns grey and says "Not working right now". Nobody is charged and nothing reaches the kitchen unpaid. The kiosk tries UPI again by itself every two minutes.
+The kiosk does not show a broken QR. The UPI tile turns grey and says "Not working right now". Nobody is charged and nothing reaches the kitchen unpaid. The UPI tile comes back after a minute for the next try.
 
-- Card and Cash both off (the usual setting): the kiosk says "Please order at the counter".
+- Card and Cash both off (the usual setting): the kiosk says "Please ask at the counter". The customer's order stays in the cart.
 - Cash or Card on: the kiosk says "Please pay by cash below" (or card).
 
 ## What to do
@@ -15,7 +15,7 @@ The kiosk does not show a broken QR. The UPI tile turns grey and says "Not worki
 2. The customer orders on the kiosk as usual, picks Cash and comes to the counter.
 3. Take the money (cash, or the shop's printed QR / soundbox).
 4. Owner app → **Today** → the order waiting at the top → **Paid**. Only then does the kitchen get it, and the customer's number shows on the kiosk and the TV.
-5. When the notification clears, or a UPI payment goes through again, turn **Cash** off.
+5. When the phone says "UPI is working again" (the first QR made after the trouble), turn **Cash** off.
 
 ## If the internet itself is down
 

@@ -270,3 +270,44 @@ test('kiosk: if InstaCollect is down, UPI steps aside and the customer pays by c
     await request.post(`${FAKE}/__ic/down`, { data: { on: false } });
   }
 });
+
+test('a hiccup at Easebuzz is tried again and the customer just gets their QR; the owner’s alert clears with it', async ({
+  page,
+  request,
+}) => {
+  const problems = async () =>
+    ((await (await request.get('/api/admin/system', { headers: H })).json()).problems as { key: string }[]).map(
+      (p) => p.key,
+    );
+  const toUpi = async () => {
+    await page.setViewportSize({ width: 800, height: 1280 });
+    await page.goto('/kiosk');
+    await page.getByTestId('start').click();
+    await page.getByTestId('item-masala-tea').click();
+    await page.getByTestId('add-to-order').click();
+    await page.getByTestId('cartbar').click();
+    await page.getByTestId('takeaway').click();
+    await page.getByTestId('continue-to-pay').click();
+    await page.getByTestId('pay-upi').click();
+  };
+  // really down: both tries fail, the customer is sent back and the owner is told
+  await request.post(`${FAKE}/__ic/down`, { data: { on: true } });
+  try {
+    await toUpi();
+    await expect(page.getByTestId('pay-upi')).toBeDisabled({ timeout: 15_000 });
+    expect(await problems()).toContain('upi-down');
+  } finally {
+    await request.post(`${FAKE}/__ic/down`, { data: { on: false } });
+  }
+  // a hiccup: Easebuzz fails the first try (its two requests) and answers the second
+  await request.post(`${FAKE}/__ic/down`, { data: { on: true, times: 2 } });
+  try {
+    await toUpi();
+    await expect(page.getByTestId('gateway-qr')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('pay-upi')).toHaveCount(0); // never sent back to the pay screen
+    // a QR was made: UPI works, so the alert goes at once instead of after ten quiet minutes
+    await expect.poll(problems).not.toContain('upi-down');
+  } finally {
+    await request.post(`${FAKE}/__ic/down`, { data: { on: false } });
+  }
+});

@@ -8,7 +8,7 @@ import { pushToAll } from './push';
 import { ownerPin, paymentMode } from './server';
 import { SHOP } from './shop';
 import type { Store } from './store';
-import { alertChanges, problems, worthAPush, isNote } from './system';
+import { alertChanges, problems, worthAPush, isNote, upiState } from './system';
 import { isTestMode } from './testmode';
 import { BUILD_ID } from './version';
 
@@ -34,6 +34,7 @@ export async function systemReport(store: Store) {
     testMode,
     devices,
     errors,
+    upiBackAt: upiState(logged).backAt,
     alerts,
     phones: subs.length, // how many phones have notifications on
     problems: problems({
@@ -45,6 +46,7 @@ export async function systemReport(store: Store) {
       missingMigrations: missing,
       testMode,
       ownerPinSet: !!ownerPin(),
+      upiBackAt: upiState(logged).backAt,
       fssaiFeePaidUpto: SHOP.fssai.feePaidUpto,
       payments: events
         .filter((e) => e.kind === 'payment')
@@ -68,6 +70,14 @@ export async function watch(store: Store): Promise<{ fresh: number; gone: number
     pushed += await pushToAll(store, { title: p.text, body: p.hint ?? 'Open the owner app to see more.', tag: p.key });
   }
   await store.clearAlerts(gone);
+  // UPI came back (a QR was made again, not merely ten quiet minutes): say so, because the owner
+  // may have switched Cash on for the outage. Two servers may both say it; the phone shows one.
+  if (gone.includes('upi-down') && report.upiBackAt)
+    pushed += await pushToAll(store, {
+      title: 'UPI is working again',
+      body: 'If you turned Cash on for this, you can turn it off: Offers → On the kiosk.',
+      tag: 'upi-down',
+    });
   return { fresh: fresh.length, gone: gone.length, pushed };
 }
 

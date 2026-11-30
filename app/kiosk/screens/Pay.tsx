@@ -102,7 +102,7 @@ export function Pay({
                 ? 'Please pay by card below'
                 : cash
                   ? 'Please pay by cash below'
-                  : 'Please order at the counter'}
+                  : 'Please ask at the counter'}
         </span>
         <span className="apps">
           {noUpi

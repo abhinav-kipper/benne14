@@ -516,3 +516,20 @@ test('a screen that crashes says "One moment" and starts again by itself, but ne
   await expect(page.getByTestId('recover')).toContainText('needs a hand');
   await expect(page.getByTestId('recover-reload')).toBeVisible();
 });
+
+test('kiosk: UPI down with no card or cash says "ask at the counter", and UPI is offered again after a minute', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.route('**/api/orders/*/gateway', (r) => r.fulfill({ json: { kind: 'down' } }));
+  await kioskTo(page);
+  await page.getByTestId('takeaway').click();
+  await page.getByTestId('continue-to-pay').click();
+  await page.getByTestId('pay-upi').click();
+  const upi = page.getByTestId('pay-upi');
+  await expect(upi).toBeDisabled();
+  await expect(upi).toContainText('Not working right now');
+  await expect(upi).toContainText('Please ask at the counter');
+  await page.clock.runFor(61_000);
+  await expect(upi).toBeEnabled();
+});

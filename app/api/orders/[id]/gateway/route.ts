@@ -1,10 +1,11 @@
+import { after } from 'next/server';
 import QRCode from 'qrcode';
 import { easebuzzConfig, startPayment, type PaySession } from '@/lib/easebuzz';
 import { instaCollectConfig, startCollect } from '@/lib/instacollect';
 import { SHOP } from '@/lib/shop';
-import { settle } from '@/lib/gateway';
+import { passing, settle } from '@/lib/gateway';
 import { getStore } from '@/lib/store';
-import { UPI_DOWN } from '@/lib/system';
+import { UPI_DOWN, UPI_UP, upiState } from '@/lib/system';
 import { fail, isOrderId, json, notFound, paymentMode, readJson, recordServerError, timed } from '@/lib/server';
 
 export const dynamic = 'force-dynamic';
@@ -15,6 +16,19 @@ export const dynamic = 'force-dynamic';
 type View = { kind: 'page'; url: string } | { kind: 'qr'; svg: string };
 const started = new Map<string, { view: View; at: number }>();
 const LINK_MS = 14 * 60_000;
+const START_CALL_MS = 5000;
+const RETRY_WITHIN_MS = 6000; // a first try that took longer than this is not followed by a second
+// A QR was just made. If the log's latest word on UPI is that it failed, add that it works again,
+// so the owner's alert clears now and their phone is told. Never throws.
+async function noteUpiBack() {
+  try {
+    const store = getStore();
+    if (!upiState(await store.listErrors(40)).downAt) return;
+    await store.logError({ source: 'server', message: UPI_UP, detail: null, build: null, device: null });
+  } catch {
+    // the alert then clears by itself ten minutes after the last failure
+  }
+}
 
 // The kiosk's UPI screen talks to the payment gateway through here (no PIN: only the kiosk knows the
 // order id, as with /claim).
@@ -54,9 +68,20 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (again && Date.now() - again.at < LINK_MS) return json(again.view);
     try {
       const back = new URL('/api/payments/easebuzz/return', req.url).toString();
-      const s: PaySession = await timed('pay.start', () =>
-        ic ? startCollect(ic, order, SHOP.phone) : startPayment(pg!, order, back),
-      );
+      // A customer is waiting: each call to Easebuzz gets START_CALL_MS, and one that fails for a
+      // passing reason (no answer, their server erroring) is tried once more before the kiosk is told
+      // UPI is down. Asking twice is safe: the second ask finds the QR the first one made, if it did.
+      const begun = Date.now();
+      const once = () =>
+        timed('pay.start', () =>
+          ic ? startCollect({ ...ic, timeoutMs: START_CALL_MS }, order, SHOP.phone) : startPayment(pg!, order, back),
+        );
+      const s: PaySession = await once().catch((e) => {
+        if (!passing(e) || Date.now() - begun > RETRY_WITHIN_MS) throw e;
+        console.error('Easebuzz start failed once, trying again', e instanceof Error ? e.message : e);
+        return once();
+      });
+      after(() => noteUpiBack());
       const view: View =
         s.kind === 'page'
           ? { kind: 'page', url: s.url }

@@ -66,7 +66,12 @@ export const api = {
   mockPay: (id: string) => callOrder<Order>(`/api/orders/${id}/pay`, { method: 'POST' }),
   // The payment gateway, for the kiosk's UPI screen: how to show this order's payment, and "is it paid yet?"
   gatewayStart: (id: string) =>
-    call<GatewayView>(`/api/orders/${id}/gateway`, { method: 'POST', body: JSON.stringify({ action: 'start' }) }),
+    // 16 s: the server may try Easebuzz twice before it answers "down" (about ten seconds at worst)
+    call<GatewayView>(`/api/orders/${id}/gateway`, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'start' }),
+      timeoutMs: 16_000,
+    }),
   gatewayCheck: (id: string) =>
     callPayCheck<{ order: Order; state: 'paid' | 'failed' | 'waiting' | 'problem'; gatewayStatus?: string }>(
       `/api/orders/${id}/gateway`,

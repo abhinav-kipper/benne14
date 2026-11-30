@@ -34,7 +34,7 @@ const sameChoices = (a: CartLine, b: CartLine) =>
   JSON.stringify(a.choices) === JSON.stringify(b.choices) &&
   JSON.stringify([...a.notes].sort()) === JSON.stringify([...b.notes].sort());
 
-const UPI_RETRY_MS = 2 * 60_000;
+const UPI_RETRY_MS = 60_000;
 
 const PAY_WAYS_MS = 4000; // how often the pay screens re-read the owner's Card and Cash switches
 
