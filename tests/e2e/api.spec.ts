@@ -290,6 +290,8 @@ test('stamp card API: bad input is a 400, and with the card off nothing is told 
   expect((await keep(NIL, '{"phone":"9876543210"}')).status()).toBe(404);
   expect((await keep(o.id, '{"phone":"9876543210","offers":true}')).status()).toBe(409); // the card is off
   expect(await (await request.get(`/api/orders/${o.id}/card`)).json()).toEqual({ state: 'off' });
+  // (this server's TV board is shared with busy.spec.ts: the paid order is seen out of the kitchen)
+  for (const to of ['cooking', 'ready', 'handed_over']) await status(request, o.id, { to });
 
   // placing an order: the two new fields are checked, a free dish is never added, and an order
   // sent with them (card off) is the order it would have been without them
