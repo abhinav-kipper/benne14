@@ -401,7 +401,9 @@ test('kiosk: two failed checks in the same second (a tablet waking up) are not a
     window.dispatchEvent(new Event('online'));
     window.dispatchEvent(new Event('online'));
   });
-  await expect.poll(() => pings).toBeGreaterThanOrEqual(2);
+  // (having just had an answer, the kiosk keeps to its ten seconds instead of asking twice at once)
+  await page.clock.runFor(10_000);
+  await expect.poll(() => pings).toBeGreaterThanOrEqual(1);
   await page.clock.runFor(1000);
   await expect(page.getByTestId('counter-please')).toHaveCount(0);
   await page.clock.runFor(15_000); // nor is a quarter of a minute without an answer

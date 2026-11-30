@@ -305,9 +305,11 @@ for (const [path, name, quietMax, quietMin] of [
     let open = false;
     let asked = 0;
     let collected = 0;
+    const times: string[] = []; // when it asked, for the message if a count is off
     const order = { id: '00000000-0000-4000-8000-000000000001', token: '901', status: 'new', lines: [], given: [] };
     await page.route('**/api/orders', async (route) => {
       asked++;
+      times.push(`${Date.now() % 100_000}${open ? '+' : ''}`);
       await route.fulfill({ json: open ? [order] : [] });
     });
     await page.route('**/api/orders?view=collected', async (route) => {
@@ -338,7 +340,7 @@ for (const [path, name, quietMax, quietMin] of [
     await page.waitForTimeout(500);
     asked = 0;
     await page.waitForTimeout(6000);
-    expect(asked).toBeGreaterThanOrEqual(3);
+    expect(asked, times.join(' ')).toBeGreaterThanOrEqual(3);
     if (path === '/board') {
       // the Collected row is asked for when an order leaves, not every ten seconds
       const before = collected;
