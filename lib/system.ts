@@ -76,9 +76,12 @@ export const UPI_DOWN = 'UPI could not start: ';
 // ...and notes the first QR made after such a failure, so the alert goes the moment UPI works again.
 export const UPI_UP = `${NOTE}UPI is working again`;
 // From the log, newest first: is UPI down right now, and has it just come back?
-export function upiState(log: Pick<ErrorEntry, 'at' | 'message'>[]): { downAt: string | null; backAt: string | null } {
-  const down = log.find((e) => e.message.startsWith(UPI_DOWN))?.at ?? null;
-  const up = log.find((e) => e.message === UPI_UP)?.at ?? null;
+export function upiState(log: Pick<ErrorEntry, 'at' | 'message' | 'source'>[]): {
+  downAt: string | null;
+  backAt: string | null;
+} {
+  const down = log.find((e) => e.source === 'server' && e.message.startsWith(UPI_DOWN))?.at ?? null;
+  const up = log.find((e) => e.source === 'server' && e.message === UPI_UP)?.at ?? null;
   if (down && (!up || up < down)) return { downAt: down, backAt: null };
   return { downAt: null, backAt: down && up ? up : null };
 }
@@ -119,7 +122,10 @@ export function problems(s: SystemInput): Problem[] {
       });
   }
   // not once a QR has been made since (s.upiBackAt): then it is working, whatever happened a minute ago
-  const upi = s.errors.find((e) => e.message.startsWith(UPI_DOWN) && s.now - Date.parse(e.at) < UPI_DOWN_MS);
+  // only on the server's own word: anyone can write to the screens' log, nobody else can sign as the server
+  const upi = s.errors.find(
+    (e) => e.source === 'server' && e.message.startsWith(UPI_DOWN) && s.now - Date.parse(e.at) < UPI_DOWN_MS,
+  );
   if (upi && !(s.upiBackAt && s.upiBackAt >= upi.at))
     out.push({
       key: 'upi-down',

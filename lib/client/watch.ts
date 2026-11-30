@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { BEAT_MS } from '../system';
 import { BUILD_ID } from '../version';
-import { net, timeLimit } from './http';
+import { FOREIGN_KEY, net, timeLimit } from './http';
 import { HEALED } from './screen';
 import { usePoll } from './poll';
 
@@ -173,7 +173,32 @@ export function useWatch(kind: 'kiosk' | 'kitchen' | 'board' | 'owner', screen =
     } catch {
       // no storage: nothing to say
     }
-    return () => clearTimeout(t);
+    // …and what the answers that were not the shop's looked like, from before this load or during it
+    const tell = setInterval(() => {
+      try {
+        const kept = sessionStorage.getItem(FOREIGN_KEY);
+        if (!kept) return;
+        const f = JSON.parse(kept) as { n: number; last: string };
+        void fetch('/api/ping', { cache: 'no-store', signal: timeLimit(6000) })
+          .then((r) => {
+            if (!r.ok) return; // still shut out: keep it for later
+            sessionStorage.removeItem(FOREIGN_KEY);
+            sendNote(kind, 'answered by something that was not the shop', `${f.n} such answer(s); the last: ${f.last}`);
+          })
+          .catch(() => {});
+      } catch {
+        // unreadable: drop it
+        try {
+          sessionStorage.removeItem(FOREIGN_KEY);
+        } catch {
+          // no storage at all
+        }
+      }
+    }, 20_000);
+    return () => {
+      clearTimeout(t);
+      clearInterval(tell);
+    };
   }, [kind]);
   useEffect(() => {
     try {

@@ -55,6 +55,7 @@ Commands: `npm run dev` · `npm run check` (typecheck, lint, format check, unit 
 ## Workflow
 
 - **The shop is live and serving customers on `main` (since 2026-11-28).** Every change is built so nothing running can break: full `npm run check` and the whole e2e suite before pushing, an independent read of anything that touches money, the kitchen or the TV, and no merge on a red or half-run check.
+- **One release at a time, and never two back to back.** A merge to `main` switches the live site to a new version and every shop screen reloads for it. After a merge, check that the kitchen and the kiosk are being heard from on the new build (owner app → System, or the `devices` table) before merging anything else. On 2026-11-30 two merges three seconds apart left the kiosk out of contact for eleven minutes.
 - One milestone = one branch (`feat/<slug>`, `fix/…`, `chore/…`) off `main` = one PR = one Vercel preview. Merge when CI is green and the owner has seen it; delete the branch after.
 - Before pushing: `npm run check` and `npm run e2e`.
 - Test the preview on the real device (tablet/TV) before merging to `main`.

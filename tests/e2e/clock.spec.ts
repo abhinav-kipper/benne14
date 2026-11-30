@@ -99,3 +99,39 @@ test('kitchen: a chit goes amber after 8 minutes and red after 12, by the clock 
   await expect(chit).toContainText(/12\s*min/);
   await request.post(`/api/orders/${o.id}/status`, { data: { to: 'cancelled' }, headers: { 'x-staff-pin': PIN } });
 });
+
+// ---- A page that arrives but never starts ----
+// The picture of the start screen comes with the page; the program comes after. With the program's
+// files lost on the way (a release switching versions mid-load), the kiosk looks ready and is dead.
+test('kiosk: a page that arrives but never starts reloads itself, three times at most, and works once it can start', async ({
+  page,
+}) => {
+  let loads = 0;
+  page.on('load', () => loads++);
+  let lost = true;
+  await page.clock.install();
+  await page.route('**/_next/static/chunks/**', (r) => (lost ? r.abort() : r.fallback()));
+  await page.setViewportSize({ width: 800, height: 1280 });
+  await page.goto('/kiosk');
+  await expect(page.getByText('TAP TO ORDER')).toBeVisible(); // it looks ready…
+  expect(await page.evaluate(() => (window as Window & { __b14started?: boolean }).__b14started)).toBeFalsy();
+  // …and after half a minute of not starting, loads itself again
+  await page.clock.runFor(31_000);
+  await expect.poll(() => loads, { timeout: 15_000 }).toBe(2);
+  // still no program: twice more, then it stops (a page that can never start must not reload for ever)
+  await page.clock.runFor(31_000);
+  await expect.poll(() => loads, { timeout: 15_000 }).toBe(3);
+  await page.clock.runFor(31_000);
+  await expect.poll(() => loads, { timeout: 15_000 }).toBe(4);
+  await page.clock.runFor(120_000);
+  await page.waitForTimeout(500);
+  expect(loads).toBe(4);
+  // the files arrive: the next load starts, takes a tap, and leaves the watchdog nothing to do
+  lost = false;
+  await page.reload();
+  await page.getByTestId('start').click();
+  await expect(page.getByTestId('item-masala-tea')).toBeVisible();
+  await page.clock.runFor(60_000);
+  await page.waitForTimeout(500);
+  expect(loads).toBe(5);
+});

@@ -126,9 +126,19 @@ describe('system page: what needs the owner’s eye', () => {
     // a QR made since then means it works: no alert, whatever happened a minute ago
     expect(problems(input({ errors: [down(2)], upiBackAt: at(1) }))).toEqual([]);
     expect(problems(input({ errors: [down(1)], upiBackAt: at(5) })).map((x) => x.key)).toEqual(['upi-down']);
-    expect(upiState([{ at: at(1), message: UPI_UP }, down(2)])).toEqual({ downAt: null, backAt: at(1) });
-    expect(upiState([down(1), { at: at(5), message: UPI_UP }])).toEqual({ downAt: at(1), backAt: null });
-    expect(upiState([{ at: at(5), message: UPI_UP }])).toEqual({ downAt: null, backAt: null });
+    expect(upiState([{ at: at(1), message: UPI_UP, source: 'server' }, down(2)])).toEqual({
+      downAt: null,
+      backAt: at(1),
+    });
+    expect(upiState([down(1), { at: at(5), message: UPI_UP, source: 'server' }])).toEqual({
+      downAt: at(1),
+      backAt: null,
+    });
+    expect(upiState([{ at: at(5), message: UPI_UP, source: 'server' }])).toEqual({ downAt: null, backAt: null });
+    // anyone can write to the screens' log; only the server's own word counts
+    const forged: ErrorEntry = { ...down(1), source: 'kiosk' };
+    expect(problems(input({ errors: [forged] })).map((x) => x.key)).not.toContain('upi-down');
+    expect(upiState([forged])).toEqual({ downAt: null, backAt: null });
     // three of them are still one message, not also "3 errors"
     expect(problems(input({ errors: [down(1), down(3), down(5)] })).map((x) => x.key)).toEqual(['upi-down']);
   });
