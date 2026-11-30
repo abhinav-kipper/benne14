@@ -127,6 +127,7 @@ test('the owner app: PIN typed with a thumb, then every tab works and fits the p
   await page.getByTestId('tab-offers').tap();
   await fitsTheScreen(page, 'Offers');
   await page.getByTestId('tab-reports').tap();
+  await page.getByTestId('fold-gst').tap();
   await expect(page.getByTestId('gst')).toContainText('Taxable value');
   await fitsTheScreen(page, 'Reports');
   for (const r of ['range-week', 'range-month', 'range-day']) await page.getByTestId(r).tap();

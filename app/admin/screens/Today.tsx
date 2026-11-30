@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { api, type SystemReport } from '@/lib/client';
 import { SystemLine } from './System';
 import { istDay, istHour, type Order, type OrderStatus } from '@/lib/orders';
-import { weekAgoLine } from '@/lib/reports';
-import { Bar, DishRow, Hours, Split, dayLabel, inr, time, useReport, type Ctx, type Tab } from './shared';
+import { dishLine, hoursLine, kitchenLine, weekAgoLine } from '@/lib/reports';
+import { Bar, DishRow, Hours, Say, Split, dayLabel, inr, time, useReport, type Ctx, type Tab } from './shared';
 
 export function Today(
   p: Ctx & { live: Order[]; refreshLive: () => void; go: (t: Tab) => void; sys: SystemReport | null },
@@ -35,13 +35,15 @@ export function Today(
   const week = s && r?.weekAgo ? weekAgoLine(s.takings, r.weekAgo) : null;
   return (
     <section className="screen-today">
-      <Bar
-        right={
-          <>
-            <b>{dayLabel(today)}</b>Today
-          </>
-        }
-      />
+      <div className="counter">
+        <Bar
+          right={
+            <>
+              <b>{dayLabel(today)}</b>Today
+            </>
+          }
+        />
+      </div>
       <div className="slip" data-testid="today-slip">
         <div className="top">
           <span className="eyebrow">Today&apos;s takings</span>
@@ -55,9 +57,7 @@ export function Today(
         </div>
         {s && y && (
           <div className={`vs ${diff < 0 ? 'down' : ''}`}>
-            {diff === 0
-              ? 'Same as yesterday'
-              : `${diff > 0 ? '▲' : '▼'} ${inr(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than yesterday`}
+            {diff === 0 ? 'Same as yesterday' : `${inr(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than yesterday`}
           </div>
         )}
         {week && (
@@ -86,7 +86,7 @@ export function Today(
           <div className="sec-h">
             <h2>Needs you</h2>
             <button className="link" onClick={() => p.go('orders')}>
-              All orders →
+              All orders
             </button>
           </div>
           {paidErr && (
@@ -119,6 +119,7 @@ export function Today(
         <div className="sec-h">
           <h2>Kitchen now</h2>
         </div>
+        <Say h={kitchenLine(count('new'), count('cooking'), count('ready'))} id="say-kitchen" />
         <div className="kitchen-now">
           <div>
             <b>{count('new')}</b>waiting
@@ -135,14 +136,17 @@ export function Today(
       <div className="sec">
         <div className="sec-h">
           <h2>Selling today</h2>
-          <button className="link" onClick={() => p.go('reports')}>
-            Reports →
-          </button>
         </div>
         {s && s.dishes.length === 0 && <div className="none">No orders yet today.</div>}
-        {s?.dishes.slice(0, 5).map((d) => (
-          <DishRow key={d.itemId} d={d} max={s.dishes[0].qty} />
-        ))}
+        {s && <Say h={dishLine(s.dishes)} id="say-dishes" />}
+        <div className="dishes">
+          {s?.dishes.slice(0, 5).map((d) => (
+            <DishRow key={d.itemId} d={d} max={s.dishes[0].qty} />
+          ))}
+        </div>
+        <button className="link" onClick={() => p.go('reports')}>
+          All dishes in Reports
+        </button>
       </div>
 
       {s && (
@@ -150,6 +154,7 @@ export function Today(
           <div className="sec-h">
             <h2>Busy hours</h2>
           </div>
+          <Say h={hoursLine(s.hours, 1)} id="say-hours" />
           <Hours s={s} days={1} now={istHour(new Date().toISOString())} />
         </div>
       )}
