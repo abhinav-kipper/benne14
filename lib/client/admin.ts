@@ -4,7 +4,7 @@ import { type Alert, type Device, type ErrorEntry, type Problem } from '../syste
 import type { TechReport } from '../tech';
 import type { CustomItem, Overrides } from '../menu';
 import type { AdminEvent, Order, OrderEvent } from '../orders';
-import type { Summary } from '../reports';
+import type { Summary, WeekAgo } from '../reports';
 import { ApiError, call, callList, callOrder } from './http';
 
 const pinHeader = (pin: string) => ({ 'x-staff-pin': pin });
@@ -13,6 +13,7 @@ export interface Report {
   to: string;
   current: Summary;
   previous: { from: string; to: string; summary: Summary };
+  weekAgo?: WeekAgo; // only for a single day
 }
 export interface SystemReport {
   now: string;

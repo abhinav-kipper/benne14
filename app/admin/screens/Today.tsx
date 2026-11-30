@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { api, type SystemReport } from '@/lib/client';
 import { SystemLine } from './System';
-import { istDay, type Order, type OrderStatus } from '@/lib/orders';
+import { istDay, istHour, type Order, type OrderStatus } from '@/lib/orders';
+import { weekAgoLine } from '@/lib/reports';
 import { Bar, DishRow, Hours, Split, dayLabel, inr, time, useReport, type Ctx, type Tab } from './shared';
 
 export function Today(
@@ -31,6 +32,7 @@ export function Today(
     p.refreshLive();
   };
   const diff = s && y ? s.takings - y.takings : 0;
+  const week = s && r?.weekAgo ? weekAgoLine(s.takings, r.weekAgo) : null;
   return (
     <section className="screen-today">
       <Bar
@@ -56,6 +58,11 @@ export function Today(
             {diff === 0
               ? 'Same as yesterday'
               : `${diff > 0 ? '▲' : '▼'} ${inr(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than yesterday`}
+          </div>
+        )}
+        {week && (
+          <div className={`vs wk ${week.down ? 'down' : ''}`} data-testid="today-week">
+            {week.text}
           </div>
         )}
         {err && <div className="vs down">{err}</div>}
@@ -143,7 +150,7 @@ export function Today(
           <div className="sec-h">
             <h2>Busy hours</h2>
           </div>
-          <Hours s={s} days={1} />
+          <Hours s={s} days={1} now={istHour(new Date().toISOString())} />
         </div>
       )}
     </section>

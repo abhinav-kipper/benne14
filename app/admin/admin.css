@@ -263,6 +263,19 @@
   font-size: 20px;
   color: var(--cream);
 }
+.adm .split.two {
+  margin-top: 0;
+}
+.adm .split.two .legend {
+  grid-template-columns: repeat(2, 1fr);
+}
+.adm .split .legend small {
+  font-size: 12px;
+  color: var(--cream-3);
+}
+.adm .slip .vs.wk {
+  margin-top: 3px;
+}
 
 /* needs-you chits */
 .adm .need {
@@ -394,8 +407,19 @@
   height: 110px;
   padding: 0 2px;
 }
-.adm .hours .bars i {
+.adm .hours .bars button {
   flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.adm .hours .bars i {
+  display: block;
+  width: 100%;
+  min-height: 3px; /* an empty hour still shows where to tap */
   background: var(--s3);
   border-radius: 4px 4px 0 0;
   position: relative;
@@ -403,7 +427,7 @@
 .adm .hours .bars i.peak {
   background: var(--benne);
 }
-.adm .hours .bars i.now {
+.adm .hours .bars i.on {
   background: var(--cream);
 }
 .adm .hours .bars i b {
@@ -427,10 +451,47 @@
   font-size: 12px;
   color: var(--cream-3);
 }
+.adm .hours .axis span.now {
+  font-weight: 700;
+  color: var(--cream);
+  white-space: nowrap;
+  display: flex;
+  justify-content: center;
+}
 .adm .hours .note {
   font-size: 12px;
   color: var(--cream-2);
   margin-top: 10px;
+}
+/* the hour that was tapped: its numbers and its bills */
+.adm .hour {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1.5px dashed var(--line);
+}
+.adm .hour-h {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+.adm .hour-h b {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 20px;
+  text-transform: uppercase;
+}
+.adm .hour-h span {
+  font-weight: 600;
+  color: var(--cream-2);
+}
+.adm .hour .tbl tr:last-child td {
+  border-bottom: 0;
+}
+.adm .hour .tbl td:nth-child(2),
+.adm .hour .tbl td:nth-child(3) {
+  color: var(--cream-2);
 }
 
 /* ORDERS */
@@ -990,6 +1051,32 @@
   color: var(--cream-2);
   font-size: 13px;
   padding-left: 12px;
+}
+/* dishes that sold nothing in the period: a quiet list under the table */
+.adm .quiet {
+  margin-top: 16px;
+}
+.adm .quiet-h {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 14px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.adm .quiet .row {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--cream-2);
+}
+.adm .quiet .row small {
+  font-size: 13px;
+  color: var(--cream-3);
+  font-variant-numeric: tabular-nums;
 }
 .adm .gst {
   background: var(--s1);

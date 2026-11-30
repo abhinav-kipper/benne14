@@ -2,8 +2,10 @@
 // Takings, dishes, busy hours and GST for a day, week, month or custom range, with CSV downloads.
 import { useMemo, useState } from 'react';
 import { admin, ApiError } from '@/lib/client';
+import { useCatalog } from '@/components/Catalog';
 import { addDays, istDay } from '@/lib/orders';
-import { Bar, Hours, Split, dayLabel, inr, inr2, useReport, type Ctx } from './shared';
+import { notSelling } from '@/lib/reports';
+import { Bar, Hours, Split, Types, dayLabel, inr, inr2, useReport, type Ctx } from './shared';
 
 type Range = 'day' | 'week' | 'month' | 'custom';
 function rangeFor(kind: Range, anchor: string, custom: { from: string; to: string }) {
@@ -34,10 +36,22 @@ export function Reports(p: Ctx) {
   const { from, to } = useMemo(() => rangeFor(kind, anchor, custom), [kind, anchor, custom]);
   const { r, err } = useReport(p, from, to);
   const [allDishes, setAllDishes] = useState(false);
+  const [allQuiet, setAllQuiet] = useState(false);
+  const catalog = useCatalog();
   const [dl, setDl] = useState<string | null>(null);
   const s = r?.current,
     y = r?.previous.summary;
   const days = r ? r.current.days.length : 1;
+  const quiet = s ? notSelling(s.dishes, catalog.items) : [];
+  // what the arrows on the four numbers are measured against, in words
+  const before =
+    kind === 'day'
+      ? 'the day before'
+      : kind === 'week'
+        ? 'the week before'
+        : kind === 'month'
+          ? 'the month before'
+          : `the ${days} ${days === 1 ? 'day' : 'days'} before`;
   const label =
     from === to
       ? dayLabel(from, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
@@ -51,17 +65,15 @@ export function Reports(p: Ctx) {
       setDl(e instanceof ApiError ? e.message : 'No internet. Try again.');
     }
   };
-  const kpi = (name: string, val: string, now: number, before: number | undefined, money = false) => {
-    const d = before === undefined ? null : pct(now, before);
+  const kpi = (name: string, val: string, now: number, was: number | undefined) => {
+    const d = was === undefined ? null : pct(now, was);
     return (
       <div className="kpi">
         <span className="eyebrow">{name}</span>
         <b>{val}</b>
-        {before !== undefined && (
-          <small className={now < before ? 'down' : ''}>
-            {d === null ? (now ? 'new' : '—') : `${d >= 0 ? '▲' : '▼'} ${Math.abs(d)}%`} vs{' '}
-            {kind === 'day' ? 'day before' : 'before'}
-            {money ? '' : ''}
+        {was !== undefined && (
+          <small className={now < was ? 'down' : ''}>
+            {d === null ? (now ? 'new' : '—') : `${d >= 0 ? '▲' : '▼'} ${Math.abs(d)}%`} vs {before}
           </small>
         )}
       </div>
@@ -121,9 +133,9 @@ export function Reports(p: Ctx) {
       {s && y && (
         <>
           <div className="kpis">
-            {kpi('Takings', inr(s.takings), s.takings, y.takings, true)}
+            {kpi('Takings', inr(s.takings), s.takings, y.takings)}
             {kpi('Orders', String(s.orders), s.orders, y.orders)}
-            {kpi('Average bill', inr(s.avgBill), s.avgBill, y.avgBill, true)}
+            {kpi('Average bill', inr(s.avgBill), s.avgBill, y.avgBill)}
             <div className="kpi">
               <span className="eyebrow">Refunds</span>
               <b>{inr(s.refunds.amount)}</b>
@@ -134,6 +146,12 @@ export function Reports(p: Ctx) {
           </div>
           <div className="sec">
             <Split s={s} />
+          </div>
+          <div className="sec">
+            <div className="sec-h">
+              <h2>Dine-in and takeaway</h2>
+            </div>
+            <Types s={s} />
           </div>
           {days > 1 && days <= 31 && (
             <div className="sec days">
@@ -205,6 +223,26 @@ export function Reports(p: Ctx) {
               </table>
             )}
             <div className="was">Amounts before GST.</div>
+            {s.dishes.length > 0 && quiet.length > 0 && (
+              <div className="quiet" data-testid="not-selling">
+                <div className="quiet-h">
+                  <b>
+                    {quiet.length} {quiet.length === 1 ? 'dish' : 'dishes'} did not sell in this period
+                  </b>
+                  {quiet.length > 4 && (
+                    <button className="link" onClick={() => setAllQuiet(!allQuiet)}>
+                      {allQuiet ? 'Show fewer' : 'Show all →'}
+                    </button>
+                  )}
+                </div>
+                {(allQuiet ? quiet : quiet.slice(0, 4)).map((i) => (
+                  <div className="row" key={i.id}>
+                    <span>{i.name}</span>
+                    <small>{inr(i.price)}</small>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
           <div className="sec">
             <div className="sec-h">
