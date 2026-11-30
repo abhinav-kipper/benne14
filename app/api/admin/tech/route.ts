@@ -2,7 +2,7 @@ import { adminDenied } from '@/lib/admin';
 import { MIGRATIONS } from '@/lib/migrations';
 import { fail, json } from '@/lib/server';
 import { getStore } from '@/lib/store';
-import { groupErrors, moneyAndKitchen, speeds, type TechReport } from '@/lib/tech';
+import { groupErrors, moneyAndKitchen, speeds, type TechReport, screenNotes } from '@/lib/tech';
 import { systemReport } from '@/lib/watch';
 
 export const dynamic = 'force-dynamic';
@@ -37,6 +37,7 @@ export async function GET(req: Request) {
       },
       speed: speeds(timings, now),
       errors: groupErrors(errors),
+      notes: screenNotes(errors),
       ...moneyAndKitchen(live, today, now),
       ordersToday: today.length,
       devices: sys.devices,

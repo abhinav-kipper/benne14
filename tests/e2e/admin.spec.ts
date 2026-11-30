@@ -2010,3 +2010,34 @@ test('only the owner can say an order is paid: the kitchen’s PIN is refused, a
     for (const to of ['cooking', 'ready', 'handed_over'])
       await request.post(`/api/orders/${o.id}/status`, { data: { to }, headers: H });
 });
+
+// ---- What a screen says about itself ----
+test('a screen tells the owner app what browser it is, and that is never counted as an error', async ({
+  page,
+  request,
+}) => {
+  const sent = page.waitForRequest(
+    (r) => r.url().includes('/api/log') && (r.postData() ?? '').includes('NOTE: browser'),
+    {
+      timeout: 20_000,
+    },
+  );
+  await page.goto('/board');
+  const body = JSON.parse((await sent).postData()!);
+  expect(body.source).toBe('board');
+  for (const part of ['browser: Mozilla', 'cookies: on', 'clock: ', 'screen: ', 'host challenges so far: 0'])
+    expect(body.detail).toContain(part);
+  await expect
+    .poll(async () => {
+      const r = await (await request.get('/api/admin/tech', { headers: H })).json();
+      return r.notes.some(
+        (n: { what: string; source: string; device: string }) => n.what === 'browser' && n.device === body.device,
+      );
+    })
+    .toBe(true);
+  const r = await (await request.get('/api/admin/tech', { headers: H })).json();
+  expect(r.errors.some((e: { message: string }) => e.message.startsWith('NOTE'))).toBe(false);
+  const sys = await system(request);
+  expect(sys.errors.some((e) => e.message.startsWith('NOTE'))).toBe(false);
+  expect(sys.problems.some((p) => /NOTE/.test(p.text))).toBe(false);
+});

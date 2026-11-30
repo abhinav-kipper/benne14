@@ -51,6 +51,7 @@ section A are open.
 
 ## Done
 
+- 2026-11-29 — Each screen now tells the owner app what its browser is, a few seconds after it loads: browser and version, whether cookies and storage survive a restart, how far its clock is from the server's, screen size, connection, and how many of its requests the host answered with a "verify your browser" page. It is in the technical report under SCREEN DETAILS and is never counted as an error (`NOTE` in `lib/system.ts`). Built to find out why the shop's second TV, a Zing FL300 kiosk monitor, fails Vercel's security check when the tablets pass it. The shop has two TV boards now.
 - 2026-11-29 — The TV's "reconnecting" sign shows only after eight seconds without an answer (it showed on every single missed answer, so on the shop's Wi-Fi it blinked on and off all evening); it still goes with the first answer.
 - 2026-11-29 — The kiosk waits longer before sending customers to the counter: three failed checks in a row over at least 25 seconds (about half a minute without the server), where it was two checks about ten seconds apart. The shop's Wi-Fi drops for a few seconds many times an hour, and "Please order at the counter" was appearing from time to time on a working kiosk.
 - 2026-11-29 — Kiosk start screen: a one-pixel line under the outer columns of the photo wall, seen on the shop's tablet (which scales the design by an odd factor), is covered by a strip of page colour across the wall's bottom edge; a pixel test at two such sizes guards it.

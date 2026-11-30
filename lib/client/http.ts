@@ -51,6 +51,27 @@ export async function callPayCheck<T>(url: string, init?: RequestInit & { timeou
     throw foreign();
   return body as T;
 }
+// What the answers themselves say about the connection, for the screen's own report: how far this
+// device's clock is from the server's, and how often the host answered with its "verify your
+// browser" challenge in place of the shop's server.
+export const net: { skewMs: number | null; challenged: number; lastChallenge: number } = {
+  skewMs: null,
+  challenged: 0,
+  lastChallenge: 0,
+};
+function listen(r: Response) {
+  try {
+    const at = Date.parse(r.headers.get('date') ?? '');
+    if (!Number.isNaN(at)) net.skewMs = Date.now() - at;
+    const page = (r.headers.get('content-type') ?? '').includes('text/html');
+    if (r.headers.get('x-vercel-mitigated') || ((r.status === 403 || r.status === 429) && page)) {
+      net.challenged++;
+      net.lastChallenge = Date.now();
+    }
+  } catch {
+    // a report about the connection must never be what breaks a request
+  }
+}
 export async function call<T>(url: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
   const { timeoutMs, ...rest } = init ?? {};
   const r = await fetch(url, {
@@ -62,6 +83,7 @@ export async function call<T>(url: string, init?: RequestInit & { timeoutMs?: nu
   // Not JSON at all: on a failing connection something in between (a router's "no internet" page,
   // a sign-in page, a TV box's own offline screen) can answer 200 with a page of its own. That is
   // not the shop's server speaking, and must fail like a lost connection, never pass as an answer.
+  listen(r);
   const body = await r.json().catch(() => NOT_JSON);
   // An error the server did not write (a page, with any status) is not its word either: a stray
   // "404" must not read as "no such order", nor a stray "401" as "the PIN was changed".

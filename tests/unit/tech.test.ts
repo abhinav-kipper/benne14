@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Order } from '@/lib/orders';
-import type { ErrorEntry } from '@/lib/system';
-import { groupErrors, moneyAndKitchen, reportText, speeds, type TechReport, type Timing } from '@/lib/tech';
+import { isNote, type ErrorEntry } from '@/lib/system';
+import {
+  groupErrors,
+  moneyAndKitchen,
+  reportText,
+  screenNotes,
+  speeds,
+  type TechReport,
+  type Timing,
+} from '@/lib/tech';
 
 const NOW = Date.parse('2026-11-16T10:00:00Z');
 const at = (minAgo: number) => new Date(NOW - minAgo * 60_000).toISOString();
@@ -98,6 +106,34 @@ describe('money and kitchen', () => {
   });
 });
 
+describe('what a screen says about itself', () => {
+  const tv = { source: 'board' as const, device: 'tv0000000001' };
+  const log = [
+    err('NOTE: browser', 1, { ...tv, detail: 'new' }),
+    err('db timeout', 2),
+    err('NOTE: browser', 30, { ...tv, detail: 'old' }),
+    err('NOTE: browser', 40, { source: 'kitchen', device: 'kitchen00001', detail: 'k' }),
+    err('NOTE: challenged by the host', 50, tv),
+  ];
+  it('is never counted as something that went wrong', () => {
+    expect(groupErrors(log).map((g) => g.message)).toEqual(['db timeout']);
+    expect(isNote(log[0])).toBe(true);
+    expect(isNote(log[1])).toBe(false);
+    expect(isNote(err('a NOTE: in the middle', 1))).toBe(false);
+  });
+  it('keeps the newest of each kind from each screen', () => {
+    const notes = screenNotes(log);
+    expect(notes.map((n) => `${n.source} ${n.what} ${n.detail}`)).toEqual([
+      'board browser new',
+      'kitchen browser k',
+      'board challenged by the host null',
+    ]);
+  });
+  it('says so when no screen has reported yet', () => {
+    expect(screenNotes([err('db timeout', 2)])).toEqual([]);
+  });
+});
+
 describe('the report to paste', () => {
   const report: TechReport = {
     now: at(0),
@@ -108,6 +144,9 @@ describe('the report to paste', () => {
     migrations: { applied: 13, missing: ['0014_tech_page'] },
     speed: speeds([t('order.place', 420)], NOW),
     errors: groupErrors([err('db timeout', 1, { detail: 'Error: db timeout\n    at place (orders.ts:10)' })]),
+    notes: screenNotes([
+      err('NOTE: browser', 2, { source: 'board', device: 'tv0000000001', detail: 'browser: Chrome/87\ncookies: OFF' }),
+    ]),
     money: { upiOpen: 1, counterWaiting: 0, oldestMin: 7 },
     kitchen: { waiting: 2, unstarted: 0, readyMedianMin: 6, readyWorstMin: 20 },
     ordersToday: 41,
@@ -139,6 +178,9 @@ describe('the report to paste', () => {
       'paid to ready median 6 min, worst 20 min',
       'x1 [server] db timeout',
       '| at place (orders.ts:10)',
+      'SCREEN DETAILS (1;',
+      '- board tv0000000001 · browser · ',
+      '| cookies: OFF',
       'DATABASE 30.0 MB',
       'orders: 1200 rows',
     ])
