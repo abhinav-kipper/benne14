@@ -2213,3 +2213,31 @@ test('reports: each day of the week shows its takings on its bar, and a tap show
   await empty.click();
   await expect(page.getByTestId('day-detail')).toHaveCount(0);
 });
+
+test('the owner app offers a newer version with one tap, and says nothing while it is up to date', async ({ page }) => {
+  await owner(page);
+  await expect(page.getByTestId('tab-today')).toBeVisible();
+  await expect(page.getByTestId('update')).toHaveCount(0); // same version as the server
+
+  // the live site moves on: the next look finds a newer build
+  await page.route('**/api/version', (r) => r.fulfill({ json: { build: 'a-newer-build', screens: 'same' } }));
+  await page.reload();
+  const line = page.getByTestId('update');
+  await expect(line).toContainText('New version');
+  // it waits for the tap: nothing reloads by itself
+  await page.evaluate(() => ((window as unknown as { stayed: boolean }).stayed = true));
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
+  await page.unroute('**/api/version');
+  await line.click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBeUndefined();
+  await expect(page.getByTestId('update')).toHaveCount(0); // now on the live version
+});
+
+test('the owner app says nothing when the version cannot be read', async ({ page }) => {
+  await page.route('**/api/version', (r) => r.abort());
+  await owner(page);
+  await expect(page.getByTestId('tab-today')).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(page.getByTestId('update')).toHaveCount(0);
+});
