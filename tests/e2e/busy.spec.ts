@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { makeKioskKey } from '../../lib/kioskkey';
 
 // Rush hour and long-running screens: every ready order visible on the TV, a full kitchen rail says
 // how many orders are out of view, new orders flash, sound is remembered, screens reload after a deploy.
@@ -12,9 +13,14 @@ test.beforeAll(async ({ request }) => {
 });
 
 let k = 0;
+// Orders are limited to 120 a minute for one kiosk. The suites that share this test server place
+// theirs at the same time, so this one orders as a kiosk of its own and none of them can use up
+// another's allowance (seen when the suites began running on a machine to themselves, and faster).
+const OWN_KIOSK = { 'x-kiosk-key': makeKioskKey('2468', '', 'busyspec0001') };
 const paidOrder = async (r: APIRequestContext, upTo: 'new' | 'ready') => {
   const o = await (
     await r.post('/api/orders', {
+      headers: OWN_KIOSK,
       data: {
         key: `busy-${Date.now()}-${k++}`,
         type: 'takeaway',
