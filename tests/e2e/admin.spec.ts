@@ -1453,6 +1453,7 @@ const system = async (r: APIRequestContext) =>
     errors: { source: string; message: string; detail: string | null }[];
     problems: { level: string; text: string }[];
     build: string;
+    screens: string;
   };
 
 test('the technical page shows speed, grouped errors and a report to copy; it needs the owner PIN', async ({
@@ -1532,7 +1533,8 @@ test('the owner app shows which screens are alive, and an error a screen ran int
   const sys = await system(request);
   const k = sys.devices.find((d) => d.kind === 'kiosk')!;
   expect(k.id).toMatch(/^[a-z0-9]{8,24}$/);
-  expect(k.build).toBe(sys.build); // it says which version it runs
+  expect(k.build).toBe(sys.screens); // it says which version of the shop's screens it runs
+  expect(sys.screens).not.toBe(sys.build); // …which is not the build: an owner-app release leaves it alone
 
   // a screen crashes: it restarts itself, and the owner can see what happened
   const crash = await (await browser.newContext()).newPage();
