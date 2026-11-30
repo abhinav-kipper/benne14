@@ -18,6 +18,7 @@ export interface Report {
 export interface SystemReport {
   now: string;
   build: string;
+  screens?: string; // the shop screens' own version (absent from a server before it had one)
   store: string;
   payments: string;
   testMode: boolean;

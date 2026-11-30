@@ -112,6 +112,18 @@ describe('system page: what needs the owner’s eye', () => {
     expect(problems(input({ devices: fresh }))).toEqual([]);
   });
 
+  it('compares a shop screen with the screens’ own version, not the build: an owner-app release leaves it current', () => {
+    const on = (build: string) => [
+      dev('kiosk', 0, { build }),
+      dev('kitchen', 0, { build }),
+      dev('board', 0, { build }),
+    ];
+    // the server is on a new build, the screens' version is unchanged and that is what they say
+    expect(problems(input({ build: 'v3', screensBuild: 's1', devices: on('s1') }))).toEqual([]);
+    // the screens' version moved on and a screen has not followed
+    const behind = problems(input({ build: 'v3', screensBuild: 's2', devices: on('s1') }));
+    expect(behind.map((p) => p.key)).toEqual(['old:kiosk', 'old:kitchen', 'old:board']);
+  });
   it('says UPI is not working at the first failed start, for ten minutes, and counts it once', () => {
     const down = (minsAgo: number): ErrorEntry => ({
       ...err(minsAgo, 'server'),
@@ -126,9 +138,19 @@ describe('system page: what needs the owner’s eye', () => {
     // a QR made since then means it works: no alert, whatever happened a minute ago
     expect(problems(input({ errors: [down(2)], upiBackAt: at(1) }))).toEqual([]);
     expect(problems(input({ errors: [down(1)], upiBackAt: at(5) })).map((x) => x.key)).toEqual(['upi-down']);
-    expect(upiState([{ at: at(1), message: UPI_UP }, down(2)])).toEqual({ downAt: null, backAt: at(1) });
-    expect(upiState([down(1), { at: at(5), message: UPI_UP }])).toEqual({ downAt: at(1), backAt: null });
-    expect(upiState([{ at: at(5), message: UPI_UP }])).toEqual({ downAt: null, backAt: null });
+    expect(upiState([{ at: at(1), message: UPI_UP, source: 'server' }, down(2)])).toEqual({
+      downAt: null,
+      backAt: at(1),
+    });
+    expect(upiState([down(1), { at: at(5), message: UPI_UP, source: 'server' }])).toEqual({
+      downAt: at(1),
+      backAt: null,
+    });
+    expect(upiState([{ at: at(5), message: UPI_UP, source: 'server' }])).toEqual({ downAt: null, backAt: null });
+    // anyone can write to the screens' log; only the server's own word counts
+    const forged: ErrorEntry = { ...down(1), source: 'kiosk' };
+    expect(problems(input({ errors: [forged] })).map((x) => x.key)).not.toContain('upi-down');
+    expect(upiState([forged])).toEqual({ downAt: null, backAt: null });
     // three of them are still one message, not also "3 errors"
     expect(problems(input({ errors: [down(1), down(3), down(5)] })).map((x) => x.key)).toEqual(['upi-down']);
   });

@@ -10,7 +10,7 @@ import { SHOP } from './shop';
 import type { Store } from './store';
 import { alertChanges, problems, worthAPush, isNote, upiState } from './system';
 import { isTestMode } from './testmode';
-import { BUILD_ID } from './version';
+import { BUILD_ID, SCREENS_ID } from './version';
 
 export async function systemReport(store: Store) {
   const [devices, logged, applied, events, alerts, subs] = await Promise.all([
@@ -29,6 +29,7 @@ export async function systemReport(store: Store) {
   return {
     now: new Date(now).toISOString(),
     build: BUILD_ID,
+    screens: SCREENS_ID, // the shop screens' own version: what a kiosk, kitchen or TV should be on
     store: store.kind,
     payments: paymentMode(),
     testMode,
@@ -41,6 +42,7 @@ export async function systemReport(store: Store) {
       now,
       open: hour >= SHOP.hours.open && hour < SHOP.hours.close,
       build: BUILD_ID,
+      screensBuild: SCREENS_ID,
       devices,
       errors,
       missingMigrations: missing,
