@@ -764,63 +764,16 @@
   font-size: 16px;
   color: var(--cream-3);
 }
-.k-sheet .pairs .eyebrow {
-  display: block;
-  margin-bottom: 8px;
-}
-/* two drinks side by side, like the extras above them, so the sheet still fits without scrolling */
-.k-sheet .pairgrid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.k-sheet .pairgrid.one {
-  grid-template-columns: 1fr;
-}
-.k-sheet .pairgrid .pair {
-  gap: 12px;
-  padding: 8px 10px 8px 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--s2);
-  min-width: 0;
-}
-.k-sheet .pairgrid .pair.on {
-  border-color: var(--benne);
-}
-.k-sheet .pairgrid .pimg {
-  width: 84px;
-  height: 56px;
-  border-radius: 10px;
-}
-.k-sheet .pairgrid .what {
-  flex: 1;
-  min-width: 0;
-}
-.k-sheet .pairgrid .what b {
-  font-size: 17px;
-  margin: 0 0 2px;
-  line-height: 1.15;
-}
-.k-sheet .pairgrid .what .price {
-  font-size: 19px;
-  color: var(--cream-2);
-}
-.k-sheet .pairgrid .add {
-  width: 52px;
-  height: 52px;
-  flex-shrink: 0;
-}
 .k-sheet .pair .step.small {
-  height: 52px;
+  height: 56px;
   border-radius: 12px;
   background: var(--benne);
   color: var(--benne-ink);
   flex-shrink: 0;
 }
 .k-sheet .pair .step.small button {
-  width: 40px;
-  height: 52px;
+  width: 46px;
+  height: 56px;
   font-size: 26px;
   color: var(--benne-ink);
 }

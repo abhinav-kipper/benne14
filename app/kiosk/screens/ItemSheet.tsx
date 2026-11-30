@@ -2,7 +2,7 @@
 // One dish: extras, kitchen notes, the filter-coffee pairing and quantity.
 import { useState } from 'react';
 import { useCatalog } from '@/components/Catalog';
-import { PAIRINGS, itemById, notesFor } from '@/lib/menu';
+import { itemById, notesFor, pairingFor } from '@/lib/menu';
 import { priceLine, type CartLine } from '@/lib/pricing';
 import { Photo, type Line } from './shared';
 
@@ -37,21 +37,14 @@ export function ItemSheet({
     else if (catalog.groups[g].kind === 'one') choices[g] = [catalog.groups[g].defaultId!];
   }
   const notes = noted.filter((id) => notesFor(item, catalog).some((n) => n.id === id));
-  // "Goes well with": the drinks a food dish is offered, each counted on its own. How many dosas and
-  // how many coffees are two separate numbers, as a family orders them.
-  const [drinks, setDrinks] = useState<Record<string, number>>({});
+  // "Goes well with": one drink beside a food dish, with its own counter. How many dosas and how many
+  // coffees are two separate numbers, as a family orders them.
+  const [drinkQty, setDrinkQty] = useState(0);
   const line: CartLine = { itemId, qty, choices, notes };
-  const pairings =
-    item.cat === 'drinks' || editing
-      ? []
-      : PAIRINGS.map((id) => itemById(id, catalog)).filter(
-          (d): d is NonNullable<typeof d> => !!d && !d.soldOut && !inCart.includes(d.id), // hidden by the owner: undefined
-        );
-  const wanted: Record<string, number> = {};
-  for (const d of pairings) if (drinks[d.id]) wanted[d.id] = drinks[d.id];
-  const total = priceLine(line, catalog).lineTotal + pairings.reduce((a, d) => a + (wanted[d.id] ?? 0) * d.price, 0);
-  const bump = (id: string, by: number) =>
-    setDrinks((c) => ({ ...c, [id]: Math.max(0, Math.min(10, (c[id] ?? 0) + by)) }));
+  const pairing = itemById(pairingFor(item.id), catalog); // undefined when the owner has hidden it
+  const showPair = !!pairing && item.cat !== 'drinks' && !inCart.includes(pairing.id) && !editing && !pairing.soldOut;
+  const drinks = showPair && drinkQty ? drinkQty : 0;
+  const total = priceLine(line, catalog).lineTotal + drinks * (pairing?.price ?? 0);
 
   const pick = (g: string, id: string) =>
     setChoices((c) => {
@@ -149,41 +142,40 @@ export function ItemSheet({
               </div>
             </div>
           )}
-          {pairings.length > 0 && (
-            <div className="grp pairs">
-              <small className="eyebrow">Goes well with</small>
-              <div className={`pairgrid ${pairings.length === 1 ? 'one' : ''}`}>
-                {pairings.map((d) => {
-                  const n = wanted[d.id] ?? 0;
-                  return (
-                    <div className={`pair ${n ? 'on' : ''}`} key={d.id} data-testid={`pair-${d.id}`}>
-                      <div className="pimg">
-                        <Photo item={d} />
-                      </div>
-                      <div className="what">
-                        {/* the short name: the card is narrow */}
-                        <b>{d.name.replace(/^(Udupi|Bengaluru) /, '')}</b>
-                        <span className="price">+₹{d.price}</span>
-                      </div>
-                      {n === 0 ? (
-                        <button className="add" onClick={() => bump(d.id, 1)} aria-label={`Add ${d.name}`}>
-                          +
-                        </button>
-                      ) : (
-                        <div className="step small">
-                          <button onClick={() => bump(d.id, -1)} aria-label={`One ${d.name} fewer`}>
-                            −
-                          </button>
-                          <span data-testid={`pair-qty-${d.id}`}>{n}</span>
-                          <button onClick={() => bump(d.id, 1)} aria-label={`One more ${d.name}`}>
-                            +
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+          {showPair && (
+            <div className="grp pair" data-testid={`pair-${pairing.id}`}>
+              <div className="pimg">
+                <Photo item={pairing} />
               </div>
+              <div style={{ flex: 1 }}>
+                <small className="eyebrow">Goes well with</small>
+                <b>{pairing.name}</b>
+                <span>{pairing.desc}</span>
+              </div>
+              <span className="price" style={{ fontSize: 26 }}>
+                +₹{pairing.price}
+              </span>
+              {drinks === 0 ? (
+                <button className="add" onClick={() => setDrinkQty(1)} aria-label={`Add ${pairing.name}`}>
+                  +
+                </button>
+              ) : (
+                <div className="step small">
+                  <button
+                    onClick={() => setDrinkQty((n) => Math.max(0, n - 1))}
+                    aria-label={`One ${pairing.name} fewer`}
+                  >
+                    −
+                  </button>
+                  <span data-testid="pair-qty">{drinks}</span>
+                  <button
+                    onClick={() => setDrinkQty((n) => Math.min(10, n + 1))}
+                    aria-label={`One more ${pairing.name}`}
+                  >
+                    +
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -193,7 +185,11 @@ export function ItemSheet({
             <span>{qty}</span>
             <button onClick={() => setQty((q) => Math.min(20, q + 1))}>+</button>
           </div>
-          <button className="btn-benne" onClick={() => onAdd(line, wanted)} data-testid="add-to-order">
+          <button
+            className="btn-benne"
+            onClick={() => onAdd(line, showPair && drinks ? { [pairing.id]: drinks } : {})}
+            data-testid="add-to-order"
+          >
             <span>{editing ? 'Update order' : 'Add to order'}</span>
             <span className="amt">₹{total}</span>
           </button>
