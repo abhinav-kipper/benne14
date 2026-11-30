@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { counterPaid } from '../support/kiosk';
 
 // What happens when the shop's Wi-Fi drops, a request fails half-way, or a customer walks away.
@@ -255,6 +255,49 @@ test('kiosk: an unpaid UPI QR expires after 5 minutes and frees the order', asyn
     (x: { token: string }) => x.token === token,
   );
   expect(o.status).toBe('cancelled');
+});
+
+test('phone bill: when the stamp card cannot be fetched, the bill is the bill it always was', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const o = await (
+    await page.request.post('/api/orders', {
+      data: {
+        key: `res-card-${Date.now()}`,
+        type: 'dine_in',
+        name: 'Asha',
+        payMethod: 'cash',
+        lines: [{ itemId: 'masala-dosa', qty: 1, choices: {}, notes: [] }],
+      },
+    })
+  ).json();
+  const bill = async () => {
+    await page.goto(`/r/${o.id}`);
+    await expect(page.getByTestId('bill-total')).toContainText(String(o.total), { timeout: 8000 });
+    await expect(page.getByTestId('bill')).toContainText('Masala Dosa');
+    await expect(page.getByTestId('receipt-status')).toBeVisible();
+    await expect(page.getByTestId('stamps')).toHaveCount(0);
+    await expect(page.getByTestId('stamps-keep')).toHaveCount(0);
+    return page.locator('.rcpt').innerText();
+  };
+  const asUsual = await bill(); // the card is off on this server: this is the bill as it has always been
+  let asked = 0;
+  for (const fail of [
+    (r: Route) => r.abort(),
+    (r: Route) => r.fulfill({ status: 500, json: { error: 'Something went wrong' } }),
+    (r: Route) => r.fulfill({ status: 200, contentType: 'text/html', body: '<html>Just a moment…</html>' }),
+    (r: Route) => r.fulfill({ status: 200, json: { state: 'card' } }), // an answer of the wrong shape
+    (r: Route) => r.fulfill({ status: 200, json: null }),
+  ]) {
+    await page.unroute('**/api/orders/*/card');
+    await page.route('**/api/orders/*/card', (r) => {
+      asked++;
+      return fail(r);
+    });
+    expect(await bill()).toBe(asUsual);
+  }
+  expect(asked).toBeGreaterThanOrEqual(5); // the card was asked for each time, and each failure was swallowed
+  expect(errors).toEqual([]);
 });
 
 test('phone bill: a wrong link says so instead of loading forever', async ({ page }) => {

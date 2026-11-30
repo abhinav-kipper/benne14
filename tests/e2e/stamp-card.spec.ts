@@ -416,8 +416,9 @@ test('the card APIs: the kiosk’s needs the kiosk key, and none of them takes n
   request,
   playwright,
 }) => {
-  const bare = await playwright.request.newContext({ baseURL: test.info().project.use.baseURL });
+  const bare = await playwright.request.newContext({ baseURL: test.info().project.use.baseURL, extraHTTPHeaders: {} });
   expect((await bare.get(`/api/card?phone=${PHONE}`)).status()).toBe(401); // nobody outside can look a number up
+  expect((await bare.get(`/api/card?phone=${PHONE}`, { headers: { 'x-kiosk-key': 'made-up' } })).status()).toBe(401);
   await bare.dispose();
   for (const bad of ['', '12345', '1234567890', 'abc', '98765432101'])
     expect((await request.get(`/api/card?phone=${bad}`)).status(), `phone ${bad}`).toBe(400);

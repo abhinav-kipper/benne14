@@ -257,3 +257,52 @@ test('the total the customer saw must be the total charged', async ({ request })
   for (const k of ['has spaces in it', 'semi;colon;key', 'per%cent%key', 'a:b:c:d:e'])
     expect((await place(request, { key: k })).status(), k).toBe(400);
 });
+
+// The stamp card's endpoints. The card is off on this server (as it ships), so every one of them
+// must refuse bad input with a 400 and otherwise say "off": nothing here may change an order.
+test('stamp card API: bad input is a 400, and with the card off nothing is told or kept', async ({
+  request,
+  playwright,
+  baseURL,
+}) => {
+  expect(await (await request.get('/api/kiosk')).json()).toMatchObject({ stamps: false });
+  // the kiosk's card lookup: kiosk key first, then a whole number, then "off"
+  const stranger = await playwright.request.newContext({ baseURL, extraHTTPHeaders: {} });
+  expect((await stranger.get('/api/card?phone=9876543210')).status()).toBe(401);
+  await stranger.dispose();
+  for (const bad of ['', '12345', '1234567890', 'call me', '98765432101', '%00'])
+    expect((await request.get(`/api/card?phone=${bad}`)).status(), `phone "${bad}"`).toBe(400);
+  expect((await request.get('/api/card')).status()).toBe(400);
+  expect((await request.get('/api/card?phone=9876543210')).status()).toBe(404);
+
+  // an order's card: a bad id is "not found", and with the card off the answer is just "off"
+  expect((await request.get('/api/orders/not-an-id/card')).status()).toBe(404);
+  expect((await request.get(`/api/orders/${NIL}/card`)).status()).toBe(404);
+  const o = await (await place(request, {})).json();
+  await status(request, o.id, { to: 'new' });
+  expect(await (await request.get(`/api/orders/${o.id}/card`)).json()).toEqual({ state: 'off' });
+  const keep = (id: string, body: string) =>
+    request.post(`/api/orders/${id}/card`, { data: body, headers: { 'Content-Type': 'application/json' } });
+  for (const body of ['{bad', '', 'null', '[]', '"x"', '{}', '{"phone":"12345"}', '{"phone":9876543210}'])
+    expect((await keep(o.id, body)).status(), `keep body ${body}`).toBe(400);
+  expect((await keep(o.id, '{"phone":"9876543210","offers":"yes"}')).status()).toBe(400);
+  expect((await keep('not-an-id', '{"phone":"9876543210"}')).status()).toBe(404);
+  expect((await keep(NIL, '{"phone":"9876543210"}')).status()).toBe(404);
+  expect((await keep(o.id, '{"phone":"9876543210","offers":true}')).status()).toBe(409); // the card is off
+  expect(await (await request.get(`/api/orders/${o.id}/card`)).json()).toEqual({ state: 'off' });
+
+  // placing an order: the two new fields are checked, a free dish is never added, and an order
+  // sent with them (card off) is the order it would have been without them
+  for (const data of [{ offers: 'yes' }, { offers: 1 }, { reward: 'yes' }, { reward: 1 }])
+    expect((await place(request, data)).status(), JSON.stringify(data)).toBe(400);
+  expect((await place(request, { phone: '9876543210', reward: true })).status()).toBe(409);
+  const plain = await (await place(request, { phone: '9876543210' })).json();
+  const ticked = await (await place(request, { phone: '9876543210', offers: true, reward: false })).json();
+  expect(ticked.lines).toEqual(plain.lines);
+  expect([ticked.total, ticked.itemCount]).toEqual([plain.total, plain.itemCount]);
+  // a retry of the same request is still the same order, tick and all
+  const key = `api-stamp-${Date.now()}`;
+  const a = await (await place(request, { key, phone: '9876543210', offers: true })).json();
+  const again = await (await place(request, { key, phone: '9876543210', offers: true })).json();
+  expect(again.id).toBe(a.id);
+});
