@@ -112,6 +112,18 @@ describe('system page: what needs the owner’s eye', () => {
     expect(problems(input({ devices: fresh }))).toEqual([]);
   });
 
+  it('compares a shop screen with the screens’ own version, not the build: an owner-app release leaves it current', () => {
+    const on = (build: string) => [
+      dev('kiosk', 0, { build }),
+      dev('kitchen', 0, { build }),
+      dev('board', 0, { build }),
+    ];
+    // the server is on a new build, the screens' version is unchanged and that is what they say
+    expect(problems(input({ build: 'v3', screensBuild: 's1', devices: on('s1') }))).toEqual([]);
+    // the screens' version moved on and a screen has not followed
+    const behind = problems(input({ build: 'v3', screensBuild: 's2', devices: on('s1') }));
+    expect(behind.map((p) => p.key)).toEqual(['old:kiosk', 'old:kitchen', 'old:board']);
+  });
   it('says UPI is not working at the first failed start, for ten minutes, and counts it once', () => {
     const down = (minsAgo: number): ErrorEntry => ({
       ...err(minsAgo, 'server'),
