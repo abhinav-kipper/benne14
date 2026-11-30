@@ -276,9 +276,9 @@ test('kitchen reloads itself when a new version is deployed', async ({ page }) =
   expect(loads).toBe(3); // only the reload this test did itself
 });
 
-// 2026-11-30: a release went out, the kiosk began its reload, and it was not heard from again until
-// someone at the shop looked at it. A reload with the connection down leaves the browser's own error
-// page on the tablet, so a screen first makes sure the shop's server answers.
+// 2026-11-30: a release went out and the shop's kiosk went silent at the moment it was due to reload.
+// A reload with the connection down leaves the browser's own error page on the tablet, so a screen
+// first makes sure the shop's server answers.
 test('a screen does not reload for a new version while it cannot reach the server; it does once it can', async ({
   page,
 }) => {
