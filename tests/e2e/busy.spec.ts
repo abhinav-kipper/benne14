@@ -293,7 +293,7 @@ test('a screen does not reload for a new version while it cannot reach the serve
   expect(loads).toBe(1);
   await expect(page.getByText('Ready at counter')).toBeVisible(); // still the kitchen screen, not an error page
   wifi = true;
-  await expect.poll(() => loads, { timeout: 20_000 }).toBe(2);
+  await expect.poll(() => loads, { timeout: 45_000 }).toBe(2); // it asks again half a minute after a failed ask
   await expect(page.getByText('Ready at counter')).toBeVisible();
 });
 

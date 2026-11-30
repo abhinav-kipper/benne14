@@ -28,6 +28,7 @@ export const challengedLately = (now = Date.now()) => !!net.lastChallenge && now
 // the screen was, with nobody at the shop who knows to press anything; one while the host is
 // challenging leaves the TV on the host's error page. The shop's Wi-Fi drops many times an hour,
 // so "it answered a minute ago" is not enough.
+const ASK_AGAIN_MS = 30_000;
 export async function serverAnswers(): Promise<boolean> {
   if (navigator.onLine === false) return false;
   try {
@@ -42,6 +43,7 @@ export function useAutoReload(safe = true, wait: Wait = [0, 0], wary = false) {
   const target = useRef<string | null>(null);
   const dueAt = useRef(0);
   const asking = useRef(false);
+  const askAgainAt = useRef(0);
   const ok = useRef(safe);
   ok.current = safe;
   const range = useRef(wait);
@@ -64,11 +66,14 @@ export function useAutoReload(safe = true, wait: Wait = [0, 0], wary = false) {
     } catch {
       return;
     }
-    if (asking.current) return;
+    if (asking.current || Date.now() < askAgainAt.current) return;
     asking.current = true;
     void serverAnswers().then((up) => {
       asking.current = false;
-      if (!up || !ok.current) return; // not reachable, or a customer began meanwhile: the next look tries again
+      // no answer: ask again in half a minute, not at every look (each ask is a request from the
+      // shop's one address, and that is the thing the host counts)
+      if (!up) askAgainAt.current = Date.now() + ASK_AGAIN_MS;
+      if (!up || !ok.current) return; // not reachable, or a customer began meanwhile: a later look tries again
       try {
         sessionStorage.setItem(RELOADED_FOR, to);
       } catch {

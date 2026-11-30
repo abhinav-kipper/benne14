@@ -1,6 +1,4 @@
 import { Fit } from '@/components/Fit';
-import { Started } from '@/components/Started';
-import { StartWatch } from '@/components/StartWatch';
 import Kiosk from './Kiosk';
 import './kiosk.css';
 import { isTestMode } from '@/lib/testmode';
@@ -10,12 +8,8 @@ export const metadata = { title: 'benne 14 — Order here', manifest: '/kiosk.we
 
 export default function KioskPage() {
   return (
-    <>
-      <StartWatch />
-      <Started />
-      <Fit w={800} h={1280}>
-        <Kiosk mock={process.env.PAYMENTS === 'mock'} testMode={isTestMode()} />
-      </Fit>
-    </>
+    <Fit w={800} h={1280}>
+      <Kiosk mock={process.env.PAYMENTS === 'mock'} testMode={isTestMode()} />
+    </Fit>
   );
 }

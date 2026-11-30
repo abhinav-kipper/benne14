@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { BEAT_MS } from '../system';
 import { BUILD_ID } from '../version';
 import { FOREIGN_KEY, net, timeLimit } from './http';
-import { HEALED } from './screen';
+import { HEALED, serverAnswers } from './screen';
 import { usePoll } from './poll';
 
 const DEVICE_KEY = 'benne14.device';
@@ -179,9 +179,9 @@ export function useWatch(kind: 'kiosk' | 'kitchen' | 'board' | 'owner', screen =
         const kept = sessionStorage.getItem(FOREIGN_KEY);
         if (!kept) return;
         const f = JSON.parse(kept) as { n: number; last: string };
-        void fetch('/api/ping', { cache: 'no-store', signal: timeLimit(6000) })
-          .then((r) => {
-            if (!r.ok) return; // still shut out: keep it for later
+        void serverAnswers()
+          .then((up) => {
+            if (!up) return; // still shut out: keep it for later
             sessionStorage.removeItem(FOREIGN_KEY);
             sendNote(kind, 'answered by something that was not the shop', `${f.n} such answer(s); the last: ${f.last}`);
           })
