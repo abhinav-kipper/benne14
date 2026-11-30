@@ -465,14 +465,14 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       // giving a number changes nothing else about the order
       expect(await s.getOrder(none.id)).toEqual(none);
 
-      // who agreed to offers: the latest answer for each number
+      // who agreed to offers: a no becomes a yes, a yes is never undone by a later unticked box
       expect(await s.listConsents()).toEqual({});
       await s.saveConsent('9876543210', true);
       await s.saveConsent('9123456780', false);
       await s.saveConsent('9876543210', false);
-      expect(await s.listConsents()).toEqual({ '9876543210': false, '9123456780': false });
+      expect(await s.listConsents()).toEqual({ '9876543210': true, '9123456780': false });
       await s.saveConsent('9123456780', true);
-      expect(await s.listConsents()).toEqual({ '9876543210': false, '9123456780': true });
+      expect(await s.listConsents()).toEqual({ '9876543210': true, '9123456780': true });
     });
 
     it('one device of each kind can be the shop’s own; the rest can be forgotten', async () => {

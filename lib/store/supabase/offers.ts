@@ -119,7 +119,8 @@ export async function saveSettings(db: Db, patch: Partial<KioskSettings>, events
 export async function saveConsent(db: Db, phone: string, ok: boolean) {
   const { error } = await db
     .from('offer_consents')
-    .upsert({ phone, ok, updated_at: new Date().toISOString() }, { onConflict: 'phone' });
+    // an unticked box (ok = false) is only written for a number seen for the first time
+    .upsert({ phone, ok, updated_at: new Date().toISOString() }, { onConflict: 'phone', ignoreDuplicates: !ok });
   if (missing(error)) return;
   if (error) throw new StoreError(error.message, 500);
 }

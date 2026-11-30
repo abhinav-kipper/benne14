@@ -518,3 +518,8 @@
   font-size: 13px;
   color: var(--cream-3);
 }
+/* the one place that is something to eat says so in red */
+.gang-prize span {
+  color: var(--chilli);
+  opacity: 1;
+}

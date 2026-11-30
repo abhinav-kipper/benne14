@@ -33,13 +33,17 @@ const Art = ({ children }: { children: ReactNode }) => (
   </svg>
 );
 // A steel bowl with something in it: chutney and sambar are the same bowl with a different filling.
-const Bowl = ({ fill, children }: { fill: string; children: ReactNode }) => (
+const Bowl = ({ fill, top, children }: { fill: string; top: number; children: ReactNode }) => (
   <Art>
-    <ellipse cx="50" cy="84" rx="32" ry="6" fill="#000" opacity=".12" />
-    <path d="M12 42h76c0 26-14 40-38 40S12 68 12 42z" fill="#D5DAE1" stroke="#9AA2AD" strokeWidth="3" />
-    <ellipse cx="50" cy="42" rx="38" ry="11" fill={fill} stroke="#9AA2AD" strokeWidth="3" />
+    <ellipse cx="50" cy={top + 40} rx="32" ry="6" fill="#000" opacity=".12" />
+    <path
+      d={`M14 ${top}h72c0 26-13 37-36 37S14 ${top + 26} 14 ${top}z`}
+      fill="#D5DAE1"
+      stroke="#9AA2AD"
+      strokeWidth="3"
+    />
+    <ellipse cx="50" cy={top} rx="36" ry="10" fill={fill} stroke="#9AA2AD" strokeWidth="3" />
     {children}
-    <Face cx={50} cy={62} k={0.85} />
   </Art>
 );
 
@@ -89,93 +93,124 @@ export function GangHost() {
 // ---- Who is on the card. Swap names, labels, drawings and lines here; nothing else reads them. ----
 export interface GangMember {
   id: string;
-  name: string; // as said in a sentence: "Today you met Idli."
+  name: string; // the first, black half of the reveal: "Captain Idli"
   label: string; // the word under their place on the card
-  quip: string; // the second, red half of the reveal: "Idli. Soft landing."
+  quip: string; // the second, red half: "reporting."
   art: ReactNode;
 }
-// The four friends, in the order they are collected (lib/loyalty.ts FRIENDS).
+// The four friends, in the order they are collected (lib/loyalty.ts FRIENDS). Each is dressed up
+// (a cap, a moustache, headphones, a mortarboard) so nobody reads a stamp as "a free idli today":
+// only the fifth place, the crowned dosa, is something given away.
 export const GANG: GangMember[] = [
   {
     id: 'idli',
-    name: 'Idli',
-    label: 'Idli',
-    quip: 'Soft landing.',
+    name: 'Captain Idli',
+    label: 'Capt. Idli',
+    quip: 'reporting.',
     art: (
       <Art>
-        <ellipse cx="50" cy="78" rx="34" ry="7" fill="#000" opacity=".12" />
+        <ellipse cx="50" cy="84" rx="34" ry="7" fill="#000" opacity=".12" />
         <path
-          d="M12 56c0-22 17-34 38-34s38 12 38 34c0 13-17 20-38 20S12 69 12 56z"
+          d="M12 62c0-22 17-34 38-34s38 12 38 34c0 13-17 20-38 20S12 75 12 62z"
           fill="#FFFDF6"
           stroke="#D8CFBE"
           strokeWidth="3"
         />
-        <path d="M24 44c6-10 16-14 26-14" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
-        <Face cx={50} cy={52} k={1} />
+        <Face cx={50} cy={60} k={1} />
+        <path d="M27 30q23-26 46 0v5H27z" fill="#1F3A5F" />
+        <rect x="24" y="31" width="52" height="7" rx="3.5" fill="#F5C542" />
+        <path d="M24 38h44q-10 9-44 4z" fill="#15283F" />
+        <circle cx="50" cy="21" r="4.5" fill="#F5C542" />
       </Art>
     ),
   },
   {
     id: 'vada',
-    name: 'Vada',
-    label: 'Vada',
-    quip: 'Well rounded.',
+    name: 'Vada Anna',
+    label: 'Vada Anna',
+    quip: 'has arrived.',
     art: (
       <Art>
-        <ellipse cx="50" cy="82" rx="34" ry="7" fill="#000" opacity=".12" />
+        <ellipse cx="50" cy="84" rx="34" ry="7" fill="#000" opacity=".12" />
         <circle cx="50" cy="50" r="36" fill="#C9782F" stroke="#9A5518" strokeWidth="3" />
-        <circle cx="50" cy="36" r="9" fill="#7A3F0E" />
+        <circle cx="50" cy="32" r="8" fill="#7A3F0E" />
         <g fill="#E39B4A">
           <circle cx="24" cy="38" r="3" />
           <circle cx="76" cy="40" r="3.5" />
-          <circle cx="30" cy="70" r="2.5" />
-          <circle cx="72" cy="68" r="3" />
+          <circle cx="30" cy="72" r="2.5" />
+          <circle cx="72" cy="70" r="3" />
         </g>
-        <Face cx={50} cy={60} k={0.9} />
+        <Face cx={50} cy={54} k={0.9} />
+        <path d="M50 62c-7-8-20-6-25 3 8 3 18 4 25-3zM50 62c7-8 20-6 25 3-8 3-18 4-25-3z" fill={INK} />
       </Art>
     ),
   },
   {
     id: 'chutney',
-    name: 'Chutney',
-    label: 'Chutney',
-    quip: 'Fresh.',
+    name: 'DJ Chutney',
+    label: 'DJ Chutney',
+    quip: 'drops in.',
     art: (
-      <Bowl fill="#6DB56A">
-        <g fill="#3E7C51">
-          <circle cx="38" cy="40" r="2.5" />
-          <circle cx="58" cy="44" r="2" />
-          <circle cx="64" cy="38" r="2.5" />
-        </g>
+      <Bowl fill="#6DB56A" top={46}>
+        <path d="M40 78q10 7 20 0" fill="none" stroke={INK} strokeWidth="2.4" strokeLinecap="round" />
+        <ellipse cx="30" cy="70" rx="4.5" ry="3" fill="#FF8FA3" opacity=".8" />
+        <ellipse cx="70" cy="70" rx="4.5" ry="3" fill="#FF8FA3" opacity=".8" />
+        <rect x="30" y="58" width="17" height="11" rx="4.5" fill="#1c1a15" />
+        <rect x="53" y="58" width="17" height="11" rx="4.5" fill="#1c1a15" />
+        <path d="M46 62h8" stroke="#1c1a15" strokeWidth="3" />
+        <path d="M34 61h5" stroke="#fff" strokeWidth="2" strokeLinecap="round" opacity=".7" />
+        <path d="M10 54a40 42 0 0 1 80 0" fill="none" stroke="#E8553A" strokeWidth="5" strokeLinecap="round" />
+        <rect x="3" y="50" width="13" height="22" rx="6" fill="#E8553A" />
+        <rect x="84" y="50" width="13" height="22" rx="6" fill="#E8553A" />
       </Bowl>
     ),
   },
   {
     id: 'sambar',
-    name: 'Sambar',
-    label: 'Sambar',
-    quip: 'Hot stuff.',
+    name: 'Professor Sambar',
+    label: 'Prof. Sambar',
+    quip: 'approves.',
     art: (
-      <Bowl fill="#E8793A">
-        <g fill="#F5C542">
-          <circle cx="36" cy="42" r="3" />
-          <circle cx="60" cy="39" r="2.5" />
-        </g>
-        <circle cx="50" cy="45" r="2.5" fill="#3E7C51" />
+      <Bowl fill="#E8793A" top={50}>
+        <Face cx={50} cy={68} k={0.8} />
+        <circle cx="40.5" cy="68" r="7.5" fill="none" stroke="#1c1a15" strokeWidth="2.4" />
+        <circle cx="59.5" cy="68" r="7.5" fill="none" stroke="#1c1a15" strokeWidth="2.4" />
+        <path d="M48 68h4" stroke="#1c1a15" strokeWidth="2.4" />
+        <path d="M34 26v10q16 8 32 0V26" fill="#2b2822" />
+        <path d="M50 8l36 13-36 13-36-13z" fill="#1c1a15" />
+        <path d="M82 22v14" stroke="#F5C542" strokeWidth="2.5" strokeLinecap="round" />
+        <circle cx="82" cy="38" r="3.5" fill="#F5C542" />
       </Bowl>
     ),
   },
 ];
-// The fifth place: the free dish. (A placeholder drawing: the host's own dosa, off its legs.)
+// The fifth place: the free dish, wearing a crown. The only place that is something to eat.
 export const PRIZE: GangMember = {
   id: 'prize',
-  name: 'Benne dosa',
-  label: '5th visit',
+  name: 'Benne dosa.',
+  label: 'FREE dosa',
   quip: 'On us.',
   art: (
-    <svg viewBox="4 4 232 156" aria-hidden="true">
-      <DosaBody />
-    </svg>
+    <Art>
+      <ellipse cx="50" cy="86" rx="36" ry="6" fill="#000" opacity=".12" />
+      <path
+        d="M8 74A42 42 0 0 1 92 74q0 7-7 7H15q-7 0-7-7z"
+        fill="#FFD766"
+        stroke="#D98A1F"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path d="M18 70A32 32 0 0 1 46 42" fill="none" stroke="#FFEFB8" strokeWidth="5" strokeLinecap="round" />
+      <Face cx={50} cy={62} k={0.85} />
+      <path
+        d="M32 16l7 11 11-16 11 16 7-11v20H32z"
+        fill="#F5C542"
+        stroke="#D98A1F"
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+      />
+      <circle cx="50" cy="29" r="2.5" fill="#E8553A" />
+    </Art>
   ),
 };
 export const memberAt = (place: number) => (place >= GANG.length ? PRIZE : GANG[place]);
@@ -184,24 +219,24 @@ export const memberAt = (place: number) => (place >= GANG.length ? PRIZE : GANG[
 // on the kiosk before ordering, and on the phone bill before and after the scratch.
 export const SAY: { kiosk: string; before: string; after: string }[] = [
   {
-    kiosk: 'New here? Collect the gang. Fifth visit, benne dosa on us.',
-    before: 'Scratch that silver bit. There is someone under it.',
-    after: 'First friend! Four more visits and the benne dosa is on us.',
+    kiosk: 'New here? Collect four stamps. Fifth visit, a benne dosa is on us.',
+    before: 'Scratch that silver bit. Someone is hiding under it.',
+    after: 'Captain Idli is on your card. Three more stamps, then a free benne dosa.',
   },
   {
-    kiosk: 'Welcome back! Idli missed you.',
+    kiosk: 'Welcome back! One stamp so far.',
     before: 'You came back! Go on, scratch.',
-    after: 'Two down. Vada says the idli talks about you.',
+    after: 'Two stamps. Vada Anna says the Captain talks about you.',
   },
   {
-    kiosk: 'Welcome back! Two friends so far.',
+    kiosk: 'Welcome back! Two stamps so far.',
     before: 'Third time. This is becoming a habit. Scratch!',
-    after: 'Past halfway. Somewhere, a dosa is getting crisp.',
+    after: 'Three stamps. Somewhere, a tawa is being warmed for you.',
   },
   {
-    kiosk: 'Welcome back! Three in, two to go.',
+    kiosk: 'Welcome back! Three stamps. One more to go.',
     before: 'Nearly there. Scratch and see.',
-    after: 'One more visit. The dosa can smell you coming.',
+    after: 'Card full! Next visit, your benne dosa is free.',
   },
   {
     kiosk: 'Fifth visit! Your benne dosa is on us today.',

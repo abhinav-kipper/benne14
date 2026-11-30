@@ -376,7 +376,7 @@ export class MemoryStore extends MemorySystem {
     this.phones.set(orderId, phone);
   }
   async saveConsent(phone: string, ok: boolean) {
-    this.consents.set(phone, ok);
+    if (ok || !this.consents.has(phone)) this.consents.set(phone, ok);
   }
   async listConsents() {
     return Object.fromEntries(this.consents);

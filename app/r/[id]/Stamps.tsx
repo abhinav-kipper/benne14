@@ -80,9 +80,9 @@ export function Stamps({ id, status }: { id: string; status: string }) {
       <Scratch done={done} onDone={reveal} party={prize && fresh}>
         <div className="gang-who">{who.art}</div>
         <div>
-          <div className="gang-small">{prize ? 'Full house!' : 'Today you met'}</div>
+          <div className="gang-small">{prize ? 'Fifth visit' : `Stamp ${place + 1} of ${VISITS - 1}`}</div>
           <div className="gang-met" data-testid="scratch-met">
-            {who.name}. <em>{who.quip}</em>
+            {who.name} <em>{who.quip}</em>
           </div>
           <div className="gang-of" data-testid="scratch-of">
             {place + 1} of {VISITS}
