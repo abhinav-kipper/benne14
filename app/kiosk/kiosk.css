@@ -100,6 +100,12 @@
   background: var(--bg);
   pointer-events: none;
 }
+/* The same at the wall's top edge: on a screen that scales the design by an odd factor (a phone)
+   the drifting photos can show one pixel above the screen's own top, a hairline over the logo.
+   The wall is trimmed a few pixels in from its top, where the page colour shows instead. */
+.k-home .mosaic {
+  clip-path: inset(3px 0 0 0);
+}
 .k-home .copy {
   padding: 0 18px 0 40px;
   margin-top: 34px;
