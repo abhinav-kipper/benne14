@@ -7,6 +7,7 @@ export function KioskSwitches(p: {
   codes: DiscountCode[];
   today: string;
   flip: (k: KioskSwitch) => void;
+  stampsAvailable: boolean; // false: the stamp card is held back, and has no switch
 }) {
   const s = p.settings;
   return (
@@ -28,37 +29,39 @@ export function KioskSwitches(p: {
             'Customers type their number to collect a stamp each visit. Every 5th visit, a benne dosa is free. Needs the phone number box on.',
           ],
         ] as const
-      ).map(([k, title, sub]) => (
-        <div className="orow" key={k}>
-          <div>
-            <b>{title}</b>
-            <small>{sub}</small>
-            {k === 'codes' && s.codes && !p.codes.some((c) => usable(c, p.today)) && (
-              <small className="why" data-testid="codes-why">
-                Not on the kiosk now: {p.codes.length ? 'every code has ended or is off' : 'there is no code yet'}.{' '}
-                {p.codes.length
-                  ? 'Switch a code on, give an ended one a later last day, or make a new one.'
-                  : 'Make one below.'}
-              </small>
-            )}
-            {k === 'stamps' && s.stamps && !s.phone && (
-              <small className="why" data-testid="stamps-why">
-                Not on the kiosk now: the phone number box is off. Switch it on above.
-              </small>
-            )}
+      )
+        .filter(([k]) => k !== 'stamps' || p.stampsAvailable)
+        .map(([k, title, sub]) => (
+          <div className="orow" key={k}>
+            <div>
+              <b>{title}</b>
+              <small>{sub}</small>
+              {k === 'codes' && s.codes && !p.codes.some((c) => usable(c, p.today)) && (
+                <small className="why" data-testid="codes-why">
+                  Not on the kiosk now: {p.codes.length ? 'every code has ended or is off' : 'there is no code yet'}.{' '}
+                  {p.codes.length
+                    ? 'Switch a code on, give an ended one a later last day, or make a new one.'
+                    : 'Make one below.'}
+                </small>
+              )}
+              {k === 'stamps' && s.stamps && !s.phone && (
+                <small className="why" data-testid="stamps-why">
+                  Not on the kiosk now: the phone number box is off. Switch it on above.
+                </small>
+              )}
+            </div>
+            <button
+              className={`sw ${s[k] ? '' : 'off'}`}
+              role="switch"
+              aria-checked={s[k]}
+              aria-label={title}
+              onClick={() => p.flip(k)}
+              data-testid={`set-${k}`}
+            >
+              <span className="swlbl">{s[k] ? 'On' : 'Off'}</span>
+            </button>
           </div>
-          <button
-            className={`sw ${s[k] ? '' : 'off'}`}
-            role="switch"
-            aria-checked={s[k]}
-            aria-label={title}
-            onClick={() => p.flip(k)}
-            data-testid={`set-${k}`}
-          >
-            <span className="swlbl">{s[k] ? 'On' : 'Off'}</span>
-          </button>
-        </div>
-      ))}
+        ))}
     </div>
   );
 }

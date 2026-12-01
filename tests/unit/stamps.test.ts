@@ -7,6 +7,9 @@ import { priceOrder, type CartLine } from '@/lib/pricing';
 import { billCard, cardOf, withEarnedReward } from '@/lib/stamps';
 import { MemoryStore } from '@/lib/store/memory';
 
+// The card is held back unless the server says otherwise (lib/loyalty.ts): these tests try it switched on.
+process.env.STAMPS_CARD = '1';
+
 // The stamp card over several days, on the in-memory store: the clock is moved a day at a time and
 // each visit goes through the same steps the order route takes (price, add the earned dish, place).
 // A store made here, never the shared one: nothing in this file can reach a real database.

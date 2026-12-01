@@ -1,5 +1,5 @@
 import { cleanPhone } from '@/lib/discounts';
-import { stampsOn } from '@/lib/loyalty';
+import { stampsAvailable, stampsOn } from '@/lib/loyalty';
 import { getStore } from '@/lib/store';
 import { billCard, canAttach } from '@/lib/stamps';
 import { clientKey, fail, isOrderId, json, limited, notFound, readJson } from '@/lib/server';
@@ -14,6 +14,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     const { id } = await ctx.params;
     if (!isOrderId(id)) return notFound();
     if (limited(`billcard:${clientKey(req)}`, 120, 60_000)) return json({ error: 'Too many requests' }, 429);
+    if (!stampsAvailable()) return json({ state: 'off' }); // held back: nothing is read for it
     const store = getStore();
     const [order, settings] = await Promise.all([store.getOrder(id), store.getSettings()]);
     if (!order) return notFound();

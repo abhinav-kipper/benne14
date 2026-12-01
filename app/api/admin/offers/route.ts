@@ -1,3 +1,4 @@
+import { stampsAvailable } from '@/lib/loyalty';
 import { adminDenied, cleanPrice } from '@/lib/admin';
 import {
   cleanCode,
@@ -19,7 +20,7 @@ export async function GET(req: Request) {
   try {
     const store = getStore();
     const [settings, codes] = await Promise.all([store.getSettings(), store.listCodes()]);
-    return json({ settings, codes, today: istDay() });
+    return json({ settings, codes, today: istDay(), stampsAvailable: stampsAvailable() });
   } catch (e) {
     return fail(e);
   }
@@ -45,6 +46,8 @@ export async function POST(req: Request) {
         if (typeof s[k] !== 'boolean') throw new BadRequest(`${k} must be true or false`);
         patch[k] = s[k];
       }
+      // Held back in code (lib/loyalty.ts): it cannot be switched on from any owner app, old or new.
+      if (patch.stamps && !stampsAvailable()) return json({ error: 'The stamp card is not available yet.' }, 409);
       const before = await store.getSettings();
       const label = {
         codes: 'Discount codes on the kiosk',

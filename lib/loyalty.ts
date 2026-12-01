@@ -15,7 +15,13 @@ export const REWARD_ITEM = 'ghee-podi-benne-dosa';
 export const FRIENDS = ['idli', 'vada', 'chutney', 'sambar'] as const;
 
 // The card is on only while the number box is on too: without a number there is no card.
-export const stampsOn = (s: Pick<KioskSettings, 'stamps' | 'phone'>) => s.stamps && s.phone;
+export const stampsOn = (s: Pick<KioskSettings, 'stamps' | 'phone'>) => stampsAvailable() && s.stamps && s.phone;
+
+// The whole stamp card is held back until the owner asks for it (2026-12-01): unless the server is
+// started with STAMPS_CARD=1 there is no card anywhere, the owner app shows no switch for it, and the
+// switch cannot be set through the API, whatever the database says. To release it: make this return
+// true (and drop the variable from the tests' server in playwright.config.ts). Read on the server only.
+export const stampsAvailable = () => process.env.STAMPS_CARD === '1';
 
 type CardOrder = Pick<Order, 'id' | 'tokenDay' | 'status' | 'refundedAt' | 'total' | 'lines' | 'createdAt'>;
 export const hasReward = (o: { lines: { reward?: true }[] }) => o.lines.some((l) => l.reward === true);

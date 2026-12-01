@@ -172,7 +172,8 @@ export default defineConfig({
       url: 'http://localhost:3109',
       timeout: 60_000,
       reuseExistingServer: false,
-      env: { ...safeEnv, TEST_MODE: '0', OWNER_PIN: '246810' },
+      // STAMPS_CARD=1: the stamp card is held back everywhere else (lib/loyalty.ts); this server tries it
+      env: { ...safeEnv, TEST_MODE: '0', OWNER_PIN: '246810', STAMPS_CARD: '1' },
     },
     {
       command: 'npx next start -p 3102',

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   agreedToOffers,
+  stampsAvailable,
   cardFor,
   FRIENDS,
   hasReward,
@@ -14,6 +15,9 @@ import {
 import { BASE_CATALOG, itemById, mergeCatalog, type Catalog } from '@/lib/menu';
 import type { Order } from '@/lib/orders';
 import { billFor, itemTotal, packagingOf, priceOrder } from '@/lib/pricing';
+
+// The card is held back unless the server says otherwise (lib/loyalty.ts): these tests try it switched on.
+process.env.STAMPS_CARD = '1';
 
 // The stamp card is worked out from orders alone. These are orders as the card reads them.
 type O = Parameters<typeof cardFor>[0][number];
@@ -228,5 +232,19 @@ describe('agreedToOffers', () => {
     expect(agreedToOffers({ firstOrderAt: '2026-12-02T08:00:00.000Z' }, undefined, '2026-12-01')).toBe(false);
     // the day is the shop's (IST): 20:00 UTC on 30 Nov is already 1 Dec there
     expect(agreedToOffers({ firstOrderAt: '2026-11-30T20:00:00.000Z' }, undefined, '2026-12-01')).toBe(false);
+  });
+});
+
+describe('the stamp card held back', () => {
+  it('is off whatever the switches say, unless the server is started with STAMPS_CARD=1', () => {
+    const on = { stamps: true, phone: true };
+    expect(stampsOn(on)).toBe(true); // this file runs with it available
+    process.env.STAMPS_CARD = '';
+    expect(stampsAvailable()).toBe(false);
+    expect(stampsOn(on)).toBe(false);
+    delete process.env.STAMPS_CARD;
+    expect(stampsOn(on)).toBe(false);
+    process.env.STAMPS_CARD = '1';
+    expect(stampsOn({ stamps: true, phone: false })).toBe(false);
   });
 });

@@ -18,7 +18,12 @@ import { Bar, dayLabel, inr, type Ctx } from './shared';
 const SHOWN = 30; // customers listed on the phone; the CSV has all of them
 
 export function Offers(p: Ctx) {
-  const [data, setData] = useState<{ settings: KioskSettings; codes: DiscountCode[]; today: string } | null>(null);
+  const [data, setData] = useState<{
+    settings: KioskSettings;
+    codes: DiscountCode[];
+    today: string;
+    stampsAvailable?: boolean;
+  } | null>(null);
   const [customers, setCustomers] = useState<Customer[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [edit, setEdit] = useState<DiscountCode | 'new' | null>(null);
@@ -86,7 +91,13 @@ export function Offers(p: Ctx) {
       {err && <div className="err pad">{err}</div>}
       {data && s && (
         <>
-          <KioskSwitches settings={s} codes={data.codes} today={data.today} flip={flip} />
+          <KioskSwitches
+            settings={s}
+            codes={data.codes}
+            today={data.today}
+            flip={flip}
+            stampsAvailable={data.stampsAvailable === true}
+          />
 
           <div className="mcat">
             <h3>Discount codes</h3>

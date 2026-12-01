@@ -129,9 +129,12 @@ export const admin = {
       headers: pinHeader(pin),
     }),
   offers: (pin: string) =>
-    call<{ settings: KioskSettings; codes: DiscountCode[]; today: string }>('/api/admin/offers', {
-      headers: pinHeader(pin),
-    }),
+    call<{ settings: KioskSettings; codes: DiscountCode[]; today: string; stampsAvailable?: boolean }>(
+      '/api/admin/offers',
+      {
+        headers: pinHeader(pin),
+      },
+    ),
   saveSettings: (pin: string, settings: Partial<KioskSettings>) =>
     call<{ settings: KioskSettings }>('/api/admin/offers', {
       method: 'POST',
