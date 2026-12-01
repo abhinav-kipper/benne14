@@ -1,5 +1,5 @@
 // What the kiosk, kitchen, TV and phone bill ask the server.
-import type { DiscountRule, KioskAsks } from '../discounts';
+import type { DiscountRule, KioskSays } from '../discounts';
 import type { StampCard } from '../loyalty';
 import type { BillCard } from '../stamps';
 import type { CartLine } from '../pricing';
@@ -50,7 +50,7 @@ export const api = {
   }) => callOrder<Order>('/api/orders', { method: 'POST', body: JSON.stringify(b), headers: kioskHeader() }),
   // What the cart asks for (the owner's switches), and whether a code works for this cart.
   // enrolled: is this tablet set up as the shop's kiosk (see lib/kioskkey.ts)?
-  kiosk: () => call<KioskAsks & { enrolled: boolean }>('/api/kiosk', { headers: kioskHeader() }),
+  kiosk: () => call<KioskSays & { enrolled: boolean }>('/api/kiosk', { headers: kioskHeader() }),
   // Staff set this tablet up as the kiosk: the PIN is typed once and the tablet keeps a key.
   enrolKiosk: async (pin: string) => {
     const { key } = await call<{ key: string }>('/api/kiosk', { method: 'POST', headers: { 'x-staff-pin': pin } });

@@ -139,7 +139,7 @@ export const admin = {
       headers: pinHeader(pin),
     }),
   saveCode: (pin: string, code: Partial<DiscountCode> & { code: string }) =>
-    call<{ code: DiscountCode }>('/api/admin/offers', {
+    call<{ code: DiscountCode; tookFrom?: string | null }>('/api/admin/offers', {
       method: 'POST',
       body: JSON.stringify({ code }),
       headers: pinHeader(pin),

@@ -12,6 +12,7 @@ const pct = (o: Partial<DiscountCode> = {}): DiscountCode => ({
   maxDiscount: null,
   expiresOn: null,
   active: true,
+  auto: false,
   ...o,
 });
 const dosa = [{ itemId: 'masala-dosa', qty: 2, choices: {}, notes: [] }]; // 2 × ₹209 = ₹418

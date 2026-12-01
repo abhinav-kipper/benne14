@@ -5,41 +5,45 @@ import { StoreError } from '../memory';
 import { eventRow, missing, noColumn, toCode, type CodeRow, type Db } from './shared';
 import { addEvent } from './events';
 
+// `auto` (the open offer) arrived with migration 0020: before it is run every code reads as not open.
+const CODE_COLS = 'code,kind,value,min_order,max_discount,expires_on,active';
+
 export async function listCodes(db: Db) {
-  const { data, error } = await db
-    .from('discount_codes')
-    .select('code,kind,value,min_order,max_discount,expires_on,active')
-    .order('created_at', { ascending: false });
+  const read = (cols: string) => db.from('discount_codes').select(cols).order('created_at', { ascending: false });
+  let { data, error } = await read(`${CODE_COLS},auto`);
+  if (noColumn(error)) ({ data, error } = await read(CODE_COLS));
   if (missing(error)) return [];
   if (error) throw new StoreError(error.message, 500);
-  return (data as CodeRow[]).map(toCode);
+  return (data as unknown as CodeRow[]).map(toCode);
 }
 
 export async function getCode(db: Db, code: string) {
-  const { data, error } = await db
-    .from('discount_codes')
-    .select('code,kind,value,min_order,max_discount,expires_on,active')
-    .eq('code', code)
-    .maybeSingle();
+  const read = (cols: string) => db.from('discount_codes').select(cols).eq('code', code).maybeSingle();
+  let { data, error } = await read(`${CODE_COLS},auto`);
+  if (noColumn(error)) ({ data, error } = await read(CODE_COLS));
   if (missing(error)) return null;
   if (error) throw new StoreError(error.message, 500);
-  return data ? toCode(data as CodeRow) : null;
+  return data ? toCode(data as unknown as CodeRow) : null;
 }
 
+// Saving a code as the open offer takes that off every other code in the same statement: the
+// database does it (a trigger in migration 0020), so there is never a moment with two.
 export async function saveCode(db: Db, c: DiscountCode, event: Omit<AdminEvent, 'at'>) {
-  const { error } = await db.from('discount_codes').upsert(
-    {
-      code: c.code,
-      kind: c.kind,
-      value: c.value,
-      min_order: c.minOrder,
-      max_discount: c.maxDiscount,
-      expires_on: c.expiresOn,
-      active: c.active,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'code' },
-  );
+  const row = {
+    code: c.code,
+    kind: c.kind,
+    value: c.value,
+    min_order: c.minOrder,
+    max_discount: c.maxDiscount,
+    expires_on: c.expiresOn,
+    active: c.active,
+    updated_at: new Date().toISOString(),
+  };
+  let { error } = await db.from('discount_codes').upsert({ ...row, auto: c.auto }, { onConflict: 'code' });
+  if (noColumn(error)) {
+    if (c.auto) throw new StoreError('Run supabase/migrations/0020_open_offer.sql in Supabase first', 503);
+    ({ error } = await db.from('discount_codes').upsert(row, { onConflict: 'code' }));
+  }
   if (missing(error))
     throw new StoreError('Run supabase/migrations/0005_discount_codes_and_phone.sql in Supabase first', 503);
   if (error) throw new StoreError(error.message, 500);

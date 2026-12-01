@@ -1,4 +1,5 @@
 import { usable } from '@/lib/discounts';
+import { openOffer } from '@/lib/offer';
 import { stampsOn } from '@/lib/loyalty';
 import { istDay } from '@/lib/orders';
 import { getStore } from '@/lib/store';
@@ -13,7 +14,8 @@ export async function GET(req: Request) {
     const store = getStore();
     const s = await store.getSettings();
     const today = istDay();
-    const codes = s.codes && (await store.listCodes()).some((c) => usable(c, today));
+    const all = await store.listCodes();
+    const codes = s.codes && all.some((c) => usable(c, today));
     // enrolled: has this tablet been set up as the shop's kiosk? (It sends its key with the request.)
     // stamps: the stamp card shows only while its switch and the number box are both on
     return json({
@@ -22,6 +24,8 @@ export async function GET(req: Request) {
       cash: s.cash,
       card: s.card,
       stamps: stampsOn(s),
+      // the open offer: a code the kiosk shows and applies by itself (works with the code box off too)
+      offer: openOffer(all, today),
       enrolled: kioskOk(req),
     });
   } catch (e) {

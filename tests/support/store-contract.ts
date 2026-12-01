@@ -345,10 +345,20 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
         maxDiscount: 50,
         expiresOn: '2030-01-31',
         active: true,
+        auto: false,
       };
       await s.saveCode(code, { kind: 'discount', subject: 'WELCOME10', after: '10% off' });
       await s.saveCode(
-        { code: 'FLAT40', kind: 'flat', value: 40, minOrder: 300, maxDiscount: null, expiresOn: null, active: true },
+        {
+          code: 'FLAT40',
+          kind: 'flat',
+          value: 40,
+          minOrder: 300,
+          maxDiscount: null,
+          expiresOn: null,
+          active: true,
+          auto: false,
+        },
         { kind: 'discount', subject: 'FLAT40', after: '₹40 off' },
       );
       expect(await s.getCode('WELCOME10')).toEqual(code);
@@ -385,6 +395,47 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
         status: 404,
       });
       expect((await s.listEvents())[0]).toMatchObject({ kind: 'discount', subject: 'FLAT40', after: 'Deleted' });
+    });
+
+    it('the open offer: a code can be shown on the kiosk by itself, and only one code at a time', async () => {
+      const code = (name: string, auto: boolean) => ({
+        code: name,
+        kind: 'flat' as const,
+        value: 30,
+        minOrder: 250,
+        maxDiscount: null,
+        expiresOn: null,
+        active: true,
+        auto,
+      });
+      const ev = (name: string) => ({ kind: 'discount' as const, subject: name, after: 'saved' });
+      const open = async () =>
+        (await s.listCodes())
+          .filter((c) => c.auto)
+          .map((c) => c.code)
+          .sort();
+      await s.saveCode(code('PLAIN', false), ev('PLAIN'));
+      expect((await s.getCode('PLAIN'))!.auto).toBe(false);
+      expect(await open()).toEqual([]);
+      await s.saveCode(code('FIRST', true), ev('FIRST'));
+      expect(await s.getCode('FIRST')).toEqual(code('FIRST', true));
+      expect(await open()).toEqual(['FIRST']);
+      // saving the same code again keeps it; saving another as the offer takes it off the first
+      await s.saveCode({ ...code('FIRST', true), value: 40 }, ev('FIRST'));
+      expect(await open()).toEqual(['FIRST']);
+      await s.saveCode(code('SECOND', true), ev('SECOND'));
+      expect(await open()).toEqual(['SECOND']);
+      expect(await s.getCode('FIRST')).toEqual({ ...code('FIRST', false), value: 40 }); // nothing else about it changed
+      // an existing code can be made the offer, and the offer can be taken off without touching the rest
+      await s.saveCode(code('PLAIN', true), ev('PLAIN'));
+      expect(await open()).toEqual(['PLAIN']);
+      await s.saveCode(code('PLAIN', false), ev('PLAIN'));
+      expect(await open()).toEqual([]);
+      expect((await s.listCodes()).map((c) => c.code).sort()).toEqual(['FIRST', 'PLAIN', 'SECOND']);
+      // deleting the open code leaves none
+      await s.saveCode(code('SECOND', true), ev('SECOND'));
+      await s.deleteCode('SECOND', { kind: 'discount', subject: 'SECOND', after: 'Deleted' });
+      expect(await open()).toEqual([]);
     });
 
     it('stores a discount with the order, and phone numbers only where the dashboard reads them', async () => {

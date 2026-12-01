@@ -9,6 +9,9 @@ export interface DiscountCode {
   maxDiscount: number | null; // cap for a percentage code, whole rupees
   expiresOn: string | null; // last day it works, YYYY-MM-DD (IST)
   active: boolean;
+  // The open offer: shown on the kiosk and applied by itself once the order reaches its minimum,
+  // with nothing typed (lib/offer.ts). At most one code at a time, and only while it is usable.
+  auto: boolean;
 }
 
 // What the kiosk needs to show a code's effect: the rule without the owner-only fields.
@@ -40,6 +43,8 @@ export const DEFAULT_SETTINGS: KioskSettings = {
 export const KIOSK_SWITCHES = ['codes', 'phone', 'cash', 'card', 'stamps'] as const;
 export type KioskSwitch = (typeof KIOSK_SWITCHES)[number];
 export type KioskAsks = Pick<KioskSettings, KioskSwitch>;
+// …and the open offer, if a code is one today (lib/offer.ts). Missing in an answer = none.
+export type KioskSays = KioskAsks & { offer?: DiscountRule | null };
 
 // "welcome 10" → "WELCOME10". null when it can't be a code.
 export function cleanCode(v: unknown): string | null {

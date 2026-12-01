@@ -1,4 +1,5 @@
-import { cleanCode, discountFor, usable, type DiscountRule } from '@/lib/discounts';
+import { cleanCode, discountFor, usable } from '@/lib/discounts';
+import { ruleOf } from '@/lib/offer';
 import { mergeCatalog } from '@/lib/menu';
 import { istDay } from '@/lib/orders';
 import { priceOrder, type CartLine } from '@/lib/pricing';
@@ -27,13 +28,7 @@ export async function POST(req: Request) {
       wrong.fail(who);
       return json({ error: 'That code isn’t valid. Check the spelling or ask at the counter.' }, 404);
     }
-    const rule: DiscountRule = {
-      code: found.code,
-      kind: found.kind,
-      value: found.value,
-      minOrder: found.minOrder,
-      maxDiscount: found.maxDiscount,
-    };
+    const rule = ruleOf(found);
     const gross = priceOrder(b.lines as CartLine[], mergeCatalog(await store.getOverrides())).subtotal;
     return json({ rule, ...discountFor(gross, rule) });
   } catch (e) {

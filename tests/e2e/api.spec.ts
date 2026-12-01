@@ -308,3 +308,28 @@ test('stamp card API: bad input is a 400, and with the card off nothing is told 
   const again = await (await place(request, { key, phone: '9876543210', offers: true })).json();
   expect(again.id).toBe(a.id);
 });
+
+// The open offer (a code the kiosk applies by itself). None is ever made on this server: these are
+// the refusals, and the proof that without one nothing about an order changes.
+test('open offer API: a bad "auto" is a 400, and with no offer the kiosk and the order say nothing new', async ({
+  request,
+}) => {
+  const save = (code: object) => request.post('/api/admin/offers', { data: { code }, headers: { 'x-staff-pin': PIN } });
+  for (const auto of ['yes', 1, null, 'true', []])
+    expect(
+      (await save({ code: 'APIOFFER', kind: 'flat', value: 30, minOrder: 250, auto })).status(),
+      `auto ${JSON.stringify(auto)}`,
+    ).toBe(400);
+  const codes = (await (await request.get('/api/admin/offers', { headers: { 'x-staff-pin': PIN } })).json()).codes;
+  expect(codes.some((c: { code: string }) => c.code === 'APIOFFER')).toBe(false); // none of them was saved
+  expect(
+    (
+      await request.post('/api/admin/offers', {
+        data: { code: { code: 'APIOFFER', kind: 'flat', value: 30, minOrder: 250, auto: true } },
+      })
+    ).status(),
+  ).toBe(401);
+  expect((await (await request.get('/api/kiosk')).json()).offer).toBeNull();
+  const o = await (await place(request, { lines: [line('masala-dosa', 3)] })).json();
+  expect(o).toMatchObject({ savings: 0, discountCode: null });
+});

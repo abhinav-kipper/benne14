@@ -1,0 +1,210 @@
+import { describe, expect, it } from 'vitest';
+import type { DiscountCode, DiscountRule } from '@/lib/discounts';
+import { BASE_CATALOG, mergeCatalog } from '@/lib/menu';
+import { asRule, closers, offerWords, openOffer, pickRule, priceWithOffers, ruleOf } from '@/lib/offer';
+import { billFor, priceOrder, type CartLine } from '@/lib/pricing';
+
+const rule = (o: Partial<DiscountRule> = {}): DiscountRule => ({
+  code: 'OPEN30',
+  kind: 'flat',
+  value: 30,
+  minOrder: 250,
+  maxDiscount: null,
+  ...o,
+});
+const OPEN = rule();
+const TYPED10 = rule({ code: 'TEN', kind: 'percent', value: 10, minOrder: null });
+const code = (o: Partial<DiscountCode> = {}): DiscountCode => ({
+  ...rule(),
+  expiresOn: null,
+  active: true,
+  auto: true,
+  ...o,
+});
+const line = (itemId: string, qty = 1): CartLine => ({ itemId, qty, choices: {}, notes: [] });
+
+describe('the open offer: which code is it today', () => {
+  it('is the code marked for it, as a rule without the owner-only fields', () => {
+    const codes = [code({ code: 'OTHER', auto: false }), code()];
+    expect(openOffer(codes, '2026-12-01')).toEqual(OPEN);
+    expect(ruleOf(codes[1])).toEqual(OPEN);
+  });
+  it('is nothing when no code is marked, or the marked one is switched off or past its last day', () => {
+    expect(openOffer([], '2026-12-01')).toBeNull();
+    expect(openOffer([code({ auto: false })], '2026-12-01')).toBeNull();
+    expect(openOffer([code({ active: false })], '2026-12-01')).toBeNull();
+    expect(openOffer([code({ expiresOn: '2026-11-30' })], '2026-12-01')).toBeNull();
+    expect(openOffer([code({ expiresOn: '2026-12-01' })], '2026-12-01')).toEqual(OPEN); // its last day still counts
+  });
+});
+
+describe('the offer as a screen was told it', () => {
+  it('is taken only when it is a whole rule', () => {
+    expect(asRule(OPEN)).toBe(OPEN);
+    expect(asRule({ ...OPEN, minOrder: null, maxDiscount: 40, kind: 'percent' })).toBeTruthy();
+    for (const bad of [
+      undefined,
+      null,
+      'x',
+      7,
+      [],
+      {},
+      { ...OPEN, code: 5 },
+      { ...OPEN, kind: 'bogus' },
+      { ...OPEN, value: '30' },
+      { ...OPEN, value: 0 },
+      { ...OPEN, value: 1.5 },
+      { ...OPEN, minOrder: 'lots' },
+      { ...OPEN, maxDiscount: -1 },
+    ])
+      expect(asRule(bad), JSON.stringify(bad)).toBeNull();
+  });
+});
+
+describe('pickRule: a typed code, the open offer, or neither; never both', () => {
+  it('a typed code alone works as it always did', () => {
+    expect(pickRule(300, TYPED10, null)).toEqual({ rule: TYPED10, from: 'typed', amount: 30 });
+    expect(pickRule(300, null, null)).toEqual({ rule: null, from: null, amount: 0 });
+  });
+  it('the open offer alone comes off once the order reaches its minimum', () => {
+    expect(pickRule(250, null, OPEN)).toEqual({ rule: OPEN, from: 'open', amount: 30 });
+    expect(pickRule(249, null, OPEN)).toEqual({ rule: null, from: null, amount: 0 });
+  });
+  it('with both, the one that takes more off wins', () => {
+    expect(pickRule(260, TYPED10, OPEN)).toEqual({ rule: OPEN, from: 'open', amount: 30 }); // 26 against 30
+    expect(pickRule(400, TYPED10, OPEN)).toEqual({ rule: TYPED10, from: 'typed', amount: 40 }); // 40 against 30
+  });
+  it('a tie goes to the typed code', () => {
+    expect(pickRule(300, TYPED10, OPEN)).toEqual({ rule: TYPED10, from: 'typed', amount: 30 });
+    expect(pickRule(300, OPEN, OPEN)).toMatchObject({ from: 'typed', amount: 30 }); // the offer's own code, typed
+  });
+  it('a typed code short of its minimum gives way to the open offer when that applies', () => {
+    const big = rule({ code: 'BIG', value: 100, minOrder: 500 });
+    expect(pickRule(300, big, OPEN)).toEqual({ rule: OPEN, from: 'open', amount: 30 });
+  });
+  it('when neither takes anything off, the typed code stays the rule, so the bill can say how far it is', () => {
+    const big = rule({ code: 'BIG', value: 100, minOrder: 500 });
+    expect(pickRule(200, big, OPEN)).toEqual({ rule: big, from: null, amount: 0 });
+  });
+  it('a percentage offer is capped, and one with no minimum always applies', () => {
+    const capped = rule({ kind: 'percent', value: 20, minOrder: 200, maxDiscount: 50 });
+    expect(pickRule(1000, null, capped).amount).toBe(50);
+    expect(pickRule(210, null, capped).amount).toBe(42);
+    const always = rule({ kind: 'percent', value: 10, minOrder: null });
+    expect(pickRule(49, null, always)).toEqual({ rule: always, from: 'open', amount: 5 });
+  });
+  it('never stacks: the amount is exactly one rule’s, for every total from ₹1 to ₹1,500', () => {
+    for (let gross = 1; gross <= 1500; gross++) {
+      const p = pickRule(gross, TYPED10, OPEN);
+      const t = Math.min(Math.floor((gross * 10 + 50) / 100), gross - 1);
+      const o = gross >= 250 ? 30 : 0;
+      expect(p.amount, `₹${gross}`).toBe(Math.max(t, o));
+      expect(Number.isInteger(p.amount)).toBe(true);
+    }
+  });
+});
+
+describe('an order priced with whichever rule it gets', () => {
+  const cart = [line('masala-dosa'), line('masala-tea')]; // 209 + 49 = 258
+  it('takes the open offer off before GST, and records its code', () => {
+    const { priced, from, gross } = priceWithOffers(cart, BASE_CATALOG, null, OPEN);
+    expect([gross, from]).toEqual([258, 'open']);
+    expect(priced).toMatchObject({ savings: 30, discountCode: 'OPEN30', subtotal: 228, total: 239, discountShort: 0 });
+    expect(priced.total).toBe(billFor(228).total);
+    expect(priced).toEqual(priceOrder(cart, BASE_CATALOG, OPEN)); // exactly what the code would give if typed
+  });
+  it('charges full price below the minimum, with nothing said about a code nobody typed', () => {
+    const { priced, from } = priceWithOffers([line('masala-dosa')], BASE_CATALOG, null, OPEN);
+    expect(from).toBeNull();
+    expect(priced).toEqual(priceOrder([line('masala-dosa')], BASE_CATALOG));
+    expect(priced).toMatchObject({ savings: 0, discountCode: null, discountShort: 0 });
+  });
+  it('with no offer and no code it is the plain bill', () => {
+    expect(priceWithOffers(cart, BASE_CATALOG, null, null).priced).toEqual(priceOrder(cart, BASE_CATALOG));
+    expect(priceWithOffers(cart, BASE_CATALOG, TYPED10, null).priced).toEqual(priceOrder(cart, BASE_CATALOG, TYPED10));
+  });
+  it('a typed code short of its minimum still says so when the offer does not apply either', () => {
+    const big = rule({ code: 'BIG', value: 100, minOrder: 500 });
+    const { priced, from } = priceWithOffers([line('masala-dosa')], BASE_CATALOG, big, OPEN);
+    expect(from).toBeNull();
+    expect(priced).toMatchObject({ discountCode: null, savings: 0, discountShort: 291 });
+  });
+  it('packaging on a takeaway does not count towards the minimum, and the discount does not reduce it', () => {
+    // ₹209 of food and ₹15 of packaging is ₹224 before tax, but an offer from ₹220 is not reached
+    const from220 = rule({ minOrder: 220 });
+    const g = priceWithOffers([line('masala-dosa')], BASE_CATALOG, null, from220, 'takeaway');
+    expect([g.gross, g.from, g.priced.subtotal]).toEqual([209, null, 224]);
+    const t = priceWithOffers(cart, BASE_CATALOG, null, OPEN, 'takeaway');
+    expect(t.priced.subtotal).toBe(258 - 30 + 15 + 5);
+  });
+});
+
+describe('the words on the offer’s card', () => {
+  it('a flat offer, short: how much more, and what comes off', () => {
+    const w = offerWords(209, OPEN);
+    expect(w).toMatchObject({ short: 41, off: 0, won: false, coupon: '₹30', amt: '₹41 more' });
+    expect(w.txt).toBe('and ₹30 comes off your bill');
+    expect(w.bar).toBe('₹41 more and ₹30 comes off');
+    expect(w.at).toBeGreaterThan(0.5);
+    expect(w.at).toBeLessThan(1);
+  });
+  it('a flat offer, reached', () => {
+    expect(offerWords(258, OPEN)).toMatchObject({ short: 0, off: 30, won: true, amt: '₹30 off', at: 1, bar: '' });
+    expect(offerWords(258, OPEN).txt).toBe('is off your bill. Nicely done.');
+  });
+  it('a percentage offer: the coupon says the percent, the headline the real rupees', () => {
+    const pct = rule({ kind: 'percent', value: 10, minOrder: 300, maxDiscount: 40 });
+    expect(offerWords(209, pct)).toMatchObject({
+      short: 91,
+      coupon: '10%',
+      amt: '₹91 more',
+      txt: 'and 10% comes off your bill',
+    });
+    expect(offerWords(320, pct)).toMatchObject({ won: true, off: 32, coupon: '10%', amt: '₹32 off' });
+    expect(offerWords(900, pct)).toMatchObject({ won: true, off: 40, amt: '₹40 off' }); // the cap
+  });
+  it('an offer with no minimum is simply reached', () => {
+    const always = rule({ kind: 'percent', value: 10, minOrder: null });
+    expect(offerWords(209, always)).toMatchObject({ won: true, short: 0, off: 21, amt: '₹21 off' });
+  });
+  it('the host starts a little way in and stops short of the coupon until it is reached', () => {
+    expect(offerWords(1, OPEN).at).toBe(0.08);
+    expect(offerWords(249, OPEN).at).toBe(0.86);
+  });
+});
+
+describe('dishes any one of which closes the gap', () => {
+  const price = (id: string) => BASE_CATALOG.items.find((i) => i.id === id)!.price;
+  it('are the cheapest three that reach it alone, cheapest first, never one already in the order', () => {
+    const got = closers(41, ['masala-dosa'], BASE_CATALOG);
+    expect(got).toHaveLength(3);
+    for (const i of got) expect(i.price).toBeGreaterThanOrEqual(41);
+    expect(got.map((i) => i.price)).toEqual([...got.map((i) => i.price)].sort((a, b) => a - b));
+    const cheaper = BASE_CATALOG.items.filter(
+      (i) => !i.testOnly && i.id !== 'masala-dosa' && i.price >= 41 && i.price < got[0].price,
+    );
+    expect(cheaper).toEqual([]);
+    expect(got.map((i) => i.id)).not.toContain('masala-dosa');
+    expect(closers(41, [got[0].id], BASE_CATALOG).map((i) => i.id)).not.toContain(got[0].id);
+  });
+  it('leave out what is sold out, and anything only for testing', () => {
+    const first = closers(41, [], BASE_CATALOG)[0];
+    const cat = mergeCatalog({ items: { [first.id]: { soldOut: true } }, options: {} });
+    expect(closers(41, [], cat).map((i) => i.id)).not.toContain(first.id);
+    expect(closers(1, [], BASE_CATALOG).some((i) => i.testOnly)).toBe(false);
+  });
+  it('follow the owner’s prices', () => {
+    const cat = mergeCatalog({ items: { 'masala-tea': { price: 30 } }, options: {} });
+    expect(price('masala-tea')).toBeGreaterThanOrEqual(41);
+    expect(closers(41, [], cat).map((i) => i.id)).not.toContain('masala-tea');
+  });
+  it('are none when no single dish reaches it, or there is no gap', () => {
+    expect(closers(5000, [], BASE_CATALOG)).toEqual([]);
+    expect(closers(0, [], BASE_CATALOG)).toEqual([]);
+  });
+  it('can be one or two when that is all there is', () => {
+    const top = Math.max(...BASE_CATALOG.items.filter((i) => !i.testOnly).map((i) => i.price));
+    expect(closers(top, [], BASE_CATALOG).length).toBeGreaterThanOrEqual(1);
+    expect(closers(top, [], BASE_CATALOG).length).toBeLessThanOrEqual(3);
+  });
+});

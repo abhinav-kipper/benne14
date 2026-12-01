@@ -15,10 +15,12 @@ import {
   useServerUp,
   useWatch,
 } from '@/lib/client';
-import { cleanPhone, type DiscountRule, type KioskAsks } from '@/lib/discounts';
+import { cleanPhone, type DiscountRule, type KioskSays } from '@/lib/discounts';
+import { asRule, offerWords, priceWithOffers } from '@/lib/offer';
 import { hasReward, MIN_BILL, withReward } from '@/lib/loyalty';
 import type { Order, OrderType, PayMethod } from '@/lib/orders';
-import { priceOrder, type CartLine } from '@/lib/pricing';
+import type { CartLine } from '@/lib/pricing';
+import { useIdleWatch } from './idle';
 import { sameChoices, stillOffered } from './lines';
 import { Cart } from './screens/Cart';
 import { Done } from './screens/Done';
@@ -27,7 +29,7 @@ import { Idle } from './screens/Idle';
 import { ItemSheet } from './screens/ItemSheet';
 import { MenuScreen } from './screens/Menu';
 import { Pay } from './screens/Pay';
-import { IDLE_MS, type Line, type Screen } from './screens/shared';
+import { type Line, type Screen } from './screens/shared';
 import { AtCounter } from './screens/AtCounter';
 import { useStampCard } from './screens/StampAsk';
 import { Upi } from './screens/Upi';
@@ -45,7 +47,7 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState<DiscountRule | null>(null); // a discount code the server said works
   // What the cart asks for, as the owner switched it. Off until the server says otherwise.
-  const [asks, setAsks] = useState<KioskAsks>({ codes: false, phone: false, cash: false, card: false, stamps: false });
+  const [asks, setAsks] = useState<KioskSays>({ codes: false, phone: false, cash: false, card: false, stamps: false });
   const [offers, setOffers] = useState(false); // the stamp card's own tick box: offers on WhatsApp
   // Has staff set this tablet up as the shop's kiosk? null until the server has said. Only a clear
   // "no" shows the PIN pad: a failed request must not lock a working kiosk.
@@ -135,37 +137,15 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
   const [cartNote, setCartNote] = useState<string | null>(null); // said once at the top of the cart
   const startOver = () => (lines.length ? setAsking(true) : reset());
 
-  // Idle watch: anything the customer does resets the timer (a tap, a finger moving, the menu
-  // scrolling, typing a name); on non-home screens ask "Still there?" before clearing.
-  const lastTouch = useRef(Date.now());
-  useEffect(() => {
-    const touch = () => {
-      lastTouch.current = Date.now();
-    };
-    // scroll does not bubble, so it is caught on the way down; passive: never slows the scroll itself
-    const acts = ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel', 'keydown', 'input', 'scroll'];
-    for (const a of acts) window.addEventListener(a, touch, { capture: true, passive: true });
-    const t = setInterval(() => {
-      if (
-        screen !== 'home' &&
-        screen !== 'done' &&
-        screen !== 'upi' &&
-        screen !== 'counter' &&
-        !idle &&
-        Date.now() - lastTouch.current > IDLE_MS
-      )
-        setIdle(true);
-    }, 1000);
-    return () => {
-      for (const a of acts) window.removeEventListener(a, touch, { capture: true });
-      clearInterval(t);
-    };
-  }, [screen, idle]);
+  const lastTouch = useIdleWatch(screen, idle, setIdle);
 
-  const priced = useMemo(
-    () => (lines.length ? priceOrder(lines, catalog, code, type) : null),
-    [lines, catalog, code, type],
+  // Priced as the server will price it: a typed code or the open offer, whichever takes more off (lib/offer.ts).
+  const offer = useMemo(() => asRule(asks.offer), [asks.offer]);
+  const deal = useMemo(
+    () => (lines.length ? priceWithOffers(lines, catalog, code, offer, type) : null),
+    [lines, catalog, code, offer, type],
   );
+  const priced = deal?.priced ?? null;
   const count = priced?.itemCount ?? 0;
   // The stamp card (only while the owner has it on): this number's card, and the free dish the
   // order will carry if the card has earned it. The server decides; this is what it will do.
@@ -244,6 +224,7 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
             setQty={setQty}
             count={count}
             total={priced?.total ?? 0}
+            nudge={deal && offer && deal.from !== 'typed' ? offerWords(deal.gross, offer).bar : ''}
             onCart={() => setScreen('cart')}
             onStartOver={startOver}
           />
@@ -274,6 +255,9 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
             }}
             onCodeRemove={() => setCode(null)}
             priced={priced}
+            offer={offer}
+            from={deal!.from}
+            gross={deal!.gross}
             setQty={setQty}
             onEdit={(uid) => {
               const l = lines.find((x) => x.uid === uid)!;
@@ -311,7 +295,8 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
                   name: name.trim() || null,
                   payMethod: m,
                   lines: lines.map(({ uid: _u, ...l }) => l),
-                  code: priced.discountCode, // only a code that is actually taking money off
+                  // only a typed code that is actually taking money off (the open offer needs no code sent)
+                  code: deal!.from === 'typed' ? priced.discountCode : null,
                   phone: asks.phone ? cleanPhone(phone) : null,
                   expectTotal: priced.total,
                   // sent only with the stamp card on, so an order without it is the request it always was
@@ -319,8 +304,13 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
                   reward: free ? true : undefined,
                 });
               } catch (e) {
-                if (e instanceof ApiError && e.status === 409) loadMenu(); // something sold out meanwhile: the cart will show which
-                if (e instanceof ApiError && e.status === 409) stamp.refresh();
+                // Something sold out meanwhile (the cart will show which), the stamp card moved on, or the
+                // open offer was switched on or off: ask again, so what is shown is what will be charged.
+                if (e instanceof ApiError && e.status === 409) {
+                  loadMenu();
+                  stamp.refresh();
+                  void api.kiosk().then(setAsks, () => {});
+                }
                 // The server no longer offers something in this order as the kiosk sent it (the
                 // owner changed the dish a moment ago). Fetch the menu and go back to the order, so
                 // the customer sees it as it now is instead of a refusal they can do nothing about.

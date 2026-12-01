@@ -318,6 +318,8 @@ export class MemoryStore extends MemorySystem {
   }
 
   async saveCode(c: DiscountCode, event: Omit<AdminEvent, 'at'>) {
+    // one open offer at a time: making this code it takes it off every other (the database's trigger does the same)
+    if (c.auto) for (const o of this.codes.values()) o.auto = false;
     this.codes.set(c.code, { ...c, createdAt: this.codes.get(c.code)?.createdAt ?? Date.now() + this.codes.size });
     await this.addEvent(event);
   }

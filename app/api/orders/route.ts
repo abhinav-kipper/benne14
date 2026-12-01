@@ -1,6 +1,7 @@
 import { watchIsDue, watchQuietly } from '@/lib/watch';
 import { cleanCode, cleanPhone, usable, type DiscountRule } from '@/lib/discounts';
-import { priceOrder, type CartLine } from '@/lib/pricing';
+import { openOffer, priceWithOffers, ruleOf } from '@/lib/offer';
+import type { CartLine } from '@/lib/pricing';
 import { itemById, mergeCatalog } from '@/lib/menu';
 import { hasReward, stampsOn } from '@/lib/loyalty';
 import { withEarnedReward } from '@/lib/stamps';
@@ -86,10 +87,13 @@ async function place(req: Request) {
       .slice(0, 24);
     // (The menu and the owner's switches are asked for in the same breath: they are needed for any
     // new order, and reading them together saves the customer two round trips to the database.)
-    const [before, overrides, settings] = await Promise.all([
+    // The codes are read for every order: one of them may be the open offer, which comes off with
+    // nothing typed (lib/offer.ts). A typed code is found in the same list.
+    const [before, overrides, settings, codes] = await Promise.all([
       store.findByCheckout(b.key),
       store.getOverrides(),
       phone || code || b.payMethod !== 'upi' ? store.getSettings() : null,
+      store.listCodes(),
     ]);
     if (before && before.fingerprint === fingerprint) return json(before.order, 201);
 
@@ -105,15 +109,19 @@ async function place(req: Request) {
     if (b.payMethod === 'card' && !settings!.card)
       return json({ error: 'Cards are not taken here right now. Please pay by UPI.' }, 409);
     // The owner's switches decide what is taken: a code or a number sent while its switch is off is not used.
+    const open = openOffer(codes, istDay());
     let rule: DiscountRule | null = null;
     if (code) {
-      const found = settings!.codes ? await store.getCode(code) : null;
+      // (the open offer's own code may be sent even with the code box off: it is on the kiosk for all to see)
+      const found = settings!.codes || code === open?.code ? codes.find((c) => c.code === code) : null;
       if (!found || !usable(found, istDay()))
         return json({ error: `Code ${code} is no longer valid. Remove it to continue.` }, 409);
-      rule = found;
+      rule = ruleOf(found);
     }
-    const priced = priceOrder(b.lines as CartLine[], catalog, rule, b.type);
+    // Of the typed code and the open offer the order gets whichever takes more off, never both.
+    const { priced } = priceWithOffers(b.lines as CartLine[], catalog, rule, open, b.type);
     // The customer was shown a discount: never charge the full price without saying so.
+    // (A typed code short of its minimum is fine when the open offer came off instead.)
     if (rule && !priced.discountCode)
       return json(
         { error: `Code ${rule.code} needs an order of ₹${rule.minOrder} or more. Add a dish or remove the code.` },

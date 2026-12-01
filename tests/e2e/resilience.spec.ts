@@ -300,6 +300,39 @@ test('phone bill: when the stamp card cannot be fetched, the bill is the bill it
   expect(errors).toEqual([]);
 });
 
+test('kiosk: if it cannot read its settings (the owner’s switches, the open offer), ordering still works', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  for (const fail of [
+    (r: Route) => r.abort(),
+    (r: Route) => r.fulfill({ status: 500, json: { error: 'Something went wrong' } }),
+    // an answer from before the open offer existed, or a mangled one: no `offer` in it
+    (r: Route) =>
+      r.fulfill({ status: 200, json: { codes: false, phone: false, cash: false, card: false, enrolled: true } }),
+    (r: Route) =>
+      r.fulfill({
+        status: 200,
+        json: { codes: false, phone: false, cash: false, card: false, enrolled: true, offer: 'x' },
+      }),
+  ]) {
+    await page.unroute('**/api/kiosk');
+    await page.route('**/api/kiosk', fail);
+    const before = await todayCount(page);
+    await kioskTo(page, 'masala-dosa');
+    await expect(page.getByTestId('cart-total')).toHaveText('₹219');
+    await expect(page.getByTestId('offer-trail')).toHaveCount(0);
+    await page.getByTestId('dine-in').click();
+    await page.getByTestId('continue-to-pay').click();
+    await page.getByTestId('pay-upi').click();
+    // the order is placed and its QR is up (left unpaid: this server's kitchen and TV are shared)
+    await expect(page.getByTestId('simulate-paid')).toBeVisible();
+    expect(await todayCount(page)).toBe(before + 1);
+  }
+  expect(errors).toEqual([]);
+});
+
 test('phone bill: a wrong link says so instead of loading forever', async ({ page }) => {
   await page.goto('/r/00000000-0000-0000-0000-000000000000');
   await expect(page.getByTestId('bill-missing')).toBeVisible({ timeout: 8000 });

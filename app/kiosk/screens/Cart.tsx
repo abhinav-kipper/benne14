@@ -8,9 +8,12 @@ import { cleanPhone, describeCode, type DiscountRule, type KioskAsks } from '@/l
 import { itemById } from '@/lib/menu';
 import type { OrderType } from '@/lib/orders';
 import { itemTotal, packagingOf, type PricedLine, type priceOrder } from '@/lib/pricing';
+import { closers, offerWords } from '@/lib/offer';
 import { suggestFor } from '@/lib/suggest';
 import { BackChevron, BagIcon, Chevron, DineIcon, Photo, StartOverIcon, type Line } from './shared';
+import { Count, OfferTrail } from './OfferTrail';
 import { StampAsk, type KioskCard } from './StampAsk';
+import { Upsell } from './Upsell';
 
 export function Cart(p: {
   lines: Line[];
@@ -31,6 +34,10 @@ export function Cart(p: {
   onCode: (typed: string) => Promise<void>; // rejects with the reason when the code doesn't work
   onCodeRemove: () => void;
   priced: ReturnType<typeof priceOrder>;
+  // The open offer, if there is one today; which rule gave this order's discount; the item total before it.
+  offer: DiscountRule | null;
+  from: 'typed' | 'open' | null;
+  gross: number;
   setQty: (uid: string, q: number) => void;
   onEdit: (uid: string) => void;
   onAdd: (id: string) => void;
@@ -48,6 +55,17 @@ export function Cart(p: {
     p.popular,
   );
   const soldOut = p.lines.filter((l) => itemById(l.itemId, catalog)?.soldOut);
+  const trail = p.offer && p.from !== 'typed' ? p.offer : null;
+  const words = trail && offerWords(p.gross, trail);
+  // An offer with no minimum has nothing to walk to: its card shows only once it is taking money off.
+  const showTrail = !!words && (words.won || words.short > 0);
+  const closing = words
+    ? closers(
+        words.short,
+        p.lines.map((l) => l.itemId),
+        catalog,
+      )
+    : [];
   const [typed, setTyped] = useState('');
   const [codeErr, setCodeErr] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -132,31 +150,18 @@ export function Cart(p: {
             </div>
           );
         })}
-        {upsell.length > 0 && (
-          <div className="more">
-            <div className="gh">
-              <h2 className="disp">Anything else?</h2>
-              <span className="alt">Goes well with your {hasDosa ? 'dosa' : 'order'}</span>
-            </div>
-            <div className="strip">
-              {upsell.map((it) => {
-                return (
-                  <button className="mini" key={it.id} onClick={() => p.onAdd(it.id)} data-testid={`suggest-${it.id}`}>
-                    <div className="ph">
-                      <Photo item={it} />
-                    </div>
-                    <div>
-                      {/* the short name: the card is narrow */}
-                      <b>{it.name.replace(/^(Udupi|Bengaluru) /, '')}</b>
-                      <span className="price">₹{it.price}</span>
-                    </div>
-                    <span className="add">+</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+        {/* The open offer's card: while the order is short of it, in place of "Anything else?" (its
+            own dishes are the ones that get there); once reached, above it. Not when a typed code is the better deal. */}
+        {trail && showTrail && (
+          <OfferTrail
+            offer={trail}
+            gross={p.gross}
+            picks={closing.length ? closing : upsell}
+            closes={closing.length > 0}
+            onAdd={p.onAdd}
+          />
         )}
+        {(!trail || !showTrail || words!.won) && <Upsell items={upsell} hasDosa={hasDosa} onAdd={p.onAdd} />}
         <div className="bill">
           <div className="rows">
             <div className="row">
@@ -173,12 +178,16 @@ export function Cart(p: {
             )}
             {p.priced.savings > 0 && (
               <div className="row off" data-testid="discount-row">
-                <span>
-                  Code {p.priced.discountCode}
-                  <button className="rm" onClick={p.onCodeRemove} data-testid="code-remove">
-                    Remove
-                  </button>
-                </span>
+                {p.from === 'open' ? (
+                  <span data-testid="offer-row">Offer {p.priced.discountCode}</span>
+                ) : (
+                  <span>
+                    Code {p.priced.discountCode}
+                    <button className="rm" onClick={p.onCodeRemove} data-testid="code-remove">
+                      Remove
+                    </button>
+                  </span>
+                )}
                 <span className="v">−₹{p.priced.savings.toFixed(2)}</span>
               </div>
             )}
@@ -205,16 +214,24 @@ export function Cart(p: {
           </div>
           <div className="total">
             <span>To pay</span>
-            <b data-testid="cart-total">₹{p.priced.total}</b>
+            {/* with an offer's card on screen the total counts to its new value; otherwise it is just the total */}
+            <b data-testid="cart-total">
+              <Count to={p.priced.total} fmt={(n) => `₹${n}`} live={showTrail} />
+            </b>
           </div>
         </div>
-        {p.asks.codes && !p.priced.savings && (
+        {/* the code box stays while the open offer is what came off: a typed code may do better */}
+        {p.asks.codes && (!p.priced.savings || p.from === 'open') && (
           <div className="name code">
             <div>
               <b>Have a discount code?</b>
               {p.code && p.priced.discountShort > 0 ? (
                 <span className="warn" data-testid="code-short">
                   {p.code.code} ({describeCode(p.code)}): add ₹{p.priced.discountShort} more to use it.
+                </span>
+              ) : p.code && p.from === 'open' ? (
+                <span className="warn" data-testid="code-less">
+                  {p.code.code} takes off less than the offer already on your bill.
                 </span>
               ) : codeErr ? (
                 <span className="warn" data-testid="code-error">
