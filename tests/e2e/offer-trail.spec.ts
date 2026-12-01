@@ -175,7 +175,12 @@ test('kiosk: the card says how much more, a tapped dish unlocks it, and the orde
   await toCart(page);
   // the menu's order bar says it in a line, and stays the size it was
   await expect(page.getByTestId('cartbar-offer')).toHaveText(`₹${250 - DOSA} more and ₹30 comes off`);
-  expect((await page.getByTestId('cartbar').boundingBox())!.height).toBeCloseTo(100, 0);
+  // (its laid-out size: the bar rises into place, so its box on screen is still moving)
+  expect(
+    await page
+      .getByTestId('cartbar')
+      .evaluate((el: HTMLElement) => [el.offsetHeight, el.scrollWidth <= el.clientWidth]),
+  ).toEqual([100, true]);
   await page.getByTestId('cartbar').click();
   const trail = page.getByTestId('offer-trail');
   await expect(trail).toHaveAttribute('data-won', 'false');
