@@ -20,15 +20,27 @@ export async function cardOf(store: Reads, phone: string, settings: Asks, today 
 
 // The order as it will be saved: with the free dish when this number's card has earned it and the
 // order qualifies, otherwise exactly as priced. Never changes what is charged.
+const HELD_MS = 30 * 60_000;
 export async function withEarnedReward<T extends PricedOrder>(
   store: Reads,
   settings: Asks,
   phone: string,
   priced: T,
   catalog: Catalog,
+  now = Date.now(),
 ): Promise<T> {
-  const card = await cardOf(store, phone, settings);
-  return card.rewardDue ? withReward(priced, catalog) : priced;
+  if (!stampsOn(settings) || !settings.stampsSince) return priced;
+  const orders = await store.listByPhone(phone, settings.stampsSince);
+  if (!cardFor(orders, istDay(new Date(now)), settings.stampsSince).rewardDue) return priced;
+  // One earned dish, one order: while an order placed in the last half hour and still waiting to be
+  // paid already carries it, a second order does not get another (both could then be paid).
+  const held = orders.some(
+    (o) =>
+      (o.status === 'pending_payment' || o.status === 'awaiting_cash') &&
+      hasReward(o) &&
+      now - Date.parse(o.createdAt) < HELD_MS,
+  );
+  return held ? priced : withReward(priced, catalog);
 }
 
 // What the phone bill is told. Never the number itself, and never another order's id.

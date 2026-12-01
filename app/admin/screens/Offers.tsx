@@ -64,7 +64,8 @@ export function Offers(p: Ctx) {
     if (!data) return;
     setData({ ...data, codes: data.codes.map((x) => (x.code === c.code ? { ...x, active: !c.active } : x)) });
     try {
-      await admin.saveCode(pin, { ...c, active: !c.active });
+      // (without `auto`: which code is on the kiosk is only ever changed in the code's own sheet)
+      await admin.saveCode(pin, { ...c, active: !c.active, auto: undefined });
     } catch (e) {
       failed(e, 'Not saved: no internet.');
     }

@@ -40,7 +40,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (!order) return notFound();
     if (!stampsOn(settings) || !canAttach(order)) return json({ error: 'A number can’t be added to this order.' }, 409);
     await store.setPhone(id, phone); // 409 when it already has one
-    await store.saveConsent(phone, b.offers === true).catch(() => {}); // never what fails the card
+    if (b.offers === true) await store.saveConsent(phone, true).catch(() => {}); // never what fails the card
     return json(await billCard(store, settings, order));
   } catch (e) {
     return fail(e);

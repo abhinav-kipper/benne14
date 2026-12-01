@@ -93,7 +93,12 @@ async function place(req: Request) {
       store.findByCheckout(b.key),
       store.getOverrides(),
       phone || code || b.payMethod !== 'upi' ? store.getSettings() : null,
-      store.listCodes(),
+      // An order with no typed code must never fail because the codes cannot be read: it is then
+      // priced with no offer, and if the kiosk had shown one the total check below says so.
+      store.listCodes().catch((e) => {
+        if (code) throw e;
+        return [];
+      }),
     ]);
     if (before && before.fingerprint === fingerprint) return json(before.order, 201);
 
@@ -164,7 +169,7 @@ async function place(req: Request) {
       priced: saved,
     });
     // With the card on, offers on WhatsApp are the customer's own tick. Keeping the answer must never fail the order.
-    if (stamps) await store.saveConsent(phone, b.offers === true).catch(() => {});
+    if (stamps && b.offers === true) await store.saveConsent(phone, true).catch(() => {});
     // Test mode: treat cash as paid so the whole flow can be tried without the counter step.
     if (isTestMode() && order.payMethod === 'cash' && order.status === 'awaiting_cash')
       order = await store.setStatus(order.id, 'new');

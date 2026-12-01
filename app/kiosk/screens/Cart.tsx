@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { useCatalog } from '@/components/Catalog';
 import { ApiError } from '@/lib/client';
-import { cleanPhone, describeCode, type DiscountRule, type KioskAsks } from '@/lib/discounts';
+import { cleanPhone, describeCode, discountFor, type DiscountRule, type KioskAsks } from '@/lib/discounts';
 import { itemById } from '@/lib/menu';
 import type { OrderType } from '@/lib/orders';
 import { itemTotal, packagingOf, type PricedLine, type priceOrder } from '@/lib/pricing';
@@ -84,6 +84,8 @@ export function Cart(p: {
   };
   // A number that was started must be a whole one; an empty field is fine (it is optional).
   const badPhone = p.asks.phone && p.phone !== '' && !cleanPhone(p.phone);
+  // how far the order is from the typed code's own minimum (the bill may be carrying the open offer instead)
+  const typedShort = p.code ? discountFor(itemTotal(p.priced), p.code).short : 0;
   return (
     <div className="screen k-cart">
       <div className="top">
@@ -225,9 +227,9 @@ export function Cart(p: {
           <div className="name code">
             <div>
               <b>Have a discount code?</b>
-              {p.code && p.priced.discountShort > 0 ? (
+              {p.code && typedShort > 0 ? (
                 <span className="warn" data-testid="code-short">
-                  {p.code.code} ({describeCode(p.code)}): add ₹{p.priced.discountShort} more to use it.
+                  {p.code.code} ({describeCode(p.code)}): add ₹{typedShort} more to use it.
                 </span>
               ) : p.code && p.from === 'open' ? (
                 <span className="warn" data-testid="code-less">

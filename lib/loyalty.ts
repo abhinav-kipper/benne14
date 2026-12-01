@@ -5,7 +5,7 @@
 // only show what the server will do). tests/unit/loyalty.test.ts walks every case.
 import type { KioskSettings } from './discounts';
 import { itemById, type Catalog } from './menu';
-import { counts, type Order } from './orders';
+import { counts, istDay, type Order } from './orders';
 import { priceLine, type PricedLine, type PricedOrder } from './pricing';
 
 export const VISITS = 5; // the fifth visit is the free one
@@ -84,4 +84,12 @@ export function withReward<T extends PricedOrder>(priced: T, catalog: Catalog): 
   if (priced.total < MIN_BILL || hasReward(priced)) return priced;
   const line = rewardLine(catalog);
   return line ? { ...priced, lines: [...priced.lines, line], itemCount: priced.itemCount + 1 } : priced;
+}
+
+// Did this number agree to offers on WhatsApp? Only a ticked box is ever kept (a yes). With no yes
+// kept: a number first seen before the stamp card was switched on agreed, because the number box
+// itself then said "for offers"; a number first seen with the card on did not tick its box.
+export function agreedToOffers(c: { firstOrderAt: string }, kept: boolean | undefined, stampsSince: string | null) {
+  if (kept !== undefined) return kept;
+  return !stampsSince || istDay(new Date(c.firstOrderAt)) < stampsSince;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  agreedToOffers,
   cardFor,
   FRIENDS,
   hasReward,
@@ -214,5 +215,18 @@ describe('the free dish as an order line', () => {
   it('follows the owner’s name for the dish, and stays ₹0 whatever its price becomes', () => {
     const cat = mergeCatalog({ items: { [REWARD_ITEM]: { name: 'Podi Special', price: 249 } }, options: {} });
     expect(rewardLine(cat)).toMatchObject({ name: 'Podi Special', unitPrice: 0, lineTotal: 0 });
+  });
+});
+
+describe('agreedToOffers', () => {
+  const c = { firstOrderAt: '2026-11-20T08:00:00.000Z' };
+  it('a kept yes is a yes; no answer is a yes only for a number from before the card', () => {
+    expect(agreedToOffers(c, true, '2026-12-01')).toBe(true);
+    expect(agreedToOffers(c, false, null)).toBe(false);
+    expect(agreedToOffers(c, undefined, null)).toBe(true); // the card was never on: the box said "for offers"
+    expect(agreedToOffers(c, undefined, '2026-12-01')).toBe(true); // first seen before the card
+    expect(agreedToOffers({ firstOrderAt: '2026-12-02T08:00:00.000Z' }, undefined, '2026-12-01')).toBe(false);
+    // the day is the shop's (IST): 20:00 UTC on 30 Nov is already 1 Dec there
+    expect(agreedToOffers({ firstOrderAt: '2026-11-30T20:00:00.000Z' }, undefined, '2026-12-01')).toBe(false);
   });
 });

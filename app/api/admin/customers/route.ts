@@ -1,4 +1,5 @@
 import { adminDenied } from '@/lib/admin';
+import { agreedToOffers } from '@/lib/loyalty';
 import { customersCsv } from '@/lib/reports';
 import { getStore } from '@/lib/store';
 import { fail, json } from '@/lib/server';
@@ -11,9 +12,12 @@ export async function GET(req: Request) {
   if (denied) return denied;
   try {
     const store = getStore();
-    const [rows, consents] = await Promise.all([store.listCustomers(), store.listConsents()]);
-    // A number with no answer kept was taken while the box itself said "for offers": it agreed.
-    const list = rows.map((c) => ({ ...c, offers: consents[c.phone] ?? true }));
+    const [rows, consents, settings] = await Promise.all([
+      store.listCustomers(),
+      store.listConsents(),
+      store.getSettings(),
+    ]);
+    const list = rows.map((c) => ({ ...c, offers: agreedToOffers(c, consents[c.phone], settings.stampsSince) }));
     if (new URL(req.url).searchParams.get('format') !== 'csv') return json(list);
     return new Response('﻿' + customersCsv(list), {
       headers: {

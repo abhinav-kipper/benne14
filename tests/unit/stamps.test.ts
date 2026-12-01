@@ -218,4 +218,29 @@ describe('what the phone bill is told about its order’s card', () => {
     const yesterdays = (await store.listRange('2026-12-02', '2026-12-02'))[0];
     expect(await billCard(store, ON, yesterdays)).toEqual({ state: 'nophone', canAttach: false });
   });
+  it('one earned dish goes on one order: a second order while the first is still unpaid gets none', async () => {
+    for (let d = 1; d <= 4; d++) {
+      onDay(d);
+      await visit();
+    }
+    onDay(5);
+    const first = await visit(DOSA, { pay: false }); // a QR left open
+    expect(hasReward(first)).toBe(true);
+    const second = await visit(DOSA, { pay: false });
+    expect(hasReward(second)).toBe(false);
+    // the first is cancelled: the dish is free to go on the next order
+    await store.setStatus(first.id, 'cancelled');
+    expect(hasReward(await visit(DOSA, { pay: false }))).toBe(true);
+  });
+
+  it('an unpaid order from more than half an hour ago no longer holds the dish', async () => {
+    for (let d = 1; d <= 4; d++) {
+      onDay(d);
+      await visit();
+    }
+    onDay(5);
+    expect(hasReward(await visit(DOSA, { pay: false }))).toBe(true); // abandoned, never cancelled
+    vi.setSystemTime(new Date('2026-12-05T07:31:00Z'));
+    expect(hasReward(await visit())).toBe(true);
+  });
 });
