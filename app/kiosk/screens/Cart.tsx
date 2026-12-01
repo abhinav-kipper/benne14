@@ -1,14 +1,14 @@
 'use client';
 // The order so far, the bill (with a discount code if the owner allows them), the name to call, an
 // optional phone number for offers, and dine in or takeaway.
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useCatalog } from '@/components/Catalog';
 import { ApiError } from '@/lib/client';
 import { cleanPhone, describeCode, discountFor, type DiscountRule, type KioskAsks } from '@/lib/discounts';
 import { itemById } from '@/lib/menu';
 import type { OrderType } from '@/lib/orders';
 import { itemTotal, packagingOf, type PricedLine, type priceOrder } from '@/lib/pricing';
-import { closers, offerWords } from '@/lib/offer';
+import { offerWords } from '@/lib/offer';
 import { suggestFor } from '@/lib/suggest';
 import { BackChevron, BagIcon, Chevron, DineIcon, Photo, StartOverIcon, type Line } from './shared';
 import { Count, OfferTrail } from './OfferTrail';
@@ -38,6 +38,8 @@ export function Cart(p: {
   offer: DiscountRule | null;
   from: 'typed' | 'open' | null;
   gross: number;
+  combos: boolean; // the order has a combo or deal in it: no code and no offer on it
+  qtyOf: (itemId: string) => number;
   setQty: (uid: string, q: number) => void;
   onEdit: (uid: string) => void;
   onAdd: (id: string) => void;
@@ -58,14 +60,17 @@ export function Cart(p: {
   const trail = p.offer && p.from !== 'typed' ? p.offer : null;
   const words = trail && offerWords(p.gross, trail);
   // An offer with no minimum has nothing to walk to: its card shows only once it is taking money off.
-  const showTrail = !!words && (words.won || words.short > 0);
-  const closing = words
-    ? closers(
-        words.short,
-        p.lines.map((l) => l.itemId),
-        catalog,
-      )
-    : [];
+  // Nor does an order with a combo or deal in it: it gets no offer.
+  const showTrail = !!words && (words.won || words.short > 0) && !p.combos;
+  // While the order is short of the offer its card carries the suggestions, and a dish can go in more
+  // than once. They are chosen when the card comes up and kept while the customer adds from it, so
+  // the dishes don't shuffle under their finger; chosen afresh once the order falls short again.
+  const short = showTrail && !words!.won;
+  const topUp = useMemo(
+    () => (short ? upsell : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on purpose not on every change to the order: see above
+    [short, catalog],
+  );
   const [typed, setTyped] = useState('');
   const [codeErr, setCodeErr] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -85,7 +90,7 @@ export function Cart(p: {
   // A number that was started must be a whole one; an empty field is fine (it is optional).
   const badPhone = p.asks.phone && p.phone !== '' && !cleanPhone(p.phone);
   // how far the order is from the typed code's own minimum (the bill may be carrying the open offer instead)
-  const typedShort = p.code ? discountFor(itemTotal(p.priced), p.code).short : 0;
+  const typedShort = p.code && !p.combos ? discountFor(p.gross, p.code).short : 0;
   return (
     <div className="screen k-cart">
       <div className="top">
@@ -158,10 +163,16 @@ export function Cart(p: {
           <OfferTrail
             offer={trail}
             gross={p.gross}
-            picks={closing.length ? closing : upsell}
-            closes={closing.length > 0}
+            picks={topUp.filter((i) => !itemById(i.id, catalog)?.soldOut)}
+            qtyOf={p.qtyOf}
             onAdd={p.onAdd}
           />
+        )}
+        {/* a combo is the deal: say once why the offer or a typed code is not on this order */}
+        {p.combos && (p.offer || p.code) && (
+          <div className="combo-note" data-testid="combo-note">
+            Offers and codes don’t apply to an order with a combo deal.
+          </div>
         )}
         {(!trail || !showTrail || words!.won) && <Upsell items={upsell} hasDosa={hasDosa} onAdd={p.onAdd} />}
         <div className="bill">

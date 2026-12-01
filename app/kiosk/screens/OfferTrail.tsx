@@ -89,8 +89,8 @@ function fly(pic: Element, to: Element, then: () => void) {
 export function OfferTrail(p: {
   offer: DiscountRule;
   gross: number; // the order's item total, before any discount
-  picks: MenuItem[]; // dishes to offer while short
-  closes: boolean; // any one of them reaches the offer by itself
+  picks: MenuItem[]; // dishes to add while short: one or several, the figure counts down as they go in
+  qtyOf: (itemId: string) => number; // how many of a dish the order has
   onAdd: (id: string) => void;
 }) {
   const w = offerWords(p.gross, p.offer);
@@ -157,7 +157,7 @@ export function OfferTrail(p: {
       </div>
       {!w.won && p.picks.length > 0 && (
         <div className="ot-gets">
-          <h3 data-testid="offer-heading">{p.closes ? 'Any one of these does it' : 'Add a little more'}</h3>
+          <h3 data-testid="offer-heading">Add one, or a few, to get there</h3>
           <div className="ot-picks">
             {p.picks.map((it) => (
               <button
@@ -168,6 +168,7 @@ export function OfferTrail(p: {
               >
                 <span className="ot-ph">
                   <Photo item={it} />
+                  {p.qtyOf(it.id) > 0 && <u data-testid={`offer-has-${it.id}`}>{p.qtyOf(it.id)}</u>}
                 </span>
                 <span>
                   <b>{it.name.replace(/^(Udupi|Bengaluru) /, '')}</b>

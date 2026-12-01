@@ -2880,3 +2880,26 @@
 .adm .screen-reports .dl svg {
   color: var(--cream);
 }
+
+/* OFFERS: how the codes did, above the list of codes; and a section's "no discounts" link */
+.adm .cstat {
+  margin: 4px 0 10px;
+}
+.adm .cstat .say {
+  margin: 6px 0 12px;
+}
+.adm .cstat .figs {
+  background: none;
+  border-top: 1px solid var(--line);
+}
+.adm .cstat .figs div {
+  padding: 14px 8px 14px 12px;
+}
+.adm .cstat .figs div:first-child {
+  padding-left: 0;
+}
+.adm .secs .sec .dl-sec {
+  grid-column: 2 / -1;
+  justify-self: start;
+  min-height: 36px;
+}

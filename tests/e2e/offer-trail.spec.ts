@@ -187,16 +187,15 @@ test('kiosk: the card says how much more, a tapped dish unlocks it, and the orde
   await expect(page.getByTestId('offer-amt')).toHaveText(`₹${250 - DOSA} more`);
   await expect(page.getByTestId('offer-txt')).toHaveText('and ₹30 comes off your bill');
   await expect(page.getByTestId('offer-coupon')).toHaveText('₹30OFF');
-  await expect(page.getByTestId('offer-heading')).toHaveText('Any one of these does it');
+  await expect(page.getByTestId('offer-heading')).toHaveText('Add one, or a few, to get there');
   await expect(page.locator('.k-cart .more')).toHaveCount(0); // the card stands where "Anything else?" was
   await expect(page.getByTestId('discount-row')).toHaveCount(0);
   await expect(shownTotal(page)).toHaveText(`₹${total(DOSA)}`);
-  // three dishes side by side, each enough by itself, cheapest first
+  // three dishes side by side: what the order is missing (a drink, a side…), as "Anything else?" would offer
   const picks = trail.locator('.ot-pick');
   await expect(picks).toHaveCount(3);
   const prices = (await picks.locator('small').allInnerTexts()).map((t) => Number(t.replace(/\D/g, '')));
-  for (const p of prices) expect(p).toBeGreaterThanOrEqual(250 - DOSA);
-  expect(prices).toEqual([...prices].sort((a, b) => a - b));
+  for (const p of prices) expect(p).toBeGreaterThanOrEqual(250 - DOSA); // (on this menu any one of them gets there)
   const tops = await picks.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(new Set(tops).size).toBe(1);
   expect(await trail.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
@@ -348,8 +347,9 @@ test('the offer is switched off, or on, between the cart and paying: nobody is c
 
   // on the kiosk: at the pay screen with the offer's total, the owner switches it off
   await toCart(page);
+  await page.getByTestId('item-masala-tea').click();
+  await page.getByTestId('add-to-order').click();
   await page.getByTestId('cartbar').click();
-  await page.getByTestId('offer-trail').locator('.ot-pick').first().click();
   await expect(shownTotal(page)).toHaveText(`₹${withOffer}`);
   await page.getByTestId('dine-in').click();
   await page.getByTestId('continue-to-pay').click();
@@ -413,6 +413,136 @@ test('a percentage offer with no minimum is simply applied: the card shows only 
   await page.getByTestId('cartbar').click();
   await expect(page.getByTestId('offer-txt')).toHaveText('and 10% comes off your bill');
   await expect(page.getByTestId('offer-amt')).toHaveText(`₹${300 - DOSA} more`);
+});
+
+test('a far-off offer: the same dishes stay put and go in more than once, the figure counting down', async ({
+  page,
+  request,
+}) => {
+  await saveCode(request, { ...OFFER, minOrder: 600, auto: true });
+  await toCart(page);
+  await page.getByTestId('cartbar').click();
+  const trail = page.getByTestId('offer-trail');
+  const picks = trail.locator('.ot-pick');
+  await expect(page.getByTestId('offer-amt')).toHaveText(`₹${600 - DOSA} more`);
+  await expect(page.locator('.k-cart .more')).toHaveCount(0); // one row of suggestions, not two
+  const ids = async () => picks.evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+  const before = await ids();
+  expect(before).toHaveLength(3);
+  const first = before[0]!.replace('offer-pick-', '');
+  const price = Number((await picks.first().locator('small').innerText()).replace(/\D/g, ''));
+  expect(DOSA + 2 * price).toBeLessThan(600); // two of it is still short, so the card stays
+  await picks.first().click();
+  await expect(page.getByTestId('offer-amt')).toHaveText(`₹${600 - DOSA - price} more`);
+  await expect(page.getByTestId(`offer-has-${first}`)).toHaveText('1');
+  expect(await ids()).toEqual(before); // nothing shuffled under the finger
+  await picks.first().click();
+  await expect(page.getByTestId(`offer-has-${first}`)).toHaveText('2');
+  await expect(page.getByTestId('offer-amt')).toHaveText(`₹${600 - DOSA - 2 * price} more`);
+  await expect(page.getByTestId('cart-line')).toHaveCount(2); // one line, twice
+  expect(await ids()).toEqual(before);
+  await expect(trail).toHaveAttribute('data-won', 'false');
+  await expect(shownTotal(page)).toHaveText(`₹${total(DOSA + 2 * price)}`);
+  await saveCode(request, { ...OFFER, auto: true });
+});
+
+test('a combo deal: never suggested, and an order with one gets no offer and no code', async ({ page, request }) => {
+  const dishes = (data: object) => request.post('/api/admin/dishes', { data, headers: H });
+  await offers(request, { settings: { codes: true } });
+  await saveCode(request, { ...OFFER, auto: true });
+  await saveCode(request, { code: 'TYPED10', kind: 'percent', value: 10 });
+  const sec = (await (await dishes({ section: { name: 'Combo Deals' } })).json()).section as { id: string };
+  const made = await dishes({
+    dish: { cat: sec.id, name: 'Idli + Tea', desc: 'Together.', price: 400, groups: [], photo: null },
+  });
+  expect(made.ok(), await made.text()).toBe(true);
+  const combo = (await made.json()).dish.id as string;
+  expect((await dishes({ publish: combo })).ok()).toBe(true);
+  try {
+    // the server: well over the minimum, and nothing comes off; a typed code is refused in words
+    const both = await (await place(request, { lines: [line('masala-dosa', 2), line(combo)] })).json();
+    expect(both).toMatchObject({ savings: 0, discountCode: null, total: total(2 * DOSA + 400) });
+    const coded = await place(request, { lines: [line('masala-dosa'), line(combo)], code: 'TYPED10' });
+    expect(coded.status()).toBe(409);
+    expect((await coded.json()).error).toContain('can’t be used with a combo deal');
+    const check = await request.post('/api/discounts/check', {
+      data: { code: 'TYPED10', lines: [line(combo)] },
+      headers: { 'x-forwarded-for': '10.9.8.7' },
+    });
+    expect(check.status()).toBe(409);
+    // the same dishes without the combo still get the offer
+    expect(await (await place(request, { lines: [line('masala-dosa', 2)] })).json()).toMatchObject({ savings: 30 });
+
+    // the kiosk: the dosa alone is offered things, never the combo
+    await toCart(page);
+    await expect(page.getByTestId('cartbar-offer')).toBeVisible();
+    await page.getByTestId('cartbar').click();
+    await expect(page.getByTestId('offer-trail')).toBeVisible();
+    await expect(page.getByTestId(`offer-pick-${combo}`)).toHaveCount(0);
+    await expect(page.getByTestId('combo-note')).toHaveCount(0);
+    // add the combo: the offer's card and line go, a quiet line says why, the usual suggestions are back
+    await page.locator('.k-cart .back').click();
+    await page.getByTestId(`item-${combo}`).click();
+    await page.getByTestId('add-to-order').click();
+    await expect(page.getByTestId('cartbar-offer')).toHaveCount(0);
+    await page.getByTestId('cartbar').click();
+    await expect(page.getByTestId('offer-trail')).toHaveCount(0);
+    await expect(page.getByTestId('combo-note')).toHaveText(
+      'Offers and codes don’t apply to an order with a combo deal.',
+    );
+    await expect(page.getByTestId('discount-row')).toHaveCount(0);
+    await expect(page.locator('.k-cart .more')).toContainText('Anything else?');
+    await expect(page.getByTestId(`suggest-${combo}`)).toHaveCount(0);
+    await expect(shownTotal(page)).toHaveText(`₹${total(DOSA + 400)}`);
+    // a typed code is turned away with the reason
+    await page.getByTestId('code-input').fill('TYPED10');
+    await page.getByTestId('code-apply').click();
+    await expect(page.getByTestId('code-error')).toContainText('combo deal');
+    // and the order is placed at the full total
+    await page.getByTestId('dine-in').click();
+    await page.getByTestId('continue-to-pay').click();
+    await page.getByTestId('pay-cash').click();
+    await expect(page.getByTestId('at-counter')).toBeVisible();
+    expect(await lastOrder(request)).toMatchObject({ total: total(DOSA + 400), savings: 0, discountCode: null });
+
+    // the owner can say this section takes discounts after all, and take it back
+    expect((await dishes({ dealSection: sec.id, on: false })).ok()).toBe(true);
+    expect(await (await place(request, { lines: [line('masala-dosa'), line(combo)] })).json()).toMatchObject({
+      savings: 30,
+      discountCode: 'OPEN30',
+    });
+    for (const bad of [{ dealSection: sec.id }, { dealSection: sec.id, on: 'yes' }, { dealSection: 'dosa', on: true }])
+      expect((await dishes(bad)).status(), JSON.stringify(bad)).toBe(400);
+    expect((await dishes({ dealSection: 's-nosuch01', on: true })).status()).toBe(404);
+    expect((await request.post('/api/admin/dishes', { data: { dealSection: sec.id, on: true } })).status()).toBe(401);
+    expect((await dishes({ dealSection: sec.id, on: true })).ok()).toBe(true);
+    expect(await (await place(request, { lines: [line('masala-dosa'), line(combo)] })).json()).toMatchObject({
+      savings: 0,
+    });
+  } finally {
+    await dishes({ removeSection: sec.id, withDishes: true });
+  }
+});
+
+test('the owner sees how the codes did: uses, rupees given away, and the offer in a line', async ({
+  page,
+  request,
+}) => {
+  const st = (await (await request.get('/api/admin/offers', { headers: H })).json()).stats;
+  expect(st.used).toBeGreaterThan(0);
+  const open30 = st.codes.find((c: { code: string }) => c.code === 'OPEN30');
+  expect(open30.uses).toBeGreaterThan(0);
+  expect(open30.given).toBe(open30.uses * 30);
+  await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), OWNER);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/admin');
+  await page.getByTestId('tab-offers').click();
+  const box = page.getByTestId('code-stats');
+  await expect(box).toContainText(`of ${st.orders} orders used a code`);
+  await expect(box).toContainText('given away');
+  await expect(page.getByTestId('offer-line')).toContainText('OPEN30');
+  await expect(page.getByTestId('code-used-OPEN30')).toContainText(`Used ${open30.uses} time`);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
 test('afterwards: every code is taken away, and the kiosk has no offer', async ({ request }) => {

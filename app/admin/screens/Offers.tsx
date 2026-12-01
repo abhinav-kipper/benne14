@@ -11,9 +11,10 @@ import {
   type KioskSettings,
   type KioskSwitch,
 } from '@/lib/discounts';
+import { offerLine, type CodeStats } from '@/lib/codestats';
 import { CodeSheet } from './CodeSheet';
 import { KioskSwitches } from './KioskSwitches';
-import { Bar, dayLabel, inr, type Ctx } from './shared';
+import { Bar, dayLabel, inr, Say, type Ctx } from './shared';
 
 const SHOWN = 30; // customers listed on the phone; the CSV has all of them
 
@@ -23,6 +24,7 @@ export function Offers(p: Ctx) {
     codes: DiscountCode[];
     today: string;
     stampsAvailable?: boolean;
+    stats?: CodeStats | null; // missing from an older server
   } | null>(null);
   const [customers, setCustomers] = useState<Customer[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -78,6 +80,9 @@ export function Offers(p: Ctx) {
   };
 
   const s = data?.settings;
+  const st = data?.stats ?? null;
+  const usedOf = (code: string) => st?.codes.find((u) => u.code === code);
+  const short = (d: string) => dayLabel(d, { day: 'numeric', month: 'short' });
   return (
     <section>
       <Bar
@@ -107,7 +112,42 @@ export function Offers(p: Ctx) {
                 {note}
               </div>
             )}
+            {/* how the codes did: the kiosk's offer in a line, then the three figures */}
+            {st && st.used > 0 && (
+              <div className="cstat" data-testid="code-stats">
+                {st.offer && <Say h={offerLine(st.offer)} id="offer-line" />}
+                <div className="figs">
+                  <div>
+                    <b>{st.used}</b>
+                    <span>of {st.orders} orders used a code</span>
+                  </div>
+                  <div>
+                    <b>{inr(st.given)}</b>
+                    <span>given away</span>
+                  </div>
+                  <div>
+                    <b>{inr(st.avgWith)}</b>
+                    <span>average order with a code{st.avgWithout ? ` · ${inr(st.avgWithout)} without` : ''}</span>
+                  </div>
+                </div>
+                {st.offer?.before && (
+                  <div className="was" data-testid="offer-compare">
+                    Average order {inr(st.offer.after.avgOrder)} since {short(st.offer.since)} ({st.offer.after.orders}{' '}
+                    orders), {inr(st.offer.before.avgOrder)} before ({st.offer.before.orders} orders).
+                  </div>
+                )}
+                <div className="was">
+                  Last 30 days, paid orders. Order size is the dishes, before GST and the discount.
+                </div>
+              </div>
+            )}
+            {st && st.used === 0 && data.codes.length > 0 && (
+              <div className="was" data-testid="code-stats-none">
+                No order has used a code in the last 30 days.
+              </div>
+            )}
             {data.codes.map((c) => {
+              const u = usedOf(c.code);
               const expired = !!c.expiresOn && c.expiresOn < data.today;
               return (
                 <div
@@ -126,6 +166,12 @@ export function Offers(p: Ctx) {
                         : ''}
                       {expired && c.active ? ' · tap to give it a later last day' : ''}
                     </small>
+                    {u && (
+                      <small data-testid={`code-used-${c.code}`}>
+                        Used {u.uses} {u.uses === 1 ? 'time' : 'times'} · {inr(u.given)} given away · those orders paid{' '}
+                        {inr(u.takings)}
+                      </small>
+                    )}
                   </button>
                   {/* A code past its last day does nothing whatever its switch says: say "Ended", not "On". */}
                   {expired && c.active ? (

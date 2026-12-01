@@ -845,6 +845,15 @@
   font-size: 18px;
   font-weight: 600;
 }
+.k-cart .combo-note {
+  margin: 16px 0 4px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: var(--s2);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--cream-2, inherit);
+}
 .k-cart .line {
   display: grid;
   grid-template-columns: 104px 1fr auto;
@@ -2451,6 +2460,24 @@
   background: var(--s2);
   display: grid;
   place-items: center;
+}
+/* how many of this dish the order already has */
+.ot-ph {
+  position: relative;
+}
+.ot-ph u {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 13px;
+  background: #1c1a15;
+  color: var(--benne);
+  font: 800 17px/26px var(--display);
+  text-align: center;
+  text-decoration: none;
 }
 .ot-ph img {
   width: 100%;

@@ -57,6 +57,9 @@ export function SectionsSheet(p: Ctx & { cat: Catalog; close: () => void; change
       cur.map((x) => (x.id === c.id ? { ...x, hidden: !c.hidden } : x)),
     );
 
+  const deal = (c: Category) =>
+    run({ dealSection: c.id, on: !c.deal }, (cur) => cur.map((x) => (x.id === c.id ? { ...x, deal: !c.deal } : x)));
+
   // Drag a row by its dots; letting go saves the order.
   const grip = useRef<{ id: string; y: number; h: number } | null>(null);
   const [held, setHeld] = useState<string | null>(null);
@@ -99,7 +102,8 @@ export function SectionsSheet(p: Ctx & { cat: Catalog; close: () => void; change
         </div>
         <div className="was">
           The kiosk lists sections in this order. Switch one off to take it and its dishes off the kiosk. Tap a name to
-          change it; hold the dots to move it.
+          change it; hold the dots to move it. A combos section takes no discount codes or offers, and the kiosk does
+          not suggest its dishes.
         </div>
         <div className="secs">
           {rows.map((c) => (
@@ -152,6 +156,7 @@ export function SectionsSheet(p: Ctx & { cat: Catalog; close: () => void; change
                   <small>
                     {count(c.id)} {count(c.id) === 1 ? 'dish' : 'dishes'}
                     {c.hidden ? ' · off the kiosk' : ''}
+                    {c.deal ? ' · combos: no discounts' : ''}
                   </small>
                 </button>
               )}
@@ -192,6 +197,17 @@ export function SectionsSheet(p: Ctx & { cat: Catalog; close: () => void; change
               >
                 <span className="swlbl">{c.hidden ? 'Off' : 'On'}</span>
               </button>
+              {/* a section the owner added can be the combos and deals one: discounts skip its dishes */}
+              {c.custom && renaming?.id !== c.id && (
+                <button
+                  className="link dl-sec"
+                  disabled={busy}
+                  onClick={() => deal(c)}
+                  data-testid={`sec-deal-${c.id}`}
+                >
+                  {c.deal ? 'Allow discounts' : 'No discounts'}
+                </button>
+              )}
             </div>
           ))}
         </div>

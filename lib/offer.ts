@@ -3,8 +3,8 @@
 // says how much more it takes. Pure helpers, used by the server (which decides) and the kiosk (which
 // shows what the server will charge) so the two can never disagree. tests/unit/offer.test.ts.
 import { discountFor, usable, type DiscountCode, type DiscountRule } from './discounts';
-import type { Catalog, MenuItem } from './menu';
-import { priceOrder, type CartLine, type PricedOrder } from './pricing';
+import type { Catalog } from './menu';
+import { hasDeal, priceOrder, type CartLine, type PricedOrder } from './pricing';
 
 export const ruleOf = (c: DiscountCode): DiscountRule => ({
   code: c.code,
@@ -54,17 +54,20 @@ export function pickRule(
 }
 
 // An order priced with whichever of the two rules it gets. `from` says which one gave the discount.
+// `combos`: the order has a combo or deal in it, so it gets neither (lib/pricing.ts).
 export function priceWithOffers(
   cart: CartLine[],
   cat: Catalog,
   typed: DiscountRule | null,
   open: DiscountRule | null,
   type?: 'dine_in' | 'takeaway' | null,
-): { priced: PricedOrder; from: 'typed' | 'open' | null; gross: number } {
+): { priced: PricedOrder; from: 'typed' | 'open' | null; gross: number; combos: boolean } {
   const plain = priceOrder(cart, cat, null, type);
   const gross = plain.lines.reduce((a, l) => a + l.lineTotal, 0);
+  const combos = hasDeal(plain.lines, cat);
+  if (combos) return { priced: plain, from: null, gross, combos };
   const pick = pickRule(gross, typed, open);
-  return { priced: pick.rule ? priceOrder(cart, cat, pick.rule, type) : plain, from: pick.from, gross };
+  return { priced: pick.rule ? priceOrder(cart, cat, pick.rule, type) : plain, from: pick.from, gross, combos };
 }
 
 // What the offer's card says for this item total. `short`: rupees still to add (0 once reached).
@@ -84,14 +87,4 @@ export function offerWords(gross: number, offer: DiscountRule) {
     // how far along the road the host stands: a little in from the start, and short of the coupon until it is reached
     at: won ? 1 : Math.max(0.08, Math.min(0.86, offer.minOrder ? gross / offer.minOrder : 0)),
   };
-}
-
-// Dishes any one of which closes the gap by itself: not in the order, not sold out, cheapest first.
-export function closers(gap: number, inCart: string[], catalog: Catalog, n = 3): MenuItem[] {
-  if (gap <= 0) return [];
-  const have = new Set(inCart);
-  return catalog.items
-    .filter((i) => !i.testOnly && !i.soldOut && !have.has(i.id) && i.price >= gap)
-    .sort((a, b) => a.price - b.price)
-    .slice(0, n);
 }

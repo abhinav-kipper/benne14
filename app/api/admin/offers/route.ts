@@ -7,20 +7,31 @@ import {
   type DiscountCode,
   type KioskSettings,
 } from '@/lib/discounts';
-import { isDay, istDay, type AdminEvent } from '@/lib/orders';
+import { codeStats } from '@/lib/codestats';
+import { addDays, isDay, istDay, type AdminEvent } from '@/lib/orders';
 import { getStore } from '@/lib/store';
 import { BadRequest, fail, json, readJson } from '@/lib/server';
 
 export const dynamic = 'force-dynamic';
 
-// The dashboard's Offers tab: the kiosk switches and the discount codes.
+const STATS_DAYS = 30; // how far back "how the codes did" looks
+
+// The dashboard's Offers tab: the kiosk switches, the discount codes and how they did.
 export async function GET(req: Request) {
   const denied = adminDenied(req);
   if (denied) return denied;
   try {
     const store = getStore();
-    const [settings, codes] = await Promise.all([store.getSettings(), store.listCodes()]);
-    return json({ settings, codes, today: istDay(), stampsAvailable: stampsAvailable() });
+    const today = istDay();
+    const from = addDays(today, -(STATS_DAYS - 1));
+    const [settings, codes, orders] = await Promise.all([
+      store.getSettings(),
+      store.listCodes(),
+      // how the codes did; the page still works when the orders cannot be read
+      store.listRange(from, today).catch(() => null),
+    ]);
+    const stats = orders ? codeStats(orders, codes, from, today) : null;
+    return json({ settings, codes, today, stampsAvailable: stampsAvailable(), stats });
   } catch (e) {
     return fail(e);
   }

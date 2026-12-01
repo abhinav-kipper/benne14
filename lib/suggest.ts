@@ -4,10 +4,10 @@ import { TEST_CAT, type Catalog, type MenuItem } from './menu';
 // What an order is most likely missing, in the order to offer it: a drink, then a side, then a dosa,
 // then the sections the owner added (sweets and the like), in the menu's own order.
 const OFFER_FIRST: MenuItem['cat'][] = ['drinks', 'idli', 'dosa'];
-const offerOrder = (catalog: Catalog) => [
-  ...OFFER_FIRST,
-  ...catalog.cats.map((c) => c.id).filter((c) => c !== TEST_CAT && !OFFER_FIRST.includes(c)),
-];
+const offerOrder = (catalog: Catalog) =>
+  [...OFFER_FIRST, ...catalog.cats.map((c) => c.id).filter((c) => c !== TEST_CAT && !OFFER_FIRST.includes(c))].filter(
+    (id) => !catalog.cats.find((c) => c.id === id)?.deal,
+  ); // never a combo or deal: the customer picks those
 
 // Up to `n` dishes that are not in the order and not sold out. Sections the order has nothing from
 // come first, one dish from each in turn, so a dosa order is offered a coffee and a vada rather than
@@ -19,15 +19,16 @@ export function suggestFor(inCart: string[], catalog: Catalog, popular: string[]
     const i = popular.indexOf(id);
     return i < 0 ? popular.length : i;
   };
-  const free = catalog.items.filter((i) => !i.testOnly && !i.soldOut && !have.has(i.id));
+  const order = offerOrder(catalog);
+  const free = catalog.items.filter((i) => !i.testOnly && !i.soldOut && !have.has(i.id) && order.includes(i.cat));
   const catsInCart = new Set(catalog.items.filter((i) => have.has(i.id)).map((i) => i.cat));
   const lists = (cats: MenuItem['cat'][]) =>
     cats.map((c) => free.filter((i) => i.cat === c).sort((a, b) => rank(a.id) - rank(b.id))).filter((l) => l.length);
   const out: MenuItem[] = [];
   // first everything the order has nothing from, section by section in turn; only then more of the same
   for (const sections of [
-    lists(offerOrder(catalog).filter((c) => !catsInCart.has(c))),
-    lists(offerOrder(catalog).filter((c) => catsInCart.has(c))),
+    lists(order.filter((c) => !catsInCart.has(c))),
+    lists(order.filter((c) => catsInCart.has(c))),
   ])
     for (let round = 0; out.length < n && sections.some((s) => s[round]); round++)
       for (const s of sections) if (s[round] && out.length < n) out.push(s[round]);

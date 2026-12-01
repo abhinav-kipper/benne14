@@ -1,7 +1,7 @@
 import { watchIsDue, watchQuietly } from '@/lib/watch';
 import { cleanCode, cleanPhone, usable, type DiscountRule } from '@/lib/discounts';
 import { openOffer, priceWithOffers, ruleOf } from '@/lib/offer';
-import type { CartLine } from '@/lib/pricing';
+import { hasDeal, type CartLine } from '@/lib/pricing';
 import { itemById, mergeCatalog } from '@/lib/menu';
 import { hasReward, stampsOn } from '@/lib/loyalty';
 import { withEarnedReward } from '@/lib/stamps';
@@ -127,6 +127,8 @@ async function place(req: Request) {
     const { priced } = priceWithOffers(b.lines as CartLine[], catalog, rule, open, b.type);
     // The customer was shown a discount: never charge the full price without saying so.
     // (A typed code short of its minimum is fine when the open offer came off instead.)
+    if (rule && !priced.discountCode && hasDeal(priced.lines, catalog))
+      return json({ error: `Code ${rule.code} can’t be used with a combo deal. Remove the code to continue.` }, 409);
     if (rule && !priced.discountCode)
       return json(
         { error: `Code ${rule.code} needs an order of ₹${rule.minOrder} or more. Add a dish or remove the code.` },
