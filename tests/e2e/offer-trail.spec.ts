@@ -519,6 +519,11 @@ test('a combo deal: never suggested, and an order with one gets no offer and no 
     expect(await (await place(request, { lines: [line('masala-dosa'), line(combo)] })).json()).toMatchObject({
       savings: 0,
     });
+    // a new name does not change it: still no discounts as "Family Meals"
+    expect((await dishes({ section: { id: sec.id, name: 'Family Meals' } })).ok()).toBe(true);
+    expect(await (await place(request, { lines: [line('masala-dosa'), line(combo)] })).json()).toMatchObject({
+      savings: 0,
+    });
   } finally {
     await dishes({ removeSection: sec.id, withDishes: true });
   }

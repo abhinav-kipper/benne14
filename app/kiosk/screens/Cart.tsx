@@ -68,8 +68,8 @@ export function Cart(p: {
   const short = showTrail && !words!.won;
   const topUp = useMemo(
     () => (short ? upsell : []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- on purpose not on every change to the order: see above
-    [short, catalog],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on purpose not on every change to the order or the menu: see above
+    [short],
   );
   const [typed, setTyped] = useState('');
   const [codeErr, setCodeErr] = useState<string | null>(null);
@@ -163,7 +163,11 @@ export function Cart(p: {
           <OfferTrail
             offer={trail}
             gross={p.gross}
-            picks={topUp.filter((i) => !itemById(i.id, catalog)?.soldOut)}
+            // (as the menu is now: a dish that sold out or left it since is not offered)
+            picks={topUp.filter((i) => {
+              const now = itemById(i.id, catalog);
+              return !!now && !now.soldOut;
+            })}
             qtyOf={p.qtyOf}
             onAdd={p.onAdd}
           />
