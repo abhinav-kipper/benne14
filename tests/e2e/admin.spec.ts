@@ -2300,3 +2300,32 @@ test('reports: the date itself opens a calendar, and a picked date is the day sh
   await expect(page.getByLabel('From')).toBeVisible();
   await expect(page.getByLabel('To')).toBeVisible();
 });
+
+test('the stamp card is held back: no switch in the owner app, the API refuses it, the kiosk never has it', async ({
+  page,
+  request,
+}) => {
+  // this server is started like the shop's: without STAMPS_CARD
+  const offers = await (await request.get('/api/admin/offers', { headers: H })).json();
+  expect(offers.stampsAvailable).toBe(false);
+  const tried = await request.post('/api/admin/offers', { data: { settings: { stamps: true } }, headers: H });
+  expect(tried.status()).toBe(409);
+  expect((await tried.json()).error).toContain('not available yet');
+  expect((await (await request.get('/api/admin/offers', { headers: H })).json()).settings.stamps).toBe(false);
+  // switching it off is always allowed, and the other switches are untouched by the refusal
+  expect(
+    (await request.post('/api/admin/offers', { data: { settings: { stamps: false } }, headers: H })).status(),
+  ).toBe(200);
+  expect((await (await request.get('/api/kiosk')).json()).stamps).toBe(false);
+  expect(await (await request.get('/api/card?phone=9876543210')).json()).toMatchObject({
+    error: 'The stamp card is off',
+  });
+  const o = await (await order(request, 'masala-dosa')).json();
+  expect(await (await request.get(`/api/orders/${o.id}/card`)).json()).toEqual({ state: 'off' });
+
+  await owner(page);
+  await page.getByTestId('tab-offers').click();
+  await expect(page.getByTestId('set-phone')).toBeVisible();
+  await expect(page.getByTestId('set-stamps')).toHaveCount(0);
+  await expect(page.getByText('Stamp card')).toHaveCount(0);
+});

@@ -53,12 +53,23 @@ export interface Store {
   // Supabase store answers as if there were no codes and both switches were off.
   listCodes(): Promise<DiscountCode[]>; // newest first
   getCode(code: string): Promise<DiscountCode | null>;
-  saveCode(c: DiscountCode, event: Omit<AdminEvent, 'at'>): Promise<void>; // creates or replaces by code
+  // creates or replaces by code; saving one with `auto` (the open offer, migration 0020) takes it off every other
+  saveCode(c: DiscountCode, event: Omit<AdminEvent, 'at'>): Promise<void>;
   // Removes a code for good. Orders that used it keep its name and their discount (they are snapshots).
   deleteCode(code: string, event: Omit<AdminEvent, 'at'>): Promise<void>; // 404 if there is no such code
   getSettings(): Promise<KioskSettings>;
   saveSettings(patch: Partial<KioskSettings>, events: Omit<AdminEvent, 'at'>[]): Promise<KioskSettings>;
   listCustomers(): Promise<Customer[]>; // phone numbers on paid orders, latest order first
+  // The stamp card (lib/loyalty.ts, migration 0019). The number stays out of the Order itself, so
+  // these are the only ways from a number to its orders and back.
+  listByPhone(phone: string, fromDay: string): Promise<Order[]>; // this number's orders placed on or after that IST day, oldest first
+  phoneOf(orderId: string): Promise<string | null>; // the number given with an order, if any
+  setPhone(orderId: string, phone: string): Promise<void>; // only for an order that has none (else 409; 404 if no such order)
+  // Did this number agree to offers on WhatsApp? A yes stays a yes: the box starts unticked on every
+  // visit, so leaving it alone is not taking the yes back (ok = false is kept only for a number with
+  // no answer yet). Before 0019 is run nothing is kept and nothing is listed.
+  saveConsent(phone: string, ok: boolean): Promise<void>;
+  listConsents(): Promise<Record<string, boolean>>;
   // Watching the system (migration 0012). Before it is run these do nothing and list nothing:
   // a screen saying "I'm here" must never be what breaks the screen.
   beat(d: { id: string; kind: DeviceKind; screen: string | null; build: string | null }): Promise<void>;

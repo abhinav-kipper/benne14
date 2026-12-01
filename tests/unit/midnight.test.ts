@@ -37,6 +37,7 @@ describe('the day turns over at midnight in India', () => {
       maxDiscount: null,
       expiresOn: D1,
       active: true,
+      auto: false,
     };
 
     // 23:40: an order that is paid, cooked and collected before midnight

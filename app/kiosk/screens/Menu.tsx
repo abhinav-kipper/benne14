@@ -12,6 +12,7 @@ export function MenuScreen(p: {
   setQty: (uid: string, q: number) => void;
   count: number;
   total: number;
+  nudge?: string; // the open offer in a line, while the order is short of it
   onCart: () => void;
   testMode: boolean;
   onStartOver: () => void; // back to the start screen with nothing chosen
@@ -205,6 +206,12 @@ export function MenuScreen(p: {
             <b>{p.count}</b>
             {p.count === 1 ? 'item' : 'items'}
           </div>
+          {/* the open offer, while the order is short of it: one line in the bar's own free middle */}
+          {p.nudge && (
+            <div className="ot-bar" data-testid="cartbar-offer">
+              {p.nudge}
+            </div>
+          )}
           <div className="go">
             <small>VIEW ORDER</small>
             <span className="tot">

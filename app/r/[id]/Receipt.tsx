@@ -3,6 +3,7 @@ import type React from 'react';
 import { useOrderState } from '@/lib/client';
 import { itemTotal, packagingOf } from '@/lib/pricing';
 import { phonePretty, SHOP } from '@/lib/shop';
+import { Stamps } from './Stamps';
 
 const HEAD: Record<string, React.ReactNode> = {
   pending_payment: 'Waiting for your payment.',
@@ -91,6 +92,9 @@ export default function Receipt({ id }: { id: string }) {
         </div>
       </div>
 
+      {/* the stamp card, when the owner has it on (nothing otherwise) */}
+      <Stamps id={id} status={o.status} />
+
       <div className="bill" data-testid="bill">
         {/* What a GST tax invoice must carry (CGST Rule 46) and the FSSAI number: docs/tax-invoice.md */}
         <div className="bh">
@@ -136,6 +140,7 @@ export default function Receipt({ id }: { id: string }) {
                   </small>
                 ))}
                 {choices.length > 0 && <small>{choices.join(' · ')}</small>}
+                {l.reward && <small data-testid="bill-free">free · 5th visit</small>}
               </div>
               <span>{l.qty}</span>
               <span>{money(l.unitPrice)}</span>

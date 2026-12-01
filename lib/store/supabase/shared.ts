@@ -61,6 +61,7 @@ export interface CodeRow {
   max_discount: number | null;
   expires_on: string | null;
   active: boolean;
+  auto?: boolean; // from migration 0020
 }
 export const toCode = (r: CodeRow): DiscountCode => ({
   code: r.code,
@@ -70,6 +71,7 @@ export const toCode = (r: CodeRow): DiscountCode => ({
   maxDiscount: r.max_discount,
   expiresOn: r.expires_on,
   active: r.active,
+  auto: r.auto ?? false,
 });
 export const eventRow = (v: Omit<AdminEvent, 'at'>) => ({
   kind: v.kind,

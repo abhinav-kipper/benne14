@@ -54,6 +54,16 @@ export default defineConfig({
       dependencies: ['instacollect'],
       use: { baseURL: 'http://localhost:3108' },
     },
+    // The stamp card: switching it on changes the kiosk's cart and the phone bill, so a server of its own.
+    { name: 'stamps', testMatch: 'stamp-card.spec.ts', use: { baseURL: 'http://localhost:3109' } },
+    // The open offer: it changes every cart on its server, so it runs on the stamp card's server once
+    // that suite is done (and leaves no offer behind).
+    {
+      name: 'offer',
+      testMatch: 'offer-trail.spec.ts',
+      dependencies: ['stamps'],
+      use: { baseURL: 'http://localhost:3109' },
+    },
     // One whole day, checked from every screen: a server to itself, so the day's totals are exactly its own.
     { name: 'day', testMatch: 'shop-day.spec.ts', use: { baseURL: 'http://localhost:3105' } },
     // A lunch rush and a long shift: hundreds of orders, so again a server of its own.
@@ -156,6 +166,14 @@ export default defineConfig({
         PAYMENTS: 'instacollect',
         EASEBUZZ_WIRE_URL: 'http://localhost:3199',
       },
+    },
+    {
+      command: 'npx next start -p 3109',
+      url: 'http://localhost:3109',
+      timeout: 60_000,
+      reuseExistingServer: false,
+      // STAMPS_CARD=1: the stamp card is held back everywhere else (lib/loyalty.ts); this server tries it
+      env: { ...safeEnv, TEST_MODE: '0', OWNER_PIN: '246810', STAMPS_CARD: '1' },
     },
     {
       command: 'npx next start -p 3102',

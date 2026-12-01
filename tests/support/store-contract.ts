@@ -335,7 +335,8 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
 
     it('keeps discount codes, the kiosk switches and their history', async () => {
       expect(await s.listCodes()).toEqual([]);
-      expect(await s.getSettings()).toEqual({ codes: true, phone: true, cash: false, card: false });
+      const base = { stamps: false, stampsSince: null }; // the stamp card (0019): off, and never yet on
+      expect(await s.getSettings()).toEqual({ codes: true, phone: true, cash: false, card: false, ...base });
       const code = {
         code: 'WELCOME10',
         kind: 'percent' as const,
@@ -344,10 +345,20 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
         maxDiscount: 50,
         expiresOn: '2030-01-31',
         active: true,
+        auto: false,
       };
       await s.saveCode(code, { kind: 'discount', subject: 'WELCOME10', after: '10% off' });
       await s.saveCode(
-        { code: 'FLAT40', kind: 'flat', value: 40, minOrder: 300, maxDiscount: null, expiresOn: null, active: true },
+        {
+          code: 'FLAT40',
+          kind: 'flat',
+          value: 40,
+          minOrder: 300,
+          maxDiscount: null,
+          expiresOn: null,
+          active: true,
+          auto: false,
+        },
         { kind: 'discount', subject: 'FLAT40', after: '₹40 off' },
       );
       expect(await s.getCode('WELCOME10')).toEqual(code);
@@ -359,10 +370,22 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       ]); // newest first
       expect(
         await s.saveSettings({ phone: false }, [{ kind: 'setting', subject: 'Phone', before: 'On', after: 'Off' }]),
-      ).toEqual({ codes: true, phone: false, cash: false, card: false });
-      expect(await s.saveSettings({ cash: true }, [])).toEqual({ codes: true, phone: false, cash: true, card: false });
-      expect(await s.saveSettings({ card: true }, [])).toEqual({ codes: true, phone: false, cash: true, card: true });
-      expect(await s.getSettings()).toEqual({ codes: true, phone: false, cash: true, card: true });
+      ).toEqual({ codes: true, phone: false, cash: false, card: false, ...base });
+      expect(await s.saveSettings({ cash: true }, [])).toEqual({
+        codes: true,
+        phone: false,
+        cash: true,
+        card: false,
+        ...base,
+      });
+      expect(await s.saveSettings({ card: true }, [])).toEqual({
+        codes: true,
+        phone: false,
+        cash: true,
+        card: true,
+        ...base,
+      });
+      expect(await s.getSettings()).toEqual({ codes: true, phone: false, cash: true, card: true, ...base });
       expect((await s.listEvents()).map((e) => e.kind)).toEqual(['setting', 'discount', 'discount', 'discount']);
       // a code can be deleted for good; deleting one that isn't there says so
       await s.deleteCode('FLAT40', { kind: 'discount', subject: 'FLAT40', before: '₹40 off', after: 'Deleted' });
@@ -372,6 +395,47 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
         status: 404,
       });
       expect((await s.listEvents())[0]).toMatchObject({ kind: 'discount', subject: 'FLAT40', after: 'Deleted' });
+    });
+
+    it('the open offer: a code can be shown on the kiosk by itself, and only one code at a time', async () => {
+      const code = (name: string, auto: boolean) => ({
+        code: name,
+        kind: 'flat' as const,
+        value: 30,
+        minOrder: 250,
+        maxDiscount: null,
+        expiresOn: null,
+        active: true,
+        auto,
+      });
+      const ev = (name: string) => ({ kind: 'discount' as const, subject: name, after: 'saved' });
+      const open = async () =>
+        (await s.listCodes())
+          .filter((c) => c.auto)
+          .map((c) => c.code)
+          .sort();
+      await s.saveCode(code('PLAIN', false), ev('PLAIN'));
+      expect((await s.getCode('PLAIN'))!.auto).toBe(false);
+      expect(await open()).toEqual([]);
+      await s.saveCode(code('FIRST', true), ev('FIRST'));
+      expect(await s.getCode('FIRST')).toEqual(code('FIRST', true));
+      expect(await open()).toEqual(['FIRST']);
+      // saving the same code again keeps it; saving another as the offer takes it off the first
+      await s.saveCode({ ...code('FIRST', true), value: 40 }, ev('FIRST'));
+      expect(await open()).toEqual(['FIRST']);
+      await s.saveCode(code('SECOND', true), ev('SECOND'));
+      expect(await open()).toEqual(['SECOND']);
+      expect(await s.getCode('FIRST')).toEqual({ ...code('FIRST', false), value: 40 }); // nothing else about it changed
+      // an existing code can be made the offer, and the offer can be taken off without touching the rest
+      await s.saveCode(code('PLAIN', true), ev('PLAIN'));
+      expect(await open()).toEqual(['PLAIN']);
+      await s.saveCode(code('PLAIN', false), ev('PLAIN'));
+      expect(await open()).toEqual([]);
+      expect((await s.listCodes()).map((c) => c.code).sort()).toEqual(['FIRST', 'PLAIN', 'SECOND']);
+      // deleting the open code leaves none
+      await s.saveCode(code('SECOND', true), ev('SECOND'));
+      await s.deleteCode('SECOND', { kind: 'discount', subject: 'SECOND', after: 'Deleted' });
+      expect(await open()).toEqual([]);
     });
 
     it('stores a discount with the order, and phone numbers only where the dashboard reads them', async () => {
@@ -396,6 +460,70 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
         ['9876543210', 'Asha K', 2, 395 + priced.total],
       ]);
       expect(list[1].firstOrderAt <= list[1].lastOrderAt).toBe(true);
+    });
+
+    it('the stamp card: its switch and first day, a number’s orders, a number given later, and who agreed to offers', async () => {
+      // the switch, and the day it was first turned on, are kept like the other switches
+      expect(await s.saveSettings({ stamps: true, stampsSince: '2026-12-01' }, [])).toMatchObject({
+        stamps: true,
+        stampsSince: '2026-12-01',
+      });
+      expect(await s.saveSettings({ stamps: false }, [])).toMatchObject({ stamps: false, stampsSince: '2026-12-01' });
+      expect(await s.getSettings()).toMatchObject({ stamps: false, stampsSince: '2026-12-01', phone: true });
+
+      // a free line (₹0, marked as the reward) is stored and read back exactly as priced
+      const free = {
+        ...priced.lines[0],
+        qty: 1,
+        unitPrice: 0,
+        lineTotal: 0,
+        mods: [],
+        notes: [],
+        reward: true as const,
+      };
+      const withFree = { ...priced, lines: [...priced.lines, free], itemCount: priced.itemCount + 1 };
+      const a = await s.placeOrder({ ...input('cash', 'Asha'), priced: withFree, customerPhone: '9876543210' });
+      expect(a.lines).toEqual(withFree.lines);
+      expect(a).toMatchObject({ total: priced.total, itemCount: priced.itemCount + 1 });
+      const b = await s.placeOrder({ ...input('upi', null), customerPhone: '9876543210' });
+      const other = await s.placeOrder({ ...input(), customerPhone: '9123456780' });
+      const none = await s.placeOrder(input());
+
+      // a number's orders, oldest first, whatever their state; never anyone else's, and no number inside
+      const mine = await s.listByPhone('9876543210', a.tokenDay);
+      expect(mine.map((o) => o.id).sort()).toEqual([a.id, b.id].sort());
+      expect(mine.every((o, i) => i === 0 || mine[i - 1].createdAt <= o.createdAt)).toBe(true);
+      expect(mine.find((o) => o.id === a.id)!.lines).toEqual(withFree.lines);
+      expect(JSON.stringify(mine)).not.toContain('9876543210');
+      expect(await s.listByPhone('9876543210', '2999-01-01')).toEqual([]); // only from that day on
+      expect(await s.listByPhone('9000000000', a.tokenDay)).toEqual([]);
+
+      // an order's number; one can be given later only where there is none
+      expect(await s.phoneOf(a.id)).toBe('9876543210');
+      expect(await s.phoneOf(none.id)).toBeNull();
+      expect(await s.phoneOf('00000000-0000-4000-8000-000000000000')).toBeNull();
+      await s.setPhone(none.id, '9123456780');
+      expect(await s.phoneOf(none.id)).toBe('9123456780');
+      expect((await s.listByPhone('9123456780', a.tokenDay)).map((o) => o.id).sort()).toEqual(
+        [other.id, none.id].sort(),
+      );
+      await expect(s.setPhone(none.id, '9876543210')).rejects.toMatchObject({ status: 409 });
+      await expect(s.setPhone(a.id, '9123456780')).rejects.toMatchObject({ status: 409 });
+      await expect(s.setPhone('00000000-0000-4000-8000-000000000000', '9123456780')).rejects.toMatchObject({
+        status: 404,
+      });
+      expect(await s.phoneOf(a.id)).toBe('9876543210'); // unchanged
+      // giving a number changes nothing else about the order
+      expect(await s.getOrder(none.id)).toEqual(none);
+
+      // who agreed to offers: a no becomes a yes, a yes is never undone by a later unticked box
+      expect(await s.listConsents()).toEqual({});
+      await s.saveConsent('9876543210', true);
+      await s.saveConsent('9123456780', false);
+      await s.saveConsent('9876543210', false);
+      expect(await s.listConsents()).toEqual({ '9876543210': true, '9123456780': false });
+      await s.saveConsent('9123456780', true);
+      expect(await s.listConsents()).toEqual({ '9876543210': true, '9123456780': true });
     });
 
     it('one device of each kind can be the shop’s own; the rest can be forgotten', async () => {

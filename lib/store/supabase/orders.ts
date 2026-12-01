@@ -18,7 +18,7 @@ import {
   waitedMs,
 } from '../../orders';
 import { StoreError } from '../memory';
-import { missing, storeError, toOrder, type Db, type Row } from './shared';
+import { missing, noColumn, storeError, toOrder, type Db, type Row } from './shared';
 
 export async function placeOrder(db: Db, input: PlaceOrderInput): Promise<Order> {
   const args = {
@@ -240,4 +240,46 @@ export async function refund(db: Db, id: string, reason: string) {
   if (error) throw storeError(error);
   if (!data) throw new StoreError(`Order ${cur.token} is already refunded`, 409);
   return toOrder(data as Row);
+}
+
+// The stamp card reads a number's orders, and an order's number (lib/stamps.ts). The number never
+// leaves through toOrder(). Before migration 0005 there is no such column: no orders, no number.
+export async function listByPhone(db: Db, phone: string, fromDay: string) {
+  const out: Order[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db
+      .from('orders')
+      .select('*')
+      .eq('customer_phone', phone)
+      .gte('token_day', fromDay)
+      .order('created_at')
+      .order('id')
+      .range(from, from + 999);
+    if (noColumn(error)) return [];
+    if (error) throw new StoreError(error.message, 500);
+    out.push(...(data as Row[]).map(toOrder));
+    if ((data as Row[]).length < 1000) return out;
+  }
+}
+
+export async function phoneOf(db: Db, orderId: string) {
+  const { data, error } = await db.from('orders').select('customer_phone').eq('id', orderId).maybeSingle();
+  if (noColumn(error)) return null;
+  if (error) throw new StoreError(error.message, 500);
+  return (data as { customer_phone: string | null } | null)?.customer_phone ?? null;
+}
+
+// Only where there is none: the condition is in the update itself, so two phones typing a number
+// for the same bill cannot both win.
+export async function setPhone(db: Db, orderId: string, phone: string) {
+  const { data, error } = await db
+    .from('orders')
+    .update({ customer_phone: phone })
+    .eq('id', orderId)
+    .is('customer_phone', null)
+    .select('id');
+  if (error) throw storeError(error);
+  if ((data as unknown[]).length) return;
+  if (!(await getOrder(db, orderId))) throw new StoreError('Order not found', 404);
+  throw new StoreError('This order already has a number', 409);
 }

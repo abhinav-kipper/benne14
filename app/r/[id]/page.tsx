@@ -2,6 +2,7 @@ import type { Viewport } from 'next';
 import Receipt from './Receipt';
 import './receipt.css';
 import '../../kiosk/kiosk.css';
+import '@/components/gang.css';
 
 // Phone screens may be pinch-zoomed (the kiosk, kitchen and TV stay locked: see app/layout.tsx).
 export const viewport: Viewport = {

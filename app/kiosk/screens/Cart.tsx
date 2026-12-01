@@ -4,12 +4,16 @@
 import { useState } from 'react';
 import { useCatalog } from '@/components/Catalog';
 import { ApiError } from '@/lib/client';
-import { cleanPhone, describeCode, type DiscountRule, type KioskSettings } from '@/lib/discounts';
+import { cleanPhone, describeCode, discountFor, type DiscountRule, type KioskAsks } from '@/lib/discounts';
 import { itemById } from '@/lib/menu';
 import type { OrderType } from '@/lib/orders';
-import { itemTotal, packagingOf, type priceOrder } from '@/lib/pricing';
+import { itemTotal, packagingOf, type PricedLine, type priceOrder } from '@/lib/pricing';
+import { closers, offerWords } from '@/lib/offer';
 import { suggestFor } from '@/lib/suggest';
 import { BackChevron, BagIcon, Chevron, DineIcon, Photo, StartOverIcon, type Line } from './shared';
+import { Count, OfferTrail } from './OfferTrail';
+import { StampAsk, type KioskCard } from './StampAsk';
+import { Upsell } from './Upsell';
 
 export function Cart(p: {
   lines: Line[];
@@ -17,14 +21,23 @@ export function Cart(p: {
   setType: (t: OrderType) => void;
   name: string;
   setName: (n: string) => void;
-  asks: KioskSettings; // which optional fields the owner has switched on
+  asks: KioskAsks; // which optional fields the owner has switched on
   popular: string[]; // the shop's best sellers, best first
   phone: string;
   setPhone: (p: string) => void;
+  // The stamp card, while the owner has it on: the offers tick, this number's card, the free dish earned.
+  offers: boolean;
+  setOffers: (v: boolean) => void;
+  stampCard: KioskCard | null;
+  free: PricedLine | null;
   code: DiscountRule | null;
   onCode: (typed: string) => Promise<void>; // rejects with the reason when the code doesn't work
   onCodeRemove: () => void;
   priced: ReturnType<typeof priceOrder>;
+  // The open offer, if there is one today; which rule gave this order's discount; the item total before it.
+  offer: DiscountRule | null;
+  from: 'typed' | 'open' | null;
+  gross: number;
   setQty: (uid: string, q: number) => void;
   onEdit: (uid: string) => void;
   onAdd: (id: string) => void;
@@ -42,6 +55,17 @@ export function Cart(p: {
     p.popular,
   );
   const soldOut = p.lines.filter((l) => itemById(l.itemId, catalog)?.soldOut);
+  const trail = p.offer && p.from !== 'typed' ? p.offer : null;
+  const words = trail && offerWords(p.gross, trail);
+  // An offer with no minimum has nothing to walk to: its card shows only once it is taking money off.
+  const showTrail = !!words && (words.won || words.short > 0);
+  const closing = words
+    ? closers(
+        words.short,
+        p.lines.map((l) => l.itemId),
+        catalog,
+      )
+    : [];
   const [typed, setTyped] = useState('');
   const [codeErr, setCodeErr] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -60,6 +84,8 @@ export function Cart(p: {
   };
   // A number that was started must be a whole one; an empty field is fine (it is optional).
   const badPhone = p.asks.phone && p.phone !== '' && !cleanPhone(p.phone);
+  // how far the order is from the typed code's own minimum (the bill may be carrying the open offer instead)
+  const typedShort = p.code ? discountFor(itemTotal(p.priced), p.code).short : 0;
   return (
     <div className="screen k-cart">
       <div className="top">
@@ -126,31 +152,18 @@ export function Cart(p: {
             </div>
           );
         })}
-        {upsell.length > 0 && (
-          <div className="more">
-            <div className="gh">
-              <h2 className="disp">Anything else?</h2>
-              <span className="alt">Goes well with your {hasDosa ? 'dosa' : 'order'}</span>
-            </div>
-            <div className="strip">
-              {upsell.map((it) => {
-                return (
-                  <button className="mini" key={it.id} onClick={() => p.onAdd(it.id)} data-testid={`suggest-${it.id}`}>
-                    <div className="ph">
-                      <Photo item={it} />
-                    </div>
-                    <div>
-                      {/* the short name: the card is narrow */}
-                      <b>{it.name.replace(/^(Udupi|Bengaluru) /, '')}</b>
-                      <span className="price">₹{it.price}</span>
-                    </div>
-                    <span className="add">+</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+        {/* The open offer's card: while the order is short of it, in place of "Anything else?" (its
+            own dishes are the ones that get there); once reached, above it. Not when a typed code is the better deal. */}
+        {trail && showTrail && (
+          <OfferTrail
+            offer={trail}
+            gross={p.gross}
+            picks={closing.length ? closing : upsell}
+            closes={closing.length > 0}
+            onAdd={p.onAdd}
+          />
         )}
+        {(!trail || !showTrail || words!.won) && <Upsell items={upsell} hasDosa={hasDosa} onAdd={p.onAdd} />}
         <div className="bill">
           <div className="rows">
             <div className="row">
@@ -159,14 +172,24 @@ export function Cart(p: {
               </span>
               <span className="v">₹{itemTotal(p.priced).toFixed(2)}</span>
             </div>
+            {p.free && (
+              <div className="row off" data-testid="free-row">
+                <span>1 × {p.free.name} · 5th visit, on us</span>
+                <span className="v">₹0.00</span>
+              </div>
+            )}
             {p.priced.savings > 0 && (
               <div className="row off" data-testid="discount-row">
-                <span>
-                  Code {p.priced.discountCode}
-                  <button className="rm" onClick={p.onCodeRemove} data-testid="code-remove">
-                    Remove
-                  </button>
-                </span>
+                {p.from === 'open' ? (
+                  <span data-testid="offer-row">Offer {p.priced.discountCode}</span>
+                ) : (
+                  <span>
+                    Code {p.priced.discountCode}
+                    <button className="rm" onClick={p.onCodeRemove} data-testid="code-remove">
+                      Remove
+                    </button>
+                  </span>
+                )}
                 <span className="v">−₹{p.priced.savings.toFixed(2)}</span>
               </div>
             )}
@@ -193,16 +216,24 @@ export function Cart(p: {
           </div>
           <div className="total">
             <span>To pay</span>
-            <b data-testid="cart-total">₹{p.priced.total}</b>
+            {/* with an offer's card on screen the total counts to its new value; otherwise it is just the total */}
+            <b data-testid="cart-total">
+              <Count to={p.priced.total} fmt={(n) => `₹${n}`} live={showTrail} />
+            </b>
           </div>
         </div>
-        {p.asks.codes && !p.priced.savings && (
+        {/* the code box stays while the open offer is what came off: a typed code may do better */}
+        {p.asks.codes && (!p.priced.savings || p.from === 'open') && (
           <div className="name code">
             <div>
               <b>Have a discount code?</b>
-              {p.code && p.priced.discountShort > 0 ? (
+              {p.code && typedShort > 0 ? (
                 <span className="warn" data-testid="code-short">
-                  {p.code.code} ({describeCode(p.code)}): add ₹{p.priced.discountShort} more to use it.
+                  {p.code.code} ({describeCode(p.code)}): add ₹{typedShort} more to use it.
+                </span>
+              ) : p.code && p.from === 'open' ? (
+                <span className="warn" data-testid="code-less">
+                  {p.code.code} takes off less than the offer already on your bill.
                 </span>
               ) : codeErr ? (
                 <span className="warn" data-testid="code-error">
@@ -248,28 +279,41 @@ export function Cart(p: {
             aria-label="Your name"
           />
         </div>
-        {p.asks.phone && (
-          <div className="name">
-            <div>
-              <b>Get offers and discounts</b>
-              {badPhone ? (
-                <span className="warn" data-testid="phone-error">
-                  A mobile number has 10 digits. Fix it or clear the box.
-                </span>
-              ) : (
-                <span>Share your number and we’ll send them on WhatsApp now and then. Optional. Never shared.</span>
-              )}
+        {p.asks.stamps ? (
+          <StampAsk
+            phone={p.phone}
+            setPhone={p.setPhone}
+            offers={p.offers}
+            setOffers={p.setOffers}
+            card={p.stampCard}
+            total={p.priced.total}
+            free={p.free}
+            bad={badPhone}
+          />
+        ) : (
+          p.asks.phone && (
+            <div className="name">
+              <div>
+                <b>Get offers and discounts</b>
+                {badPhone ? (
+                  <span className="warn" data-testid="phone-error">
+                    A mobile number has 10 digits. Fix it or clear the box.
+                  </span>
+                ) : (
+                  <span>Share your number and we’ll send them on WhatsApp now and then. Optional. Never shared.</span>
+                )}
+              </div>
+              <input
+                value={p.phone}
+                onChange={(e) => p.setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                placeholder="10-digit mobile"
+                aria-label="Phone number"
+                inputMode="numeric"
+                autoComplete="off"
+                data-testid="phone-input"
+              />
             </div>
-            <input
-              value={p.phone}
-              onChange={(e) => p.setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-              placeholder="10-digit mobile"
-              aria-label="Phone number"
-              inputMode="numeric"
-              autoComplete="off"
-              data-testid="phone-input"
-            />
-          </div>
+          )
         )}
       </div>
       <div className="foot">

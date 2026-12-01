@@ -20,4 +20,6 @@ export const MIGRATIONS = [
   '0016_cash_switch',
   '0017_shop_screens',
   '0018_card_switch',
+  '0019_stamp_card',
+  '0020_open_offer',
 ];

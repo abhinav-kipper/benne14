@@ -62,6 +62,7 @@ export interface PricedLine {
   mods: PricedMod[];
   notes: { id: string; label: string }[];
   pack?: number; // takeaway only: packaging for one of this line, rupees. Not part of lineTotal.
+  reward?: true; // the stamp card's free dish (lib/loyalty.ts): ₹0, made by the kitchen like any other line
 }
 
 export interface PricedOrder {

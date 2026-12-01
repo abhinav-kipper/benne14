@@ -25,10 +25,11 @@ import {
 } from '../orders';
 import { DEFAULT_SETTINGS, type Customer, type DiscountCode, type KioskSettings } from '../discounts';
 import { optionKey, type CustomItem, type ExtrasLayout, type Overrides, type SectionsLayout } from '../menu';
-import type { LayoutPatch, MenuEdit, PushSub } from './index';
-import { FORGET_MS, type Alert, type Device, type DeviceKind, type ErrorEntry } from '../system';
+import type { LayoutPatch, MenuEdit } from './index';
+import { StoreError } from './error';
+import { MemorySystem } from './memory-system';
 import { MIGRATIONS } from '../migrations';
-import type { DbStats, Timing } from '../tech';
+import type { DbStats } from '../tech';
 
 interface ItemRow {
   name: string | null;
@@ -37,42 +38,16 @@ interface ItemRow {
   soldOutOn: string | null;
 }
 
-// A shop has a handful of screens. The caps stop a stranger filling the tables through the two
-// open endpoints (/api/beat and /api/log).
-export const MAX_DEVICES = 40;
-export const MAX_ERRORS = 500;
-export const MAX_TIMINGS = 5000; // about a week of a busy counter
-export const MAX_SUBS = 20; // phones with notifications on
-// open alerts first (newest first), then the cleared ones (latest first)
-export const sortAlerts = (a: Alert[]) =>
-  a.sort(
-    (x, y) =>
-      Number(!!x.clearedAt) - Number(!!y.clearedAt) ||
-      (y.clearedAt ?? y.firstAt).localeCompare(x.clearedAt ?? x.firstAt),
-  );
+export { StoreError } from './error';
+export { MAX_DEVICES, MAX_ERRORS, MAX_SUBS, MAX_TIMINGS, sortAlerts } from './memory-system';
 
-export class StoreError extends Error {
-  constructor(
-    message: string,
-    readonly status = 400,
-  ) {
-    super(message);
-  }
-}
-
-export class MemoryStore {
+export class MemoryStore extends MemorySystem {
   readonly kind = 'memory' as const;
   private orders = new Map<string, Order>();
   private byKey = new Map<string, string>();
   private counters = new Map<string, number>();
   private items = new Map<string, ItemRow>();
   private dishes = new Map<string, CustomItem>();
-  private devices = new Map<string, Device>();
-  private subs = new Map<string, PushSub>();
-  private alerts = new Map<string, Alert>();
-  private keys = new Map<string, string>();
-  private errors: ErrorEntry[] = [];
-  private timings: Timing[] = [];
   private invoices = new Map<string, number>(); // financial year → last invoice number given
   // The next invoice number, as the database's trigger gives it: at the moment an order is paid.
   private invoice(paidAt: string) {
@@ -94,6 +69,7 @@ export class MemoryStore {
     this.history.set(id, [...(this.history.get(id) ?? []), { ...e, at: new Date().toISOString() }]);
   }
   private phones = new Map<string, string>(); // order id -> phone; kept out of the order itself
+  private consents = new Map<string, boolean>(); // phone -> agreed to offers on WhatsApp?
   private codes = new Map<string, DiscountCode & { createdAt: number }>();
   // MEMORY_CASH=1 starts with cash and card taken at the kiosk: the browser tests use cash to place orders
   // without a payment step. Everywhere else the switch starts off, as in the database.
@@ -342,6 +318,8 @@ export class MemoryStore {
   }
 
   async saveCode(c: DiscountCode, event: Omit<AdminEvent, 'at'>) {
+    // one open offer at a time: making this code it takes it off every other (the database's trigger does the same)
+    if (c.auto) for (const o of this.codes.values()) o.auto = false;
     this.codes.set(c.code, { ...c, createdAt: this.codes.get(c.code)?.createdAt ?? Date.now() + this.codes.size });
     await this.addEvent(event);
   }
@@ -385,95 +363,34 @@ export class MemoryStore {
     return [...by.values()].sort((a, b) => b.lastOrderAt.localeCompare(a.lastOrderAt));
   }
 
-  async beat(d: { id: string; kind: DeviceKind; screen: string | null; build: string | null }) {
-    const now = new Date().toISOString();
-    if (!this.devices.has(d.id) && this.devices.size >= MAX_DEVICES) return;
-    const was = this.devices.get(d.id);
-    this.devices.set(d.id, { ...d, firstSeen: was?.firstSeen ?? now, seenAt: now, shop: was?.shop ?? false });
+  async listByPhone(phone: string, fromDay: string) {
+    return [...this.orders.values()]
+      .filter((o) => this.phones.get(o.id) === phone && o.tokenDay >= fromDay)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+  async phoneOf(orderId: string) {
+    return this.phones.get(orderId) ?? null;
+  }
+  async setPhone(orderId: string, phone: string) {
+    const o = this.orders.get(orderId);
+    if (!o) throw new StoreError('Order not found', 404);
+    if (this.phones.has(orderId)) throw new StoreError(`Order ${o.token} already has a number`, 409);
+    this.phones.set(orderId, phone);
+  }
+  async saveConsent(phone: string, ok: boolean) {
+    if (ok || !this.consents.has(phone)) this.consents.set(phone, ok);
+  }
+  async listConsents() {
+    return Object.fromEntries(this.consents);
   }
 
-  async listDevices() {
-    const since = Date.now() - FORGET_MS;
-    return [...this.devices.values()]
-      .filter((d) => Date.parse(d.seenAt) > since)
-      .sort((a, b) => b.seenAt.localeCompare(a.seenAt));
-  }
-
-  async markDevice(id: string, shop: boolean) {
-    const d = this.devices.get(id);
-    if (!d) throw new StoreError('No such screen', 404);
-    // one shop screen of each kind: picking this one lets go of the other
-    if (shop) for (const o of this.devices.values()) if (o.kind === d.kind) o.shop = false;
-    d.shop = shop;
-  }
-
-  async forgetDevices(id: string | null) {
-    if (id) {
-      if (!this.devices.delete(id)) throw new StoreError('No such screen', 404);
-      return 1;
-    }
-    const gone = [...this.devices.values()].filter((d) => !d.shop);
-    for (const d of gone) this.devices.delete(d.id);
-    return gone.length;
-  }
-
-  async logError(e: Omit<ErrorEntry, 'at'>) {
-    this.errors.unshift({ ...e, at: new Date().toISOString() });
-    this.errors.length = Math.min(this.errors.length, MAX_ERRORS);
-  }
-
-  async listErrors(limit = 50) {
-    return this.errors.slice(0, limit);
-  }
-
-  async logTiming(t: Omit<Timing, 'at'>) {
-    this.timings.unshift({ ...t, at: new Date().toISOString() });
-    this.timings.length = Math.min(this.timings.length, MAX_TIMINGS);
-  }
-  async listTimings(limit = MAX_TIMINGS) {
-    return this.timings.slice(0, limit);
-  }
   async dbStats(): Promise<DbStats> {
     const orders = [...this.orders.values()];
     return {
       bytes: null,
-      rows: { orders: orders.length, error_log: this.errors.length, timings: this.timings.length },
+      rows: { orders: orders.length, error_log: this.errorCount, timings: this.timingCount },
       firstOrder: orders.map((o) => o.createdAt).sort()[0] ?? null,
     };
-  }
-
-  async listSubs() {
-    return [...this.subs.values()];
-  }
-  async saveSub(s: PushSub) {
-    if (!this.subs.has(s.endpoint) && this.subs.size >= MAX_SUBS) return;
-    this.subs.set(s.endpoint, { ...s });
-  }
-  async dropSub(endpoint: string) {
-    this.subs.delete(endpoint);
-  }
-  async openAlert(a: Pick<Alert, 'key' | 'level' | 'text' | 'hint'>) {
-    const was = this.alerts.get(a.key);
-    if (was && !was.clearedAt) return false;
-    this.alerts.set(a.key, { ...a, firstAt: new Date().toISOString(), clearedAt: null });
-    return true;
-  }
-  async clearAlerts(keys: string[]) {
-    const now = new Date().toISOString();
-    for (const k of keys) {
-      const a = this.alerts.get(k);
-      if (a && !a.clearedAt) this.alerts.set(k, { ...a, clearedAt: now });
-    }
-  }
-  async listAlerts(limit = 30) {
-    return sortAlerts([...this.alerts.values()]).slice(0, limit);
-  }
-  async getKey(name: string) {
-    return this.keys.get(name) ?? null;
-  }
-  async setKeyOnce(name: string, value: string) {
-    if (!this.keys.has(name)) this.keys.set(name, value);
-    return this.keys.get(name)!;
   }
 
   async appliedMigrations() {
@@ -488,6 +405,7 @@ export class MemoryStore {
     this.options.clear();
     this.events = [];
     this.phones.clear();
+    this.consents.clear();
     this.history.clear();
     this.codes.clear();
     this.settings = { ...DEFAULT_SETTINGS };

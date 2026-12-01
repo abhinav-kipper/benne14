@@ -470,6 +470,35 @@ describe('database (supabase/migrations)', () => {
     });
   });
 
+  it('only one discount code can be the open offer: making another one it takes it off the first (0020)', async () => {
+    const open = async () =>
+      (await db.query<{ code: string }>('select code from discount_codes where auto order by code')).rows.map(
+        (r) => r.code,
+      );
+    await db.query("insert into discount_codes (code, kind, value, min_order) values ('OPENA', 'flat', 30, 250)");
+    expect(await open()).toEqual([]); // a code is not the offer unless it is made one
+    await db.query("update discount_codes set auto = true where code = 'OPENA'");
+    expect(await open()).toEqual(['OPENA']);
+    await db.query(
+      "insert into discount_codes (code, kind, value, min_order, auto) values ('OPENB', 'flat', 40, 300, true)",
+    );
+    expect(await open()).toEqual(['OPENB']);
+    // the way the app saves a code: an upsert
+    await db.query(
+      `insert into discount_codes (code, kind, value, min_order, auto) values ('OPENA', 'flat', 30, 250, true)
+       on conflict (code) do update set auto = excluded.auto, updated_at = now()`,
+    );
+    expect(await open()).toEqual(['OPENA']);
+    expect(
+      (await db.query<{ value: number }>("select value from discount_codes where code = 'OPENB'")).rows[0].value,
+    ).toBe(40);
+    // two at once in one statement cannot both stay: the index is the last line of defence
+    await db.query("update discount_codes set auto = false where code like 'OPEN%'");
+    await db.query("update discount_codes set auto = true where code like 'OPEN%'").catch(() => {});
+    expect((await open()).length).toBeLessThanOrEqual(1);
+    await db.query("delete from discount_codes where code like 'OPEN%'");
+  });
+
   it('migrations can run twice (safe to re-run in Supabase)', async () => {
     for (const f of readdirSync(dir)
       .filter((f) => f.endsWith('.sql'))

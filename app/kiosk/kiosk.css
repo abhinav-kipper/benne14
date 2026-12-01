@@ -2268,3 +2268,324 @@
   font-size: 19px;
   color: #e9e2d2;
 }
+
+/* ---------- The open offer's card on the order screen (screens/OfferTrail.tsx) ----------
+   One compact ticket: a headline on two columns, the road the host walks to a coupon, then the
+   dishes that get there, three across. Every class starts with ot-. */
+.ot-trail {
+  position: relative;
+  margin-top: 26px;
+  background: var(--benne);
+  color: var(--benne-ink);
+  border-radius: 28px;
+  padding: 24px 26px 22px;
+  transition:
+    background 0.45s var(--ease),
+    color 0.45s var(--ease);
+}
+.ot-trail.ot-won {
+  background: var(--leaf);
+  color: #fff;
+}
+.ot-head {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 20px;
+  align-items: center;
+}
+.ot-amt {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 66px;
+  line-height: 0.9;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+/* a figure that counts (Count in OfferTrail.tsx): an element of its own so it can bump, looking like its parent */
+.ot-n {
+  display: inline-block;
+  font-style: normal;
+}
+.ot-txt {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+/* the road: a dotted line the host walks, a solid line behind them, a coupon at the end */
+.ot-road {
+  position: relative;
+  height: 104px;
+  margin-top: 6px;
+}
+.ot-way {
+  position: absolute;
+  left: 0;
+  right: 150px;
+  top: 0;
+  bottom: 0;
+}
+.ot-dash {
+  position: absolute;
+  left: 0;
+  right: -32px;
+  top: 78px;
+  border-top: 6px dotted rgba(28, 26, 21, 0.4);
+}
+.ot-done {
+  position: absolute;
+  left: 0;
+  top: 75px;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--benne-ink);
+  transition:
+    width 0.7s var(--ease),
+    background 0.45s;
+}
+.ot-walker {
+  position: absolute;
+  top: 6px;
+  width: 88px;
+  margin-left: -44px;
+  transition: left 0.7s var(--ease);
+}
+.ot-walker svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.ot-walker .ot-step {
+  animation: ot-waddle 0.7s ease both;
+}
+.ot-coupon {
+  position: absolute;
+  right: 0;
+  top: 18px;
+  width: 110px;
+  padding: 11px 6px 9px;
+  text-align: center;
+  background: #fff;
+  color: #1c1a15;
+  border: 4px dashed #1c1a15;
+  border-radius: 16px;
+  transform: rotate(5deg);
+  transition:
+    transform 0.4s var(--ease),
+    background 0.3s,
+    color 0.3s;
+}
+.ot-coupon b {
+  display: block;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 36px;
+  line-height: 0.95;
+}
+.ot-coupon span {
+  display: block;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  margin-top: 3px;
+}
+.ot-won .ot-coupon {
+  background: #1c1a15;
+  color: var(--benne);
+  border-style: solid;
+  transform: rotate(-4deg) scale(1.06);
+}
+.ot-fresh.ot-won .ot-coupon {
+  animation: ot-stamp 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.ot-won .ot-dash {
+  opacity: 0;
+}
+.ot-won .ot-done {
+  background: #fff;
+}
+/* dishes that would get there */
+.ot-gets {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 3px dashed rgba(28, 26, 21, 0.3);
+}
+.ot-gets h3 {
+  font-size: var(--t-sm);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  margin: 0 0 12px;
+}
+.ot-picks {
+  display: flex;
+  gap: 12px;
+}
+.ot-pick {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 340px; /* one or two dishes stay dish-sized instead of stretching across the card */
+  min-height: 92px;
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) 44px;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  background: #fff;
+  color: #1c1a15;
+  border-radius: 18px;
+  padding: 10px 12px 10px 10px;
+  box-shadow: 0 4px 0 rgba(28, 26, 21, 0.9);
+  margin-bottom: 4px;
+  transition: transform var(--fast);
+}
+.ot-pick:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(28, 26, 21, 0.9);
+}
+.ot-ph {
+  width: 68px;
+  height: 68px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--s2);
+  display: grid;
+  place-items: center;
+}
+.ot-ph img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.ot-ph .nophoto {
+  font-size: 13px;
+  line-height: 1.1;
+  text-align: center;
+  padding: 2px;
+}
+.ot-pick b {
+  display: block;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.ot-pick small {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 24px;
+  line-height: 1;
+  color: var(--benne-fg);
+}
+.ot-pick i {
+  font-style: normal;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #1c1a15;
+  color: var(--benne);
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 28px;
+  line-height: 1;
+}
+.ot-tick {
+  animation: ot-tick 0.4s var(--ease);
+}
+/* the dish on its way to the host, and the burst from the coupon: both drawn over the whole page */
+.ot-fly {
+  position: fixed;
+  z-index: 30;
+  pointer-events: none;
+  border-radius: 50%;
+  object-fit: cover;
+  overflow: hidden;
+  box-shadow: 0 0 0 3px #1c1a15;
+  transition:
+    transform 0.45s cubic-bezier(0.3, -0.2, 0.3, 1),
+    opacity 0.45s ease-in;
+}
+.ot-bits {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 20;
+}
+.ot-bits i {
+  position: absolute;
+  border-radius: 3px;
+  animation: ot-burst 1.3s cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
+}
+/* …and in one line on the menu's order bar, in the room between the count and the total */
+.k-menu .cartbar .ot-bar {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: var(--t-min);
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+@keyframes ot-waddle {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateY(-14px) rotate(-6deg);
+  }
+  50% {
+    transform: translateY(0) rotate(5deg);
+  }
+  75% {
+    transform: translateY(-8px) rotate(-3deg);
+  }
+}
+@keyframes ot-stamp {
+  0% {
+    transform: rotate(14deg) scale(1.9);
+    opacity: 0.2;
+  }
+  100% {
+    transform: rotate(-4deg) scale(1.08);
+    opacity: 1;
+  }
+}
+@keyframes ot-tick {
+  0% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes ot-burst {
+  0% {
+    transform: translate(0, 0) rotate(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) rotate(var(--r));
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ot-trail,
+  .ot-done,
+  .ot-walker,
+  .ot-coupon {
+    transition: none;
+  }
+  .ot-walker .ot-step,
+  .ot-fresh.ot-won .ot-coupon,
+  .ot-tick {
+    animation: none;
+  }
+  .ot-bits {
+    display: none;
+  }
+}

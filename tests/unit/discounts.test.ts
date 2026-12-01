@@ -12,6 +12,7 @@ const pct = (o: Partial<DiscountCode> = {}): DiscountCode => ({
   maxDiscount: null,
   expiresOn: null,
   active: true,
+  auto: false,
   ...o,
 });
 const dosa = [{ itemId: 'masala-dosa', qty: 2, choices: {}, notes: [] }]; // 2 × ₹209 = ₹418
@@ -94,7 +95,20 @@ describe('phone numbers', () => {
         firstOrderAt: '2026-11-01T05:00:00Z',
         lastOrderAt: '2026-11-13T05:00:00Z',
       },
+      // with the stamp card on, a customer may give a number and say no to offers
+      {
+        phone: '9123456780',
+        name: null,
+        orders: 1,
+        spent: 219,
+        firstOrderAt: '2026-12-01T05:00:00Z',
+        lastOrderAt: '2026-12-01T05:00:00Z',
+        offers: false,
+      },
     ]);
-    expect(csv.split('\r\n')[1]).toBe(`919876543210,"'=HYPERLINK(""x"")",2,834.00,2026-11-01,2026-11-13`);
+    // the last column says who agreed to offers; a number from before the stamp card always did
+    expect(csv.split('\r\n')[0]).toMatch(/,Agreed to offers$/);
+    expect(csv.split('\r\n')[1]).toBe(`919876543210,"'=HYPERLINK(""x"")",2,834.00,2026-11-01,2026-11-13,Yes`);
+    expect(csv.split('\r\n')[2]).toBe('919123456780,,1,219.00,2026-12-01,2026-12-01,No');
   });
 });

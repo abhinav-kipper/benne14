@@ -1,11 +1,17 @@
+import { stampsAvailable } from '@/lib/loyalty';
 import { adminDenied, cleanPrice } from '@/lib/admin';
-import { cleanCode, describeCode, type DiscountCode, type KioskSettings } from '@/lib/discounts';
+import {
+  cleanCode,
+  describeCode,
+  KIOSK_SWITCHES as SWITCHES,
+  type DiscountCode,
+  type KioskSettings,
+} from '@/lib/discounts';
 import { isDay, istDay, type AdminEvent } from '@/lib/orders';
 import { getStore } from '@/lib/store';
 import { BadRequest, fail, json, readJson } from '@/lib/server';
 
 export const dynamic = 'force-dynamic';
-const SWITCHES = ['codes', 'phone', 'cash', 'card'] as const;
 
 // The dashboard's Offers tab: the kiosk switches and the discount codes.
 export async function GET(req: Request) {
@@ -14,14 +20,15 @@ export async function GET(req: Request) {
   try {
     const store = getStore();
     const [settings, codes] = await Promise.all([store.getSettings(), store.listCodes()]);
-    return json({ settings, codes, today: istDay() });
+    return json({ settings, codes, today: istDay(), stampsAvailable: stampsAvailable() });
   } catch (e) {
     return fail(e);
   }
 }
 
-// { settings: { codes?, phone? } } switches what the kiosk asks for.
-// { code: { code, kind, value, minOrder?, maxDiscount?, expiresOn?, active? } } creates a code or replaces it.
+// { settings: { codes?, phone?, cash?, card?, stamps? } } switches what the kiosk asks for.
+// { code: { code, kind, value, minOrder?, maxDiscount?, expiresOn?, active?, auto? } } creates a code or replaces it.
+// auto: the open offer (lib/offer.ts); only one code has it, so giving it to one takes it off the other.
 // { remove: 'CODE' } deletes a code for good (past orders keep their discount and the code's name).
 export async function POST(req: Request) {
   const denied = adminDenied(req);
@@ -39,12 +46,15 @@ export async function POST(req: Request) {
         if (typeof s[k] !== 'boolean') throw new BadRequest(`${k} must be true or false`);
         patch[k] = s[k];
       }
+      // Held back in code (lib/loyalty.ts): it cannot be switched on from any owner app, old or new.
+      if (patch.stamps && !stampsAvailable()) return json({ error: 'The stamp card is not available yet.' }, 409);
       const before = await store.getSettings();
       const label = {
         codes: 'Discount codes on the kiosk',
         phone: 'Phone number on the kiosk',
         cash: 'Cash on the kiosk',
         card: 'Card on the kiosk',
+        stamps: 'Stamp card on the kiosk',
       };
       const events: Omit<AdminEvent, 'at'>[] = SWITCHES.filter(
         (k) => patch[k] !== undefined && patch[k] !== before[k],
@@ -54,11 +64,13 @@ export async function POST(req: Request) {
         before: before[k] ? 'On' : 'Off',
         after: patch[k] ? 'On' : 'Off',
       }));
+      // The first time the stamp card goes on is the day cards start from; it never moves after.
+      if (patch.stamps && !before.stampsSince) patch.stampsSince = istDay();
       return json({ settings: await store.saveSettings(patch, events) });
     }
 
     const say = (x: DiscountCode) =>
-      `${describeCode(x)}${x.expiresOn ? `, until ${x.expiresOn}` : ''} · ${x.active ? 'on' : 'off'}`;
+      `${describeCode(x)}${x.expiresOn ? `, until ${x.expiresOn}` : ''} · ${x.active ? 'on' : 'off'}${x.auto ? ' · on the kiosk by itself' : ''}`;
 
     if (b.remove !== undefined) {
       const gone = cleanCode(b.remove);
@@ -82,6 +94,8 @@ export async function POST(req: Request) {
       throw new BadRequest(`A ₹${value} off code needs a minimum order above ₹${value}`);
     if (c.expiresOn != null && c.expiresOn !== '' && !isDay(c.expiresOn)) throw new BadRequest('Pick a valid last day');
     if (c.active !== undefined && typeof c.active !== 'boolean') throw new BadRequest('Active must be true or false');
+    if (c.auto !== undefined && typeof c.auto !== 'boolean') throw new BadRequest('Auto must be true or false');
+    const was = await store.getCode(code);
     const next: DiscountCode = {
       code,
       kind: c.kind,
@@ -90,10 +104,17 @@ export async function POST(req: Request) {
       maxDiscount,
       expiresOn: (c.expiresOn as string) || null,
       active: (c.active as boolean | undefined) ?? true,
+      // not sent = as it was (the list's own on/off switch sends the code without it)
+      auto: (c.auto as boolean | undefined) ?? was?.auto ?? false,
     };
-    const was = await store.getCode(code);
+    // One open offer at a time: the store takes it off the code that had it. Say which, and note it in the history.
+    const had = next.auto ? (await store.listCodes()).find((x) => x.auto && x.code !== code) : undefined;
     await store.saveCode(next, { kind: 'discount', subject: code, before: was ? say(was) : null, after: say(next) });
-    return json({ code: next });
+    if (had)
+      await store
+        .addEvent({ kind: 'discount', subject: had.code, before: say(had), after: say({ ...had, auto: false }) })
+        .catch(() => {});
+    return json({ code: next, tookFrom: had?.code ?? null });
   } catch (e) {
     return fail(e);
   }

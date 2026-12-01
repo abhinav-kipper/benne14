@@ -9,6 +9,9 @@ export interface DiscountCode {
   maxDiscount: number | null; // cap for a percentage code, whole rupees
   expiresOn: string | null; // last day it works, YYYY-MM-DD (IST)
   active: boolean;
+  // The open offer: shown on the kiosk and applied by itself once the order reaches its minimum,
+  // with nothing typed (lib/offer.ts). At most one code at a time, and only while it is usable.
+  auto: boolean;
 }
 
 // What the kiosk needs to show a code's effect: the rule without the owner-only fields.
@@ -21,8 +24,27 @@ export interface KioskSettings {
   phone: boolean;
   cash: boolean;
   card: boolean; // may a customer choose to pay by card on the machine at the counter? Off until the owner turns it on.
+  // The stamp card (lib/loyalty.ts): a number typed at the kiosk collects a stamp each visit. Off until
+  // the owner turns it on, and it needs `phone` on as well: the card is nothing without the number box.
+  stamps: boolean;
+  // The IST day the card was first switched on; only orders from that day on count towards it. Set by
+  // the server the first time `stamps` goes on and never moved after.
+  stampsSince: string | null;
 }
-export const DEFAULT_SETTINGS: KioskSettings = { codes: true, phone: true, cash: false, card: false };
+export const DEFAULT_SETTINGS: KioskSettings = {
+  codes: true,
+  phone: true,
+  cash: false,
+  card: false,
+  stamps: false,
+  stampsSince: null,
+};
+// The switches themselves (what the owner flips), and what the kiosk is told about them.
+export const KIOSK_SWITCHES = ['codes', 'phone', 'cash', 'card', 'stamps'] as const;
+export type KioskSwitch = (typeof KIOSK_SWITCHES)[number];
+export type KioskAsks = Pick<KioskSettings, KioskSwitch>;
+// …and the open offer, if a code is one today (lib/offer.ts). Missing in an answer = none.
+export type KioskSays = KioskAsks & { offer?: DiscountRule | null };
 
 // "welcome 10" → "WELCOME10". null when it can't be a code.
 export function cleanCode(v: unknown): string | null {
@@ -70,4 +92,7 @@ export interface Customer {
   spent: number; // whole rupees, refunds left out
   firstOrderAt: string; // also when they first agreed to offers: the kiosk only takes a number with that line shown
   lastOrderAt: string;
+  // Did this number agree to offers? Numbers taken before the stamp card always did (the box said so);
+  // with the card on, the customer ticks a box or leaves it. Filled in by /api/admin/customers.
+  offers?: boolean;
 }
