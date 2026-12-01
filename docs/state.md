@@ -13,6 +13,14 @@ open from the launch plan: `docs/go-live.md` and `docs/audit.md` section A.
 
 ## Up next
 
+**Where the session of 2026-11-30 stopped (pick up here):**
+
+- **Stamp card, PR 94, green, NOT released.** Release after closing on the owner's word (it reloads the shop's screens); then the owner runs `0019_stamp_card.sql` in Supabase and switches on Offers → Stamp card. The rule: one stamp per number per day on a paid bill of ₹150 or more; the fifth visit adds a Ghee Podi Benne Dosa at ₹0. Owner still to ask the accountant about a ₹0 line on the GST bill (before switching on, not before releasing).
+- **Next after it, approved in drawings, not built: the review question and a private note to the owner** on the phone bill once an order is collected: "Help the next hungry person find us", two equal buttons ("Review us on Google" / "Tell the owner instead"), a short form (the food, the wait, the ordering screen, something else, plus a line) that reaches the owner app with a notification. No reward for a review and no filtering by rating (Google's rules). Review link worked out from the shop's Maps link, owner has not yet confirmed it opens benne 14: `https://search.google.com/local/writereview?placeid=ChIJ2-eofKz7DDkR8tPHU8R36Gk`. Needs a `feedback` table (a migration).
+- **Later, from the same plan:** a "Regulars" list in the owner app (who comes often, who has not been back in 30 days) with a "Message on WhatsApp" button that opens the owner's own WhatsApp; no bulk sending.
+- **Owner app tidy-up offered, not answered (nine items, pictures first):** name the Menu's "Add or change" button, show a dish can be tapped to edit, fold the Menu's instruction box, drop the green dots under System → On every bill, "See these orders" from a tapped day in Reports, the dark top on Orders/Menu/Offers/System, the last keyboard arrows ("Change history →", "Technical detail ›", System's back button), "ON" under every switch, small capitals in the dish editor.
+- **Asked 2026-12-01: can Zomato orders come into this app?** Not directly: Zomato gives order access to approved POS partners, not to a single restaurant. The practical route is a middleware (UrbanPiper and the like) that would push Zomato and Swiggy orders to an endpoint of ours, into the kitchen screen and the reports. Nothing decided.
+
 **`docs/go-live.md` is the launch plan, in four stages**; the shop is live, and its unticked items are what is still open.
 
 1. **Stage 1, still open**: new keys and PINs (all were shared in chat), the Easebuzz webhook address and a payment from each UPI app plus one refund, paid hosting plans, Tokyo or Mumbai for the database. Done: kiosk-only ordering, owner PIN, gateway-down fallback, server next to the database, test mode off, test data cleared, a real payment through InstaCollect, GSTIN and invoice numbers on the bill.
