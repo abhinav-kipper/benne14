@@ -14,10 +14,12 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     const { id } = await ctx.params;
     if (!isOrderId(id)) return notFound();
     if (limited(`billcard:${clientKey(req)}`, 120, 60_000)) return json({ error: 'Too many requests' }, 429);
-    if (!stampsAvailable()) return json({ state: 'off' }); // held back: nothing is read for it
     const store = getStore();
-    const [order, settings] = await Promise.all([store.getOrder(id), store.getSettings()]);
+    // While the card is held back (lib/loyalty.ts) only the order is looked up, to tell a real bill from none.
+    const held = !stampsAvailable();
+    const [order, settings] = await Promise.all([store.getOrder(id), held ? null : store.getSettings()]);
     if (!order) return notFound();
+    if (!settings) return json({ state: 'off' });
     return json(await billCard(store, settings, order));
   } catch (e) {
     return fail(e);
