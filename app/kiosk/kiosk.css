@@ -100,6 +100,12 @@
   background: var(--bg);
   pointer-events: none;
 }
+/* The same at the wall's top edge: on a screen that scales the design by an odd factor (a phone)
+   the drifting photos can show one pixel above the screen's own top, a hairline over the logo.
+   The wall is trimmed a few pixels in from its top, where the page colour shows instead. */
+.k-home .mosaic {
+  clip-path: inset(3px 0 0 0);
+}
 .k-home .copy {
   padding: 0 18px 0 40px;
   margin-top: 34px;
@@ -844,6 +850,15 @@
   color: var(--chilli);
   font-size: 18px;
   font-weight: 600;
+}
+.k-cart .combo-note {
+  margin: 16px 0 4px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: var(--s2);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--cream-2, inherit);
 }
 .k-cart .line {
   display: grid;
@@ -2451,6 +2466,24 @@
   background: var(--s2);
   display: grid;
   place-items: center;
+}
+/* how many of this dish the order already has */
+.ot-ph {
+  position: relative;
+}
+.ot-ph u {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 13px;
+  background: #1c1a15;
+  color: var(--benne);
+  font: 800 17px/26px var(--display);
+  text-align: center;
+  text-decoration: none;
 }
 .ot-ph img {
   width: 100%;

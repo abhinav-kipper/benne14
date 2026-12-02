@@ -76,4 +76,25 @@ describe('cart suggestions ("Anything else?")', () => {
     const left = suggestFor(['masala-dosa'], off, [], 9).map((i) => i.id);
     for (const id of ['c-kesari0001', 'filter-coffee', 'masala-tea', 'medu-vada']) expect(left).not.toContain(id);
   });
+  it('never offers a combo or deal: the customer picks those themselves', () => {
+    const combo = {
+      id: 'c-combo00001',
+      cat: 's-combos01',
+      name: 'Idli + Tea',
+      desc: '',
+      price: 129,
+      groups: [],
+      photo: null,
+      live: true,
+    };
+    const cat = mergeCatalog({
+      items: {},
+      options: {},
+      custom: [combo],
+      sections: { custom: [{ id: 's-combos01', name: 'Combo Deals' }] },
+    });
+    expect(suggestFor(['masala-dosa'], cat, [combo.id], 20).map((i) => i.id)).not.toContain(combo.id);
+    // and an order of a combo alone is still offered the usual things
+    expect(suggestFor([combo.id], cat, [], 3)).toHaveLength(3);
+  });
 });

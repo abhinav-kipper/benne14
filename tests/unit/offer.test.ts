@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { DiscountCode, DiscountRule } from '@/lib/discounts';
-import { BASE_CATALOG, mergeCatalog } from '@/lib/menu';
-import { asRule, closers, offerWords, openOffer, pickRule, priceWithOffers, ruleOf } from '@/lib/offer';
-import { billFor, priceOrder, type CartLine } from '@/lib/pricing';
+import { BASE_CATALOG, isDeal, mergeCatalog } from '@/lib/menu';
+import { asRule, offerWords, openOffer, pickRule, priceWithOffers, ruleOf } from '@/lib/offer';
+import { billFor, hasDeal, priceOrder, type CartLine } from '@/lib/pricing';
 
 const rule = (o: Partial<DiscountRule> = {}): DiscountRule => ({
   code: 'OPEN30',
@@ -173,38 +173,47 @@ describe('the words on the offer’s card', () => {
   });
 });
 
-describe('dishes any one of which closes the gap', () => {
-  const price = (id: string) => BASE_CATALOG.items.find((i) => i.id === id)!.price;
-  it('are the cheapest three that reach it alone, cheapest first, never one already in the order', () => {
-    const got = closers(41, ['masala-dosa'], BASE_CATALOG);
-    expect(got).toHaveLength(3);
-    for (const i of got) expect(i.price).toBeGreaterThanOrEqual(41);
-    expect(got.map((i) => i.price)).toEqual([...got.map((i) => i.price)].sort((a, b) => a - b));
-    const cheaper = BASE_CATALOG.items.filter(
-      (i) => !i.testOnly && i.id !== 'masala-dosa' && i.price >= 41 && i.price < got[0].price,
-    );
-    expect(cheaper).toEqual([]);
-    expect(got.map((i) => i.id)).not.toContain('masala-dosa');
-    expect(closers(41, [got[0].id], BASE_CATALOG).map((i) => i.id)).not.toContain(got[0].id);
+describe('combos and deals: an order with one gets no discount at all', () => {
+  const combo = {
+    id: 'c-combo00001',
+    cat: 's-combos01',
+    name: 'Idli + Tea',
+    desc: '',
+    price: 129,
+    groups: [],
+    photo: null,
+    live: true,
+  };
+  const layout = (sections: object) => mergeCatalog({ items: {}, options: {}, custom: [combo], sections });
+  const cat = layout({ custom: [{ id: 's-combos01', name: 'Combo Deals' }] });
+  const BIG = rule({ minOrder: 250 });
+  const cart = [line('masala-dosa', 2), line(combo.id)];
+
+  it('a section the owner named Combo… or …Deals is one, until they say otherwise', () => {
+    expect(cat.cats.find((c) => c.id === 's-combos01')?.deal).toBe(true);
+    expect(isDeal(combo.id, cat)).toBe(true);
+    expect(isDeal('masala-dosa', cat)).toBe(false);
+    const said = (deals: object, name = 'Combo Deals') =>
+      layout({ custom: [{ id: 's-combos01', name }], deals }).cats.find((c) => c.id === 's-combos01')?.deal;
+    expect(said({ 's-combos01': false })).toBeUndefined(); // the owner allowed discounts on it
+    expect(said({}, 'Sweets')).toBeUndefined();
+    expect(said({ 's-combos01': true }, 'Sweets')).toBe(true); // and marked one with another name
+    expect(said({ dosa: true }, 'Sweets')).toBeUndefined();
+    expect(layout({ deals: { dosa: true } }).cats.find((c) => c.id === 'dosa')?.deal).toBeUndefined(); // never a built-in section
   });
-  it('leave out what is sold out, and anything only for testing', () => {
-    const first = closers(41, [], BASE_CATALOG)[0];
-    const cat = mergeCatalog({ items: { [first.id]: { soldOut: true } }, options: {} });
-    expect(closers(41, [], cat).map((i) => i.id)).not.toContain(first.id);
-    expect(closers(1, [], BASE_CATALOG).some((i) => i.testOnly)).toBe(false);
+  it('neither the open offer nor a typed code comes off, however big the order', () => {
+    const got = priceWithOffers(cart, cat, TYPED10, BIG);
+    expect(got).toMatchObject({ from: null, combos: true });
+    expect(got.priced).toMatchObject({ savings: 0, discountCode: null, discountShort: 0 });
+    expect(got.priced.total).toBe(priceOrder(cart, cat).total);
+    expect(priceOrder(cart, cat, BIG).savings).toBe(0); // the pricing itself refuses, whoever calls it
+    expect(hasDeal(got.priced.lines, cat)).toBe(true);
   });
-  it('follow the owner’s prices', () => {
-    const cat = mergeCatalog({ items: { 'masala-tea': { price: 30 } }, options: {} });
-    expect(price('masala-tea')).toBeGreaterThanOrEqual(41);
-    expect(closers(41, [], cat).map((i) => i.id)).not.toContain('masala-tea');
-  });
-  it('are none when no single dish reaches it, or there is no gap', () => {
-    expect(closers(5000, [], BASE_CATALOG)).toEqual([]);
-    expect(closers(0, [], BASE_CATALOG)).toEqual([]);
-  });
-  it('can be one or two when that is all there is', () => {
-    const top = Math.max(...BASE_CATALOG.items.filter((i) => !i.testOnly).map((i) => i.price));
-    expect(closers(top, [], BASE_CATALOG).length).toBeGreaterThanOrEqual(1);
-    expect(closers(top, [], BASE_CATALOG).length).toBeLessThanOrEqual(3);
+  it('the same order without the combo gets it, and so does one from a section the owner allowed', () => {
+    const plain = priceWithOffers([line('masala-dosa', 2)], cat, null, BIG);
+    expect(plain).toMatchObject({ from: 'open', combos: false });
+    expect(plain.priced.savings).toBe(30);
+    const allowed = layout({ custom: [{ id: 's-combos01', name: 'Combo Deals' }], deals: { 's-combos01': false } });
+    expect(priceWithOffers(cart, allowed, null, BIG)).toMatchObject({ from: 'open', combos: false });
   });
 });

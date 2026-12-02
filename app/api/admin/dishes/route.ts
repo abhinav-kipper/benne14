@@ -213,7 +213,12 @@ export async function POST(req: Request) {
       if (!was && sections.length >= MAX_SECTIONS) return json({ error: `At most ${MAX_SECTIONS} sections` }, 400);
       const id = was?.id ?? `s-${randomBytes(6).toString('hex').slice(0, 8)}`;
       const next: SectionsLayout = was?.custom
-        ? { ...lay, custom: (lay.custom ?? []).map((c) => (c.id === id ? { id, name } : c)) }
+        ? {
+            ...lay,
+            custom: (lay.custom ?? []).map((c) => (c.id === id ? { id, name } : c)),
+            // a new name never changes whether the section takes discounts: what it was is written down
+            deals: { ...lay.deals, [id]: !!was.deal },
+          }
         : was
           ? { ...lay, names: { ...lay.names, [id]: name } }
           : { ...lay, custom: [...(lay.custom ?? []), { id, name }] };
@@ -270,6 +275,22 @@ export async function POST(req: Request) {
         );
       }
       return json({ hidden: [...hidden] });
+    }
+
+    // { dealSection: id, on } marks one of the owner's sections as combos and deals (or not): no
+    // discounts on its dishes, and the kiosk does not suggest them (lib/menu.ts).
+    if (b.dealSection !== undefined) {
+      const s = sections.find((c) => c.id === b.dealSection);
+      if (!s) return json({ error: 'No such section' }, 404);
+      if (!s.custom) return json({ error: 'Only a section you added can be a combos section' }, 400);
+      if (typeof b.on !== 'boolean') return json({ error: 'on must be true or false' }, 400);
+      // always written down, even when the name already says so: a later rename must not change it
+      if (!!s.deal !== b.on || lay.deals?.[s.id] !== b.on)
+        await store.saveLayout(
+          { sections: { ...lay, deals: { ...lay.deals, [s.id]: b.on } } },
+          { kind: 'menu', subject: s.name, after: b.on ? 'Combos section: no discounts' : 'Discounts allowed again' },
+        );
+      return json({ deal: b.on });
     }
 
     if (b.sectionOrder !== undefined) {

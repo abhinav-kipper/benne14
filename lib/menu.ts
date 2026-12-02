@@ -11,6 +11,10 @@ export interface Category {
   name: string;
   custom?: boolean; // added by the owner
   hidden?: boolean; // only in the owner's full view: the section and its dishes are off the kiosk
+  // Combos and deals: dishes already priced as an offer. Discount codes and the kiosk's offer skip
+  // them (their rupees don't count towards a minimum and nothing comes off them), and the kiosk
+  // never suggests them.
+  deal?: boolean;
 }
 
 // How a choice reads on the kitchen chit: 'add' = more of something (green +), 'less' = less or none (red −).
@@ -274,7 +278,10 @@ export interface SectionsLayout {
   names?: Record<string, string>; // section id → name the owner gave it
   order?: string[]; // section ids in the owner's order; the rest follow in their usual order
   hidden?: string[];
+  deals?: Record<string, boolean>; // section id → is it a combos-and-deals section (the owner's word)
 }
+// Until the owner says otherwise, a section they named "Combo…" or "…Deals" is one.
+const DEAL_NAME = /combo|deal/i;
 // The sections in order. `all` = the owner's view, hidden ones included and marked.
 export function mergeSections(s: SectionsLayout | undefined, all = false): Category[] {
   const hidden = new Set(s?.hidden ?? []);
@@ -284,6 +291,7 @@ export function mergeSections(s: SectionsLayout | undefined, all = false): Categ
     .map((c, n) => {
       const out: Category = { ...c, name: s?.names?.[c.id] || c.name };
       if (hidden.has(c.id)) out.hidden = true;
+      if (c.custom && (s?.deals?.[c.id] ?? DEAL_NAME.test(out.name))) out.deal = true;
       return { out, at: place.get(c.id) ?? 1e6 + n };
     })
     .sort((a, b) => a.at - b.at)
@@ -439,6 +447,12 @@ export function mergeCatalog(o: Overrides, all = false): Catalog {
 
 // Look a dish up in a catalog. Screens pass the catalog they loaded (components/Catalog.tsx); the
 // server passes the merged one; the default is the menu in code.
+// The sections whose dishes are combos and deals, and whether a dish is one.
+export const dealCats = (cat: Catalog) => new Set(cat.cats.filter((c) => c.deal).map((c) => c.id));
+export const isDeal = (itemId: string, cat: Catalog) => {
+  const it = cat.items.find((i) => i.id === itemId);
+  return !!it && dealCats(cat).has(it.cat);
+};
 export const itemById = (id: string, cat: Catalog = BASE_CATALOG) => cat.items.find((i) => i.id === id);
 
 // Kitchen notes the item sheet offers for an item.

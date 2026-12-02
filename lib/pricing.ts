@@ -6,7 +6,7 @@
 // shown as its own "Round off" line (owner's call, 2026-11-27: the tax itself is not rounded).
 // tests/unit/money.test.ts checks this for every total up to ₹2,00,000.
 import { discountFor, type DiscountRule } from './discounts';
-import { BASE_CATALOG, notesFor, type Catalog } from './menu';
+import { BASE_CATALOG, dealCats, notesFor, type Catalog } from './menu';
 
 export const GST_PERCENT = 5; // 2.5% CGST + 2.5% SGST, charged on top of menu prices (v1 assumption)
 export const GST_RATE = GST_PERCENT / 100;
@@ -79,6 +79,16 @@ export interface PricedOrder {
 }
 
 // The item total as the customer reads it: before the discount, packaging and GST.
+// Does the order have a combo or deal in it (a dish from a section the owner marked, lib/menu.ts)?
+// Such an order gets no discount at all: no typed code and not the kiosk's offer (owner's call,
+// 2026-12-02). A combo is already the deal.
+export function hasDeal(lines: { itemId: string }[], cat: Catalog): boolean {
+  const deals = dealCats(cat);
+  if (!deals.size) return false;
+  const sec = new Map(cat.items.map((i) => [i.id, i.cat]));
+  return lines.some((l) => deals.has(sec.get(l.itemId) ?? ''));
+}
+
 export const itemTotal = (o: { subtotal: number; savings: number; lines: { qty: number; pack?: number }[] }) =>
   o.subtotal + o.savings - packagingOf(o.lines);
 
@@ -153,7 +163,8 @@ export function priceOrder(
     return type === 'takeaway' ? { ...line, pack: packFor(cat.items.find((i) => i.id === line.itemId)!.cat) } : line;
   });
   const gross = lines.reduce((a, l) => a + l.lineTotal, 0);
-  const d = code ? discountFor(gross, code) : { amount: 0, short: 0 };
+  // (an order with a combo or deal in it takes no discount)
+  const d = code && !hasDeal(lines, cat) ? discountFor(gross, code) : { amount: 0, short: 0 };
   const taxable = gross - d.amount + packagingOf(lines); // whole rupees
   const bill = billFor(taxable);
   return {

@@ -1,4 +1,5 @@
 // What the owner app asks the server; every call carries the owner PIN.
+import type { CodeStats } from '../codestats';
 import type { Customer, DiscountCode, KioskSettings } from '../discounts';
 import { type Alert, type Device, type ErrorEntry, type Problem } from '../system';
 import type { TechReport } from '../tech';
@@ -63,6 +64,7 @@ export const admin = {
       | { removeSection: string; withDishes?: boolean }
       | { hideSection: string }
       | { showSection: string }
+      | { dealSection: string; on: boolean }
       | { sectionOrder: string[] }
       | { photo: { itemId: string; url: string | null } },
   ) =>
@@ -129,12 +131,15 @@ export const admin = {
       headers: pinHeader(pin),
     }),
   offers: (pin: string) =>
-    call<{ settings: KioskSettings; codes: DiscountCode[]; today: string; stampsAvailable?: boolean }>(
-      '/api/admin/offers',
-      {
-        headers: pinHeader(pin),
-      },
-    ),
+    call<{
+      settings: KioskSettings;
+      codes: DiscountCode[];
+      today: string;
+      stampsAvailable?: boolean;
+      stats?: CodeStats | null;
+    }>('/api/admin/offers', {
+      headers: pinHeader(pin),
+    }),
   saveSettings: (pin: string, settings: Partial<KioskSettings>) =>
     call<{ settings: KioskSettings }>('/api/admin/offers', {
       method: 'POST',

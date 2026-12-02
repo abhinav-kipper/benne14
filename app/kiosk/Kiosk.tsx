@@ -224,7 +224,8 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
             setQty={setQty}
             count={count}
             total={priced?.total ?? 0}
-            nudge={deal && offer && deal.from !== 'typed' ? offerWords(deal.gross, offer).bar : ''}
+            // (an order with a combo in it gets no offer)
+            nudge={deal && offer && deal.from !== 'typed' && !deal.combos ? offerWords(deal.gross, offer).bar : ''}
             onCart={() => setScreen('cart')}
             onStartOver={startOver}
           />
@@ -258,6 +259,8 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
             offer={offer}
             from={deal!.from}
             gross={deal!.gross}
+            combos={deal!.combos}
+            qtyOf={qtyOf}
             setQty={setQty}
             onEdit={(uid) => {
               const l = lines.find((x) => x.uid === uid)!;

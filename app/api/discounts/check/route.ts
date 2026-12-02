@@ -2,7 +2,7 @@ import { cleanCode, discountFor, usable } from '@/lib/discounts';
 import { ruleOf } from '@/lib/offer';
 import { mergeCatalog } from '@/lib/menu';
 import { istDay } from '@/lib/orders';
-import { priceOrder, type CartLine } from '@/lib/pricing';
+import { hasDeal, priceOrder, type CartLine } from '@/lib/pricing';
 import { FailureLimiter } from '@/lib/ratelimit';
 import { getStore } from '@/lib/store';
 import { clientKey, fail, json, readJson } from '@/lib/server';
@@ -29,7 +29,12 @@ export async function POST(req: Request) {
       return json({ error: 'That code isn’t valid. Check the spelling or ask at the counter.' }, 404);
     }
     const rule = ruleOf(found);
-    const gross = priceOrder(b.lines as CartLine[], mergeCatalog(await store.getOverrides())).subtotal;
+    const catalog = mergeCatalog(await store.getOverrides());
+    const plain = priceOrder(b.lines as CartLine[], catalog);
+    // a real code, so not a wrong try: it just does not go with a combo
+    if (hasDeal(plain.lines, catalog))
+      return json({ error: 'Codes can’t be used on an order with a combo deal.' }, 409);
+    const gross = plain.subtotal;
     return json({ rule, ...discountFor(gross, rule) });
   } catch (e) {
     return fail(e);
