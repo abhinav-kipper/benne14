@@ -148,11 +148,14 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
   // The open offer is shown on the bill once the customer taps "Tap to apply" (screens/OfferTrail.tsx);
   // until then the screens show the order without it. The server applies it either way, and going on
   // to pay applies it on screen too, so nobody pays more than they were shown.
+  // The tap holds while the order stays over the offer's minimum (a typed code that does better,
+  // then removed, does not ask for it again); dropping under it, or adding a combo, asks again.
   const [claimed, setClaimed] = useState(false);
   const reached = deal?.from === 'open';
+  const over = !!deal && !!offer && !deal.combos && offerWords(deal.gross, offer).won;
   useEffect(() => {
-    if (!reached) setClaimed(false);
-  }, [reached]);
+    if (!over) setClaimed(false);
+  }, [over]);
   const priced = deal?.priced ?? null;
   const unclaimed = useMemo(
     () => (reached && !claimed ? priceWithOffers(lines, catalog, null, null, type).priced : null),
