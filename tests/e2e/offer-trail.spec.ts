@@ -546,6 +546,9 @@ test('the owner sees how the codes did: uses, rupees given away, and the offer i
   await expect(box).toContainText(`of ${st.orders} orders used a code`);
   await expect(box).toContainText('given away');
   await expect(page.getByTestId('offer-line')).toContainText('OPEN30');
+  // the minimum is the dishes before GST, said where the bills (which include GST) might mislead
+  await expect(page.getByTestId('offer-min-note')).toContainText('before GST');
+  await expect(page.getByTestId('code-OPEN30')).toContainText('of dishes, before GST');
   await expect(page.getByTestId('code-used-OPEN30')).toContainText(`Used ${open30.uses} time`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
