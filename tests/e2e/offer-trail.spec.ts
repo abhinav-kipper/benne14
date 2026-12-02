@@ -368,6 +368,8 @@ test('the offer is switched off, or on, between the cart and paying: nobody is c
   await page.getByTestId('item-masala-tea').click();
   await page.getByTestId('add-to-order').click();
   await page.getByTestId('cartbar').click();
+  await expect(shownTotal(page)).toHaveText(`₹${without}`); // reached, not yet tapped on
+  await page.getByTestId('offer-claim').click();
   await expect(shownTotal(page)).toHaveText(`₹${withOffer}`);
   await page.getByTestId('dine-in').click();
   await page.getByTestId('continue-to-pay').click();
