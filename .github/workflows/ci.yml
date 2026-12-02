@@ -85,7 +85,7 @@ jobs:
     # and not to a group below fails the "Every suite is in a group" step.
     name: Browser tests (${{ matrix.name }})
     runs-on: ubuntu-24.04 # pinned: Playwright 1.56 has no browsers for ubuntu-latest (26.04)
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -96,6 +96,7 @@ jobs:
             projects: robustness
           - name: owner app and phones
             projects: admin android iphone
+            browsers: chromium webkit # WebKit is for the iPhone run of the owner app and the bill (tests/e2e/phones.spec.ts)
           - name: payments, a bad day, a whole day, a rush
             projects: gateway instacollect badday day load
     steps:
@@ -120,14 +121,27 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: pw-${{ runner.os }}-${{ steps.pw.outputs.v }}
+          key: pw-${{ runner.os }}-${{ steps.pw.outputs.v }}-${{ matrix.browsers || 'chromium' }}
+          restore-keys: pw-${{ runner.os }}-${{ steps.pw.outputs.v }}
       - uses: actions/cache@v4
         with:
           path: .next/cache
           key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
-      # WebKit is for the iPhone run of the owner app and the bill (tests/e2e/phones.spec.ts)
-      - run: npx playwright install --with-deps chromium webkit
+      # Only the phones group needs WebKit, whose system packages (about 110 of them) come from
+      # Ubuntu's mirror on every run. That mirror now and then crawls: on 2026-12-01 it took 19 minutes
+      # twice and the jobs were cancelled before a test ran. So: the other groups install Chromium
+      # alone (its packages are already on the machine), and a slow install is given up after five
+      # minutes and tried once more from Ubuntu's main archive.
+      - name: Install the browsers
+        run: |
+          timeout 300 npx playwright install --with-deps $BROWSERS || {
+            echo "The install was slow or failed: trying once more from the main archive"
+            sudo sed -i 's#mirror+file:/etc/apt/apt-mirrors.txt#http://archive.ubuntu.com/ubuntu/#' /etc/apt/sources.list.d/ubuntu.sources || true
+            timeout 600 npx playwright install --with-deps $BROWSERS
+          }
+        env:
+          BROWSERS: ${{ matrix.browsers || 'chromium' }}
       # Builds once, then runs the test servers on the in-memory store (never the real database).
       - run: npm run e2e -- $(for p in ${{ matrix.projects }}; do printf -- '--project=%s ' "$p"; done)
         env:
