@@ -3,11 +3,8 @@
 // things bought on one trip are one purchase, saved together. Plain taps and a number pad.
 import { useRef, useState } from 'react';
 import { admin, ApiError, newKey } from '@/lib/client';
-import { addDays } from '@/lib/orders';
 import {
   KIND_NAME,
-  PAID_NAME,
-  PAID_WITH,
   SPEND_KINDS,
   qtyLabel,
   unitPrice,
@@ -17,6 +14,7 @@ import {
   type Tile,
   type Unit,
 } from '@/lib/money';
+import { PaidBy, Per } from './MoneyAddParts';
 import { dayLabel, inr, type Ctx } from './shared';
 
 interface Line {
@@ -62,7 +60,6 @@ export function MoneyAdd(
       return null;
     }
   });
-  const [newBuyer, setNewBuyer] = useState<string | null>(null);
   const [day, setDay] = useState(p.day);
   const [find, setFind] = useState('');
   const [kind, setKind] = useState<SpendKind | null>(null);
@@ -140,72 +137,7 @@ export function MoneyAdd(
   const shown = tiles.filter(
     (t) => (!kind || t.kind === kind) && (!find.trim() || t.name.toLowerCase().includes(find.trim().toLowerCase())),
   );
-  const who = [...new Set([...(buyer ? [buyer] : []), ...p.buyers, 'Owner'])];
-  // (a function, not a component: a component made here would be new on every render and lose the typing)
-  const chips = () => (
-    <>
-      <div className="field">
-        <label>Paid with</label>
-        <div className="mn-chips">
-          {PAID_WITH.map((k) => (
-            <button key={k} className={paid === k ? 'on' : ''} onClick={() => setPaid(k)} data-testid={`mn-paid-${k}`}>
-              {PAID_NAME[k]}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="field">
-        <label>Who bought it</label>
-        <div className="mn-chips wrap">
-          {who.map((b) => (
-            <button key={b} className={buyer === b ? 'on' : ''} onClick={() => setBuyer(buyer === b ? null : b)}>
-              {b}
-            </button>
-          ))}
-          {newBuyer === null ? (
-            <button onClick={() => setNewBuyer('')} data-testid="mn-new-buyer">
-              + Name
-            </button>
-          ) : (
-            <input
-              className="in"
-              autoFocus
-              maxLength={24}
-              placeholder="Name"
-              value={newBuyer}
-              onChange={(e) => setNewBuyer(e.target.value)}
-              onBlur={() => {
-                if (newBuyer.trim()) setBuyer(newBuyer.trim());
-                setNewBuyer(null);
-              }}
-              data-testid="mn-buyer-name"
-            />
-          )}
-        </div>
-      </div>
-      <div className="field">
-        <label>When</label>
-        <div className="mn-chips">
-          <button className={day === p.today ? 'on' : ''} onClick={() => setDay(p.today)}>
-            Today
-          </button>
-          <button className={day === addDays(p.today, -1) ? 'on' : ''} onClick={() => setDay(addDays(p.today, -1))}>
-            Yesterday
-          </button>
-          <label className={`mn-pickday ${day < addDays(p.today, -1) ? 'on' : ''}`}>
-            {day < addDays(p.today, -1) ? short(day) : 'Pick a day'}
-            <input
-              type="date"
-              max={p.today}
-              value={day}
-              onChange={(e) => e.target.value && e.target.value <= p.today && setDay(e.target.value)}
-              aria-label="Day it was bought"
-            />
-          </label>
-        </div>
-      </div>
-    </>
-  );
+  const by = { paid, setPaid, buyer, setBuyer, buyers: p.buyers, day, setDay, today: p.today };
 
   return (
     <>
@@ -376,7 +308,7 @@ export function MoneyAdd(
               </div>
               <Per line={current} tile={tile} />
             </div>
-            {lines.length === 0 && chips()}
+            {lines.length === 0 && <PaidBy {...by} />}
           </div>
         )}
 
@@ -414,7 +346,7 @@ export function MoneyAdd(
             <button className="mn-more" onClick={() => setStep('pick')} data-testid="mn-add-more">
               + Add another item
             </button>
-            {chips()}
+            <PaidBy {...by} />
           </div>
         )}
 
@@ -475,27 +407,5 @@ export function MoneyAdd(
         </div>
       </div>
     </>
-  );
-}
-
-// The unit price as it is typed, against the last time it was bought.
-function Per({ line, tile }: { line: Line | null; tile: Tile }) {
-  const now = line && unitPrice(line);
-  const was = tile.last?.per;
-  if (!now) return null;
-  const diff = was && was.unit === now.unit ? now.price - was.price : null;
-  return (
-    <div className="mn-per" data-testid="mn-per">
-      <b>
-        {inr(now.price)} a {now.unit}
-      </b>
-      {diff !== null && (
-        <span className={diff > 0 ? 'up' : diff < 0 ? 'down' : ''}>
-          {diff === 0
-            ? `Same as on ${short(tile.last!.day)}`
-            : `${inr(Math.abs(diff))} a ${now.unit} ${diff > 0 ? 'more' : 'less'} than on ${short(tile.last!.day)}`}
-        </span>
-      )}
-    </div>
   );
 }
