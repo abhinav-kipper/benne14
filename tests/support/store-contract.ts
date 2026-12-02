@@ -641,6 +641,8 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       const trip = [line('trip-aaaa1111', 0, '2026-12-01', 1400), line('trip-aaaa1111', 1, '2026-12-01', 1140)];
       await s.addTrip(trip);
       await s.addTrip([line('trip-aaaa1111', 0, '2026-12-01', 9999)]); // a retry of the same trip changes nothing
+      // nor does the same key with more lines: it is refused whole, never mixed into the saved trip
+      await s.addTrip([...trip.map((x) => ({ ...x, amount: 1 })), line('trip-aaaa1111', 2, '2026-12-01', 50)]);
       await s.addTrip([line('trip-bbbb2222', 0, '2026-11-20', 500)]);
       expect(await s.listSpends('2026-12-01', '2026-12-01')).toEqual(trip);
       expect((await s.listSpends('2026-11-01', '2026-12-31')).map((x) => x.trip)).toEqual([

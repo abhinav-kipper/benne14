@@ -71,7 +71,10 @@ export function MoneyAdd(
   );
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The purchase's key. A retry of exactly what was sent keeps it (a lost reply is not saved twice);
+  // anything changed after a failed save is a new purchase with a new key.
   const key = useRef(newKey().toLowerCase());
+  const sent = useRef<string | null>(null);
 
   const open = (t: Tile) => {
     const units = unitsFor(t.unit);
@@ -91,16 +94,17 @@ export function MoneyAdd(
     if (!all.length || busy) return;
     setBusy(true);
     setErr(null);
+    const trip = {
+      day,
+      paidWith: paid,
+      buyer,
+      lines: all.map((l) => ({ itemId: l.tile.id, qty: l.qty, unit: l.unit, amount: l.amount })),
+    };
+    const sig = JSON.stringify(trip);
+    if (sent.current !== null && sent.current !== sig) key.current = newKey().toLowerCase();
+    sent.current = sig;
     try {
-      await admin.moneyChange(p.pin, {
-        trip: {
-          key: key.current,
-          day,
-          paidWith: paid,
-          buyer,
-          lines: all.map((l) => ({ itemId: l.tile.id, qty: l.qty, unit: l.unit, amount: l.amount })),
-        },
-      });
+      await admin.moneyChange(p.pin, { trip: { key: key.current, ...trip } });
       try {
         if (buyer) localStorage.setItem(BUYER_KEY, buyer);
       } catch {

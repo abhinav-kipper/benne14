@@ -49,6 +49,7 @@ export async function listSpends(db: Db, fromDay: string, toDay: string): Promis
       .lte('day', toDay)
       .order('day')
       .order('created_at')
+      .order('trip')
       .order('line')
       .range(from, from + 999);
     if (missing(error)) return [];
@@ -58,11 +59,12 @@ export async function listSpends(db: Db, fromDay: string, toDay: string): Promis
   }
 }
 
-// One statement for every line, so a trip is saved whole or not at all; a retry changes nothing.
+// One statement for every line, so a trip is saved whole or not at all. A key already saved is
+// refused whole (23505) and taken as "already saved": a retry never adds to or mixes with it.
 export async function addTrip(db: Db, lines: Spend[]) {
   if (!lines.length) return;
   const at = lines[0].at;
-  const { error } = await db.from('spends').upsert(
+  const { error } = await db.from('spends').insert(
     lines.map((s) => ({
       trip: s.trip,
       line: s.line,
@@ -77,8 +79,8 @@ export async function addTrip(db: Db, lines: Spend[]) {
       buyer: s.buyer,
       created_at: at,
     })),
-    { onConflict: 'trip,line', ignoreDuplicates: true },
   );
+  if (error?.code === '23505') return;
   check(error);
 }
 

@@ -241,7 +241,8 @@ export function summarize(
   today: string,
 ): MoneySummary {
   const kept = orders.filter((o) => counts(o) && o.tokenDay >= from && o.tokenDay <= to);
-  const takings = kept.reduce((a, o) => a + Math.round(o.subtotal), 0);
+  // (the raw subtotals added, then rounded once: the same figure Reports shows)
+  const takings = Math.round(kept.reduce((a, o) => a + o.subtotal, 0));
   const inRange = spends.filter((s) => s.day >= from && s.day <= to);
   const sum = (list: Spend[]) => list.reduce((a, s) => a + s.amount, 0);
   const food = sum(inRange.filter((s) => s.kind === 'food' || s.kind === 'gas'));
@@ -261,7 +262,8 @@ export function summarize(
       : null;
 
   const byDay = new Map<string, number>();
-  for (const o of kept) byDay.set(o.tokenDay, (byDay.get(o.tokenDay) ?? 0) + Math.round(o.subtotal));
+  for (const o of kept) byDay.set(o.tokenDay, (byDay.get(o.tokenDay) ?? 0) + o.subtotal);
+  for (const [d, v] of byDay) byDay.set(d, Math.round(v));
   const first = addDays(to, -6) > from ? addDays(to, -6) : from;
   const daily = Array.from({ length: daysBetween(first, to) }, (_, i) => {
     const day = addDays(first, i);

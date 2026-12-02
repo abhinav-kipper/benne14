@@ -139,9 +139,11 @@ test('rent and salaries are entered once, and a day is told what it needs to tak
 });
 
 test('the Money API: owner PIN, bad input refused in words, retries saved once', async ({ request }) => {
-  expect((await request.get('/api/admin/money')).status()).toBe(401);
-  expect((await change(request, { quiet: today() }, {})).status()).toBe(401);
-  expect((await change(request, { quiet: today() }, { 'x-staff-pin': '2468' })).status()).toBe(401); // the staff PIN is not enough
+  // (from an address of their own: the owner-app tests beside these try wrong PINs on purpose, which locks theirs out)
+  const ip = { 'x-forwarded-for': '10.21.0.1' };
+  expect((await request.get('/api/admin/money', { headers: ip })).status()).toBe(401);
+  expect((await change(request, { quiet: today() }, ip)).status()).toBe(401);
+  expect((await change(request, { quiet: today() }, { ...ip, 'x-staff-pin': '2468' })).status()).toBe(401); // the staff PIN is not enough
   expect((await request.get('/api/admin/money?from=2026-13-01&to=x', { headers: H })).status()).toBe(400);
   expect((await request.get('/api/admin/money?from=2026-12-02&to=2026-12-01', { headers: H })).status()).toBe(400);
   const trip = {
