@@ -119,8 +119,8 @@ export function Offers(p: Ctx) {
                 {st.offer?.minOrder && (
                   // the bill on Orders includes GST; a code's minimum counts the dishes before it
                   <div className="was" data-testid="offer-min-note">
-                    Counts the dishes before GST. Bills on Orders include GST, so a bill a little over ₹
-                    {st.offer.minOrder} can still be under it.
+                    Counts the dishes and drinks before GST. Bills on Orders add GST, and packaging on takeaway, so a
+                    bill a little over ₹{st.offer.minOrder} can still be under it.
                   </div>
                 )}
                 <div className="figs">
