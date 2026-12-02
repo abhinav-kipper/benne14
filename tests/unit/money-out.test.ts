@@ -80,7 +80,7 @@ describe('a trip as the owner app sends it', () => {
     const bad = (patch: object, line?: object) =>
       'error' in
       cleanTrip({ ...ok, ...patch, ...(line ? { lines: [{ ...ok.lines[0], ...line }] } : {}) }, items, TODAY, 'now');
-    for (const p of [{ key: 'x' }, { key: 'BAD KEY!!' }, { day: '2026-12-11' }, { day: '2025-01-01' }, { day: 'soon' }])
+    for (const p of [{ key: 'x' }, { key: 'BAD KEY!!' }, { day: '2026-12-11' }, { day: '2025-12-09' }, { day: 'soon' }])
       expect(bad(p), JSON.stringify(p)).toBe(true);
     for (const p of [{ paidWith: 'cheque' }, { buyer: 'x'.repeat(25) }, { lines: [] }, { lines: 'butter' }])
       expect(bad(p), JSON.stringify(p)).toBe(true);
@@ -288,6 +288,7 @@ describe('which days the tab shows', () => {
     expect(rangeFor({ back: 1 }, today)).toEqual({ from: '2026-12-01', to: '2026-12-31' });
     expect(rangeFor({ back: 2 }, today)).toEqual({ from: '2026-11-01', to: '2026-11-30' });
     expect(rangeFor({ back: 12 }, today)).toEqual({ from: '2026-01-01', to: '2026-01-31' });
+    expect(rangeFor({ back: 13 }, today)).toEqual({ from: '2025-12-01', to: '2025-12-31' });
     expect(rangeFor({ back: 11 }, '2027-03-10')).toEqual({ from: '2026-04-01', to: '2026-04-30' });
     expect(rangeFor({ back: 1 }, '2028-03-10')).toEqual({ from: '2028-02-01', to: '2028-02-29' }); // a leap year
   });
@@ -297,6 +298,7 @@ describe('which days the tab shows', () => {
     expect(periodFor('2026-12-01', { back: 0 }, '2026-12-02')).toEqual({ back: 0 });
     expect(periodFor('2026-12-01', { week: true }, '2026-12-02')).toEqual({ week: true }); // Tue 1 Dec is in this week
     expect(periodFor('2026-11-28', { week: true }, '2026-12-02')).toEqual({ back: 1 });
-    expect(periodFor('2025-01-01', { back: 0 }, '2026-12-02')).toEqual({ back: 12 }); // no further than a year
+    expect(periodFor('2025-12-27', { back: 0 }, '2027-01-31')).toEqual({ back: 13 }); // a year and a month back still opens
+    expect(periodFor('2024-01-01', { back: 0 }, '2026-12-02')).toEqual({ back: 13 }); // never further than the tab goes
   });
 });

@@ -116,6 +116,7 @@ export const qtyLabel = (qty: number, unit: Unit) =>
 // ---- input from the owner app -------------------------------------------------------------------
 
 export const MAX_LINES = 30;
+export const MAX_DAYS_BACK = 365; // how far back a purchase can be dated: always within MAX_BACK months
 export const MAX_AMOUNT = 10_00_000; // one line; anything bigger is a typo
 const text = (v: unknown, max: number) =>
   typeof v === 'string' && v.trim() && v.trim().length <= max ? v.trim().replace(/\s+/g, ' ') : null;
@@ -134,7 +135,8 @@ export function cleanTrip(
 ): { spends: Spend[] } | { error: string } {
   const t = (b ?? {}) as Record<string, unknown>;
   if (typeof t.key !== 'string' || !/^[a-z0-9-]{8,40}$/.test(t.key)) return { error: 'Bad trip key' };
-  if (!isDay(t.day) || t.day > today || t.day < addDays(today, -400)) return { error: 'Pick a day up to today' };
+  if (!isDay(t.day) || t.day > today || t.day < addDays(today, -MAX_DAYS_BACK))
+    return { error: 'Pick a day up to today' };
   if (!oneOf(PAID_WITH, t.paidWith)) return { error: 'Say how it was paid' };
   const buyer = t.buyer == null || t.buyer === '' ? null : text(t.buyer, 24);
   if (t.buyer != null && t.buyer !== '' && !buyer) return { error: 'A name is up to 24 letters' };
@@ -410,7 +412,7 @@ export type Trip = ReturnType<typeof tripsOf>[number];
 
 // This week, or a month: `back` 0 is this month so far, 1 last month, 2 the one before, and so on.
 export type Period = { week: true } | { back: number };
-export const MAX_BACK = 12; // a year of months, as far as purchases are kept to be entered
+export const MAX_BACK = 13; // a year of months, as far as purchases are kept to be entered
 const monthOf = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
 export function rangeFor(p: Period, today: string) {
   if ('week' in p) {

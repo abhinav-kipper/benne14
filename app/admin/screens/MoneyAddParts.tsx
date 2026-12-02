@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { addDays } from '@/lib/orders';
 import {
   KIND_NAME,
+  MAX_DAYS_BACK,
   PAID_NAME,
   PAID_WITH,
   SPEND_KINDS,
@@ -88,8 +89,14 @@ export function PaidBy(p: {
             <input
               type="date"
               max={p.today}
+              min={addDays(p.today, -MAX_DAYS_BACK)}
               value={day}
-              onChange={(e) => e.target.value && e.target.value <= p.today && setDay(e.target.value)}
+              onChange={(e) =>
+                e.target.value &&
+                e.target.value <= p.today &&
+                e.target.value >= addDays(p.today, -MAX_DAYS_BACK) &&
+                setDay(e.target.value)
+              }
               // a tap on the field opens the calendar; where the browser has showPicker, ask it outright too
               onClick={(e) => {
                 try {

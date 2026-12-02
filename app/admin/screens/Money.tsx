@@ -2,7 +2,7 @@
 // Money: what came in, what went out, what the shop kept (lib/money.ts). Purchases are added from
 // the yellow button (MoneyAdd), rent, salaries and bills once (MoneyCosts). Styles: the .mn- rules
 // in admin.css.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { admin, ApiError, type MoneyReport } from '@/lib/client';
 import { MAX_BACK, periodFor, qtyLabel, rangeFor, type MoneySummary, type Period, type Trip } from '@/lib/money';
 import { istDay } from '@/lib/orders';
@@ -24,20 +24,24 @@ export function Money(p: Ctx) {
   const [quieted, setQuieted] = useState<string | null>(null); // a day just marked "nothing bought", to undo
   const [costs, setCosts] = useState(false);
   const { pin, onAuthError } = p;
-  const load = useCallback(
-    () =>
-      admin
-        .money(pin, from, to)
-        .then((r) => {
-          setD(r);
-          setErr(null);
-        })
-        .catch((e) => {
-          onAuthError(e);
-          setErr(e instanceof ApiError ? e.message : 'Could not load. Check the internet.');
-        }),
-    [pin, from, to, onAuthError],
-  );
+  // Only the latest request's answer is shown: tapping through months quickly must never leave an
+  // older month's figures under a newer month's name.
+  const asked = useRef(0);
+  const load = useCallback(() => {
+    const n = ++asked.current;
+    return admin
+      .money(pin, from, to)
+      .then((r) => {
+        if (n !== asked.current) return;
+        setD(r);
+        setErr(null);
+      })
+      .catch((e) => {
+        if (n !== asked.current) return;
+        onAuthError(e);
+        setErr(e instanceof ApiError ? e.message : 'Could not load. Check the internet.');
+      });
+  }, [pin, from, to, onAuthError]);
   useEffect(() => {
     load();
   }, [load]);
@@ -55,18 +59,13 @@ export function Money(p: Ctx) {
 
   const s = d?.summary;
   const back = 'back' in period ? period.back : -1;
-  const name =
-    back === -1
-      ? 'this week'
-      : back === 0
-        ? 'this month'
-        : back === 1
-          ? 'last month'
-          : `in ${dayLabel(from, { month: 'long' })}`;
+  // a month a year or more back carries its year, so it is never taken for this one
+  const monthName = dayLabel(from, back >= 12 ? { month: 'long', year: 'numeric' } : { month: 'long' });
+  const name = back === -1 ? 'this week' : back === 0 ? 'this month' : back === 1 ? 'last month' : `in ${monthName}`;
   const tabs: [string, string, Period][] = [
     ['week', 'This week', { week: true }],
     ['month', 'This month', { back: 0 }],
-    ['last', back > 1 ? dayLabel(from, { month: 'long' }) : 'Last month', { back: back > 1 ? back : 1 }],
+    ['last', back > 1 ? monthName : 'Last month', { back: back > 1 ? back : 1 }],
   ];
   const isOn = (t: Period) => ('week' in t ? back === -1 : back > 0 ? t.back > 0 : t.back === 0);
   return (
@@ -102,7 +101,10 @@ export function Money(p: Ctx) {
         {back > 0 && (
           <div className="mn-months">
             <button
-              onClick={() => setPeriod({ back: back + 1 })}
+              onClick={() => {
+                setPeriod({ back: back + 1 });
+                setSaved(null);
+              }}
               disabled={back >= MAX_BACK}
               aria-label="Earlier month"
               data-testid="money-earlier"
@@ -110,7 +112,14 @@ export function Money(p: Ctx) {
               ‹ Earlier
             </button>
             <b data-testid="money-month-name">{dayLabel(from, { month: 'long', year: 'numeric' })}</b>
-            <button onClick={() => setPeriod({ back: back - 1 })} aria-label="Later month" data-testid="money-later">
+            <button
+              onClick={() => {
+                setPeriod({ back: back - 1 });
+                setSaved(null);
+              }}
+              aria-label="Later month"
+              data-testid="money-later"
+            >
               Later ›
             </button>
           </div>
