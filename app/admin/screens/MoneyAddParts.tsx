@@ -90,7 +90,16 @@ export function PaidBy(p: {
               max={p.today}
               value={day}
               onChange={(e) => e.target.value && e.target.value <= p.today && setDay(e.target.value)}
+              // a tap on the field opens the calendar; where the browser has showPicker, ask it outright too
+              onClick={(e) => {
+                try {
+                  (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+                } catch {
+                  // already open, or not allowed here: the tap itself opens it
+                }
+              }}
               aria-label="Day it was bought"
+              data-testid="mn-pickday"
             />
           </label>
         </div>

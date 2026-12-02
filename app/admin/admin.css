@@ -2919,7 +2919,7 @@
   border: 1px solid #3a362e;
   border-radius: 999px;
   padding: 0 14px;
-  min-height: 36px;
+  min-height: 44px;
 }
 .adm .mn-periods button.on {
   background: var(--chalk);
@@ -3287,7 +3287,7 @@
 }
 .adm .mn-kinds button {
   border-radius: 999px;
-  min-height: 38px;
+  min-height: 44px;
 }
 .adm .mn-kinds button.on,
 .adm .mn-chips button.on,
@@ -3338,10 +3338,18 @@
   overflow: hidden;
 }
 .adm .mn-pickday input {
+  /* the phone's own date picker lies over the whole chip, unseen (as on Reports) */
   position: absolute;
   inset: 0;
-  opacity: 0;
   width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px; /* under 16px an iPhone zooms the page when the field is tapped */
+  z-index: 1;
 }
 .adm .mn-starters {
   margin-top: 12px;
@@ -3410,6 +3418,7 @@
 .adm .mn-step input,
 .adm .mn-step span {
   width: 80px;
+  height: 54px; /* the whole height of the stepper takes the tap */
   border: 0;
   outline: none;
   background: none;
@@ -3434,9 +3443,9 @@
 }
 .adm .mn-quick button {
   font: 600 14px var(--body);
-  min-width: 44px;
-  min-height: 36px;
-  padding: 0 10px;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 12px;
   border-radius: 999px;
   border: 0;
   background: var(--s2);

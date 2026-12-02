@@ -289,3 +289,32 @@ test('a saved purchase is corrected in place: the old one goes, the new one stay
   expect((await change(request, { hideItem: 'nosuch' })).status()).toBe(404);
   expect((await change(request, { hideItem: 'oil', on: 'yes' })).status()).toBe(400);
 });
+
+test('"Pick a day" opens the calendar wherever it is tapped, and the day picked is the one saved', async ({
+  page,
+  request,
+}) => {
+  await owner(page);
+  await page.getByTestId('money-add').click();
+  await page.getByTestId('mn-tile-oil').click();
+  const field = await page.getByTestId('mn-pickday').boundingBox();
+  const chip = await page.locator('label.mn-pickday').boundingBox();
+  // the phone's own date field lies over the whole chip (it was a sliver once, and taps missed it)
+  expect(field!.height).toBeGreaterThanOrEqual(chip!.height - 4);
+  expect(field!.width).toBeGreaterThanOrEqual(chip!.width - 4);
+  const at = await page.evaluate(({ x, y }) => (document.elementFromPoint(x, y) as HTMLElement)?.dataset.testid, {
+    x: chip!.x + chip!.width / 2,
+    y: chip!.y + chip!.height / 2,
+  });
+  expect(at).toBe('mn-pickday');
+  const day = new Date(Date.parse(today() + 'T00:00:00Z') - 3 * 864e5).toISOString().slice(0, 10);
+  await page.getByTestId('mn-pickday').fill(day);
+  await expect(page.locator('label.mn-pickday')).toHaveClass(/on/);
+  await page.getByTestId('mn-amount').fill('310');
+  await page.getByTestId('mn-save').click();
+  await expect(page.getByTestId('money-sheet')).toHaveCount(0);
+  const r = await (await request.get(`/api/admin/money?from=${day}&to=${day}`, { headers: H })).json();
+  const t = r.trips.find((x: { lines: { itemId: string }[] }) => x.lines[0].itemId === 'oil');
+  expect(t).toMatchObject({ day, total: 310 });
+  expect((await change(request, { removeTrip: t.key })).ok()).toBe(true);
+});
