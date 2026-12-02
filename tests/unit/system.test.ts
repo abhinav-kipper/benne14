@@ -115,6 +115,7 @@ describe('system page: what needs the owner’s eye', () => {
     expect(quiet('c150 LVS a0/0m o12')).toEqual([]); // on
     expect(quiet('c150 LV a0/0m o12')).toEqual([]); // only just opened
     expect(quiet('c150 lvs a0/0m o0', false)).toEqual([]); // after closing
+    expect(worthAPush(quiet('c150 LVs a0/0m o12')[0])).toBe(true); // nobody at the shop can see it is silent
     expect(soundOff('c? lvs a1/2m o3')).toBe(true);
     expect(soundOff(null)).toBe(false);
   });

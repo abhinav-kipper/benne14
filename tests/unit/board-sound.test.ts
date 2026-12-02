@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { collectable, news, rose } from '@/app/board/sound';
-import { words } from '@/app/board/voice';
+import { merge, words } from '@/app/board/voice';
 import type { Order } from '@/lib/orders';
 
 const o = (id: string, status: Order['status'], given: number[]) =>
@@ -56,5 +56,10 @@ describe('when the TV chimes', () => {
   });
   it('says the number the short way, the owner’s pick', () => {
     expect(words('23')).toBe('Order 23, ready.');
+  });
+  it('in a rush, calls waiting their turn merge: each number once, the newest three', () => {
+    expect(merge([], ['23'])).toEqual(['23']);
+    expect(merge(['23'], ['24', '23'])).toEqual(['24', '23']);
+    expect(merge(['21', '22', '23'], ['24', '25'])).toEqual(['23', '24', '25']);
   });
 });

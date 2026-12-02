@@ -102,8 +102,15 @@ export function makeVoice(c: AudioContext): Voice {
       if (v) u.voice = v;
       u.lang = v?.lang ?? 'en-IN';
       u.rate = 0.92;
-      u.onend = u.onerror = () => done();
-      setTimeout(done, 6000); // a voice that never says it finished does not hold the queue
+      // a voice that never says it finished is stopped, so nothing piles up to play late
+      const stuck = setTimeout(() => {
+        s.cancel();
+        done();
+      }, 6000);
+      u.onend = u.onerror = () => {
+        clearTimeout(stuck);
+        done();
+      };
       s.speak(u);
     });
   return {
@@ -113,26 +120,52 @@ export function makeVoice(c: AudioContext): Voice {
   };
 }
 
-// Has the box a voice of its own? Told to the owner app with the TV's health (app/board/awake.ts).
-export const hasSpeech = () =>
-  typeof window !== 'undefined' && !!window.speechSynthesis && window.speechSynthesis.getVoices().length > 0;
-
-// One queue for the whole page.
-let queue: Promise<void> = Promise.resolve();
-export function announce(c: AudioContext, v: Voice | null, whole: string[], part: boolean) {
-  queue = queue
-    .then(async () => {
-      // a whole order called out says all there is; a dish alone gets the soft note
-      if (!whole.length) return part ? softNote(c) : undefined;
-      await dingDong(c);
-      // three at once is a rush: the screen shows the rest
-      for (const t of whole.slice(0, 3)) {
-        if (!v) break;
-        await v.say(t);
-        await wait(GAP_MS);
-        await v.say(t);
-        await wait(700);
+// One queue for the whole page. A call waiting its turn is merged with the next, not queued behind
+// it: in a rush the TV calls the newest few numbers once, instead of working through a backlog and
+// calling numbers that were collected minutes ago. `still` says whether a number is still waiting.
+const MAX_WAITING = 3;
+// numbers waiting to be called, with new ones: each once, the newest few
+export const merge = (waiting: string[], fresh: string[]) =>
+  [...waiting.filter((t) => !fresh.includes(t)), ...fresh].slice(-MAX_WAITING);
+let waiting: string[] = [];
+let softWaiting = false;
+let busy = false;
+export function announce(
+  c: AudioContext,
+  v: Voice | null,
+  whole: string[],
+  part: boolean,
+  still: (token: string) => boolean = () => true,
+) {
+  waiting = merge(waiting, whole);
+  softWaiting = softWaiting || part;
+  if (busy) return;
+  busy = true;
+  void (async () => {
+    try {
+      while (waiting.length || softWaiting) {
+        const now = waiting.filter(still);
+        waiting = [];
+        const soft = softWaiting;
+        softWaiting = false;
+        // a whole order called out says all there is; a dish alone gets the soft note
+        if (!now.length) {
+          if (soft) await softNote(c);
+          continue;
+        }
+        await dingDong(c);
+        for (const t of now) {
+          if (!v || !still(t)) continue;
+          await v.say(t);
+          await wait(GAP_MS);
+          if (still(t)) await v.say(t);
+          await wait(700);
+        }
       }
-    })
-    .catch(() => {});
+    } catch {
+      // a sound that fails never stops the next one
+    } finally {
+      busy = false;
+    }
+  })();
 }

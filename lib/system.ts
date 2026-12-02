@@ -208,8 +208,9 @@ export const clip = (v: unknown, max: number): string =>
     .slice(0, max);
 
 // Which problems are worth waking the owner's phone for: anything that may be losing orders or
-// money now, and any shop screen gone silent. A stale version or test mode can wait for a look.
-export const worthAPush = (p: Problem) => p.level === 'bad' || p.key.startsWith('silent:');
+// money now, any shop screen gone silent, and a TV nobody has switched the sound on for (the shop
+// cannot see that it is silent). A stale version or test mode can wait for a look.
+export const worthAPush = (p: Problem) => p.level === 'bad' || p.key.startsWith('silent:') || p.key === 'board-quiet';
 
 export interface Alert {
   key: string;

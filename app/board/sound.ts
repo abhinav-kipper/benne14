@@ -67,9 +67,7 @@ export function useBoardSound(orders: Order[] | null): { on: boolean | null; qui
     // every kind of press a box might send: a key, a mouse or touch, a click made by a remote's cursor
     const kinds = ['keydown', 'pointerdown', 'mousedown', 'touchstart', 'click'] as const;
     for (const k of kinds) window.addEventListener(k, wake, true);
-    const late = setTimeout(() => setQuietLong(ctx.state !== 'running'), QUIET_WARN_MS);
     return () => {
-      clearTimeout(late);
       ctx.removeEventListener('statechange', sync);
       for (const k of kinds) window.removeEventListener(k, wake, true);
       audio.current = null;
@@ -77,16 +75,24 @@ export function useBoardSound(orders: Order[] | null): { on: boolean | null; qui
       ctx.close().catch(() => {});
     };
   }, []);
+  // off for ten minutes in a row, whether since the page opened or since the box cut it later
   useEffect(() => {
-    if (on) setQuietLong(false);
+    setQuietLong(false);
+    if (on !== false) return;
+    const t = setTimeout(() => setQuietLong(true), QUIET_WARN_MS);
+    return () => clearTimeout(t);
   }, [on]);
   const seen = useRef<Map<string, number> | null>(null);
+  const latest = useRef<Order[]>([]);
   useEffect(() => {
     if (!orders) return;
+    latest.current = orders;
     // not on the first load: what was already waiting when the TV started is not news
     if (seen.current && audio.current?.state === 'running') {
       const n = news(seen.current, orders);
-      if (n.whole.length || n.part) announce(audio.current, voice.current, n.whole, n.part);
+      // a number is called only while its order is still waiting to be collected
+      const still = (t: string) => latest.current.some((o) => o.token === t && collectable([o]).size > 0);
+      if (n.whole.length || n.part) announce(audio.current, voice.current, n.whole, n.part, still);
     }
     seen.current = collectable(orders);
   }, [orders]);
