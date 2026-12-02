@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DiscountCode, DiscountRule } from '@/lib/discounts';
 import { BASE_CATALOG, isDeal, mergeCatalog } from '@/lib/menu';
-import { asRule, offerWords, openOffer, pickRule, priceWithOffers, ruleOf } from '@/lib/offer';
+import { asRule, cheerWords, offerWords, openOffer, pickRule, priceWithOffers, ruleOf } from '@/lib/offer';
 import { billFor, hasDeal, priceOrder, type CartLine } from '@/lib/pricing';
 
 const rule = (o: Partial<DiscountRule> = {}): DiscountRule => ({
@@ -149,7 +149,8 @@ describe('the words on the offer’s card', () => {
     expect(w.at).toBeLessThan(1);
   });
   it('a flat offer, reached', () => {
-    expect(offerWords(258, OPEN)).toMatchObject({ short: 0, off: 30, won: true, amt: '₹30 off', at: 1, bar: '' });
+    expect(offerWords(258, OPEN)).toMatchObject({ short: 0, off: 30, won: true, amt: '₹30 off', at: 1 });
+    expect(offerWords(258, OPEN).bar).toBe('₹30 off is on your bill'); // the menu's bar, once reached
     expect(offerWords(258, OPEN).txt).toBe('is off your bill. Nicely done.');
   });
   it('a percentage offer: the coupon says the percent, the headline the real rupees', () => {
@@ -162,6 +163,16 @@ describe('the words on the offer’s card', () => {
     });
     expect(offerWords(320, pct)).toMatchObject({ won: true, off: 32, coupon: '10%', amt: '₹32 off' });
     expect(offerWords(900, pct)).toMatchObject({ won: true, off: 40, amt: '₹40 off' }); // the cap
+  });
+  it('the popup on reaching the offer says it is on the bill, and why', () => {
+    expect(cheerWords(OPEN, 30)).toEqual({
+      head: '₹30 off',
+      sub: 'applied to your dishes',
+      why: 'Your order is over ₹250, so it is already on your bill.',
+    });
+    const pct = rule({ kind: 'percent', value: 10, minOrder: null });
+    expect(cheerWords(pct, 21).head).toBe('₹21 off'); // the rupees, not the percent
+    expect(cheerWords(pct, 21).why).toBe('Today’s offer is already on your bill.');
   });
   it('an offer with no minimum is simply reached', () => {
     const always = rule({ kind: 'percent', value: 10, minOrder: null });

@@ -12,7 +12,7 @@ export function MenuScreen(p: {
   setQty: (uid: string, q: number) => void;
   count: number;
   total: number;
-  nudge?: string; // the open offer in a line, while the order is short of it
+  nudge?: string; // the open offer in a line: how much more to add, then that it is on the bill
   onCart: () => void;
   testMode: boolean;
   onStartOver: () => void; // back to the start screen with nothing chosen

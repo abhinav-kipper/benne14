@@ -41,7 +41,7 @@ export function Count({ to, fmt, live = true }: { to: number; fmt: (n: number) =
 
 // A small burst from the coupon: enough to say "you did it", gone in a second.
 const BITS = ['#f5c542', '#e8553a', '#3e7c51', '#1c1a15', '#ffffff', '#ff8fa3'];
-function party(from: HTMLElement) {
+export function party(from: HTMLElement) {
   if (calm()) return;
   const r = from.getBoundingClientRect();
   const k = r.width / (from.offsetWidth || r.width); // the kiosk is drawn scaled: the burst is too

@@ -26,6 +26,7 @@ import { Cart } from './screens/Cart';
 import { Done } from './screens/Done';
 import { Home } from './screens/Home';
 import { Idle } from './screens/Idle';
+import { OfferCheer, useOfferCheer } from './screens/OfferCheer';
 import { ItemSheet } from './screens/ItemSheet';
 import { MenuScreen } from './screens/Menu';
 import { Pay } from './screens/Pay';
@@ -146,6 +147,20 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
     [lines, catalog, code, offer, type],
   );
   const priced = deal?.priced ?? null;
+  // The order just reached the open offer: a popup says it is on the bill (screens/OfferCheer.tsx).
+  // (closed for good, not hidden, when "Start over?" or "Still there?" comes up over it)
+  const [cheer, endCheer] = useOfferCheer(
+    deal?.from === 'open',
+    () =>
+      deal && (screen === 'menu' || screen === 'cart')
+        ? {
+            off: deal.priced.savings,
+            was: priceWithOffers(lines, catalog, null, null, type).priced.total,
+            now: deal.priced.total,
+          }
+        : null,
+    asking || idle,
+  );
   const count = priced?.itemCount ?? 0;
   // The stamp card (only while the owner has it on): this number's card, and the free dish the
   // order will carry if the card has earned it. The server decides; this is what it will do.
@@ -393,6 +408,7 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
             }}
           />
         )}
+        {cheer && offer && !closed && <OfferCheer cheer={cheer} offer={offer} onClose={endCheer} />}
         {asking && !idle && (
           <div className="k-idle" data-testid="start-over-ask">
             <div className="box">
