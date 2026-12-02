@@ -106,7 +106,13 @@ jobs:
           - name: payments, a bad day, a whole day, a rush
             projects: gateway instacollect badday day load
     steps:
+      # The image has no git, and the build reads the commit and the committed files from it (the
+      # shop screens' own version, lib/version.ts). One small package; the browsers stay in the image.
+      - name: Git, for the build's version
+        run: command -v git || (apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates)
       - uses: actions/checkout@v4
+      - name: Trust the checkout (the image runs as root, the files belong to the runner)
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -134,8 +140,6 @@ jobs:
       - run: npm run e2e -- $(for p in ${{ matrix.projects }}; do printf -- '--project=%s ' "$p"; done)
         env:
           CI: '1'
-          # the build's version, as on Vercel: the commit, whether or not the image has git
-          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
       - name: Keep the report and traces when something fails
         if: failure()
         uses: actions/upload-artifact@v4
