@@ -122,7 +122,7 @@ export function CodeSheet(p: Ctx & { code: DiscountCode | null; close: () => voi
           <div className="was">Taken off the item total, before GST.</div>
         </div>
         <div className="field">
-          <label htmlFor="dc-min">Minimum order{kind === 'flat' ? '' : ' (optional)'}</label>
+          <label htmlFor="dc-min">Minimum order, dishes before GST{kind === 'flat' ? '' : ' (optional)'}</label>
           <div className="money">
             <span>₹</span>
             <input

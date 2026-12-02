@@ -116,6 +116,13 @@ export function Offers(p: Ctx) {
             {st && st.used > 0 && (
               <div className="cstat" data-testid="code-stats">
                 {st.offer && <Say h={offerLine(st.offer)} id="offer-line" />}
+                {st.offer?.minOrder && (
+                  // the bill on Orders includes GST; a code's minimum counts the dishes before it
+                  <div className="was" data-testid="offer-min-note">
+                    Counts the dishes and drinks before GST. Bills on Orders add GST, and packaging on takeaway, so a
+                    bill a little over ₹{st.offer.minOrder} can still be under it.
+                  </div>
+                )}
                 <div className="figs">
                   <div>
                     <b>{st.used}</b>
@@ -161,6 +168,7 @@ export function Offers(p: Ctx) {
                       {/* the open offer: on the kiosk's order screen, applied without typing */}
                       {c.auto ? 'On the kiosk · ' : ''}
                       {describeCode(c)}
+                      {c.minOrder ? ' of dishes, before GST' : ''}
                       {c.expiresOn
                         ? ` · ${expired ? 'ended' : 'until'} ${dayLabel(c.expiresOn, { day: 'numeric', month: 'short' })}`
                         : ''}
