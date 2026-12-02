@@ -79,6 +79,7 @@ export function MoneyAdd(
   // anything changed after a failed save is a new purchase with a new key.
   const key = useRef(newKey().toLowerCase());
   const sent = useRef<string | null>(null);
+  const tried = useRef<string[]>([]); // keys sent before from this sheet: a changed retry replaces them
 
   const open = (t: Tile) => {
     const units = unitsFor(t.unit);
@@ -120,8 +121,12 @@ export function MoneyAdd(
     const sig = JSON.stringify(trip);
     if (sent.current !== null && sent.current !== sig) key.current = newKey().toLowerCase();
     sent.current = sig;
+    if (!tried.current.includes(key.current)) tried.current.push(key.current);
+    // anything this one takes the place of: the purchase being corrected, and earlier tries of this
+    // one whose reply was lost (saved after all, or not: either way only this one stays)
+    const replaces = [...(ed ? [ed.key] : []), ...tried.current.filter((k) => k !== key.current)].slice(-5);
     const ok = await call(
-      { trip: { key: key.current, ...trip }, ...(ed ? { replaces: ed.key } : {}) },
+      { trip: { key: key.current, ...trip }, ...(replaces.length ? { replaces } : {}) },
       'Not saved: no internet. Try again.',
     );
     if (!ok) return;

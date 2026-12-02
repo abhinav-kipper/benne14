@@ -86,17 +86,21 @@ export async function POST(req: Request) {
     if (b.trip !== undefined) {
       // (any item, those taken off the list too: a correction may carry one bought before it was)
       const items = allItems(await store.listSpendItems(), true);
-      const r = cleanTrip(b.trip, items, today, new Date().toISOString());
+      // (a correction may keep a line in a unit the item no longer uses)
+      const r = cleanTrip(b.trip, items, today, new Date().toISOString(), b.replaces !== undefined);
       if ('error' in r) return json({ error: r.error }, 400);
-      // { trip, replaces: key }: a purchase corrected. The new one is saved first, then the old one
-      // taken out, so a failure in between leaves both to see (and delete), never neither.
-      if (b.replaces !== undefined && (typeof b.replaces !== 'string' || !/^[a-z0-9-]{8,40}$/.test(b.replaces)))
+      // { trip, replaces: key or keys }: a purchase corrected, or a retry changed after a lost reply.
+      // The new one is saved first, then the old ones taken out, so a failure in between leaves both
+      // to see (and delete), never neither.
+      const old: unknown[] = b.replaces === undefined ? [] : Array.isArray(b.replaces) ? b.replaces : [b.replaces];
+      if (old.length > 5 || !old.every((k) => typeof k === 'string' && /^[a-z0-9-]{8,40}$/.test(k)))
         return json({ error: 'Bad purchase' }, 400);
       await store.addTrip(r.spends);
-      if (typeof b.replaces === 'string' && b.replaces !== r.spends[0].trip)
-        await store.removeTrip(b.replaces).catch((e: { status?: number }) => {
-          if (e?.status !== 404) throw e; // already gone: a retry of the same correction
-        });
+      for (const k of old as string[])
+        if (k !== r.spends[0].trip)
+          await store.removeTrip(k).catch((e: { status?: number }) => {
+            if (e?.status !== 404) throw e; // already gone: a retry of the same correction
+          });
       return json({ saved: r.spends.length, total: r.spends.reduce((a, s) => a + s.amount, 0) });
     }
     if (b.removeTrip !== undefined) {
@@ -124,13 +128,7 @@ export async function POST(req: Request) {
       if (!it) return json({ error: 'No such item' }, 404);
       if (b.on !== undefined && typeof b.on !== 'boolean') return json({ error: 'on must be true or false' }, 400);
       const hide = b.on !== false;
-      await store.saveSpendItem({
-        id: it.id,
-        name: it.name,
-        kind: it.kind,
-        unit: it.unit,
-        ...(hide ? { hidden: true } : {}),
-      });
+      await store.saveSpendItem({ id: it.id, name: it.name, kind: it.kind, unit: it.unit, hidden: hide });
       return json({ hidden: hide });
     }
     if (b.cost !== undefined) {

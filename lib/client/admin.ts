@@ -209,7 +209,7 @@ export type MoneyChange =
         buyer: string | null;
         lines: { itemId: string; qty: number | null; unit: Unit | null; amount: number }[];
       };
-      replaces?: string; // a saved purchase this one corrects
+      replaces?: string | string[]; // saved purchases this one corrects or retries
     }
   | { removeTrip: string }
   | { item: { id?: string; name: string; kind: SpendKind; unit: Unit | null } }

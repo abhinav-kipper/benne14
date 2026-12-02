@@ -152,7 +152,11 @@ export function Bin({
     <button
       className={`mn-bin ${armed ? 'sure' : ''}`}
       disabled={disabled}
-      onClick={() => (armed ? onConfirm() : setArmed(true))}
+      onClick={() => {
+        if (!armed) return setArmed(true);
+        setArmed(false); // one confirm, one delete: a quick second tap starts over
+        onConfirm();
+      }}
       data-testid={testid}
     >
       <svg

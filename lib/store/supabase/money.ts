@@ -104,7 +104,14 @@ export async function listSpendItems(db: Db): Promise<SpendItem[]> {
 export async function saveSpendItem(db: Db, i: SpendItem) {
   const { error } = await db
     .from('spend_items')
-    .upsert({ id: i.id, name: i.name, kind: i.kind, unit: i.unit, hidden: !!i.hidden });
+    // `hidden` only when it is said (before 0022 there is no such column, and a new item needs none)
+    .upsert({
+      id: i.id,
+      name: i.name,
+      kind: i.kind,
+      unit: i.unit,
+      ...(i.hidden !== undefined ? { hidden: i.hidden } : {}),
+    });
   if (error?.code === '42703' || error?.code === '23514' || error?.code === 'PGRST204')
     throw new StoreError('Changing this needs database update 0022_money_items. Run it in Supabase first.', 503);
   check(error);

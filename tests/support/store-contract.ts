@@ -665,6 +665,16 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
         { id: 'i-paneer01', name: 'Paneer', kind: 'food', unit: 'kg', hidden: true },
         { id: 'butter', name: 'Amul butter', kind: 'food', unit: 'kg' },
       ]);
+      // a rename leaves it taken off; only `hidden: false` puts it back
+      await s.saveSpendItem({ id: 'i-paneer01', name: 'Paneer (fresh)', kind: 'food', unit: 'kg' });
+      expect((await s.listSpendItems())[0]).toMatchObject({ name: 'Paneer (fresh)', hidden: true });
+      await s.saveSpendItem({ id: 'i-paneer01', name: 'Paneer (fresh)', kind: 'food', unit: 'kg', hidden: false });
+      expect((await s.listSpendItems())[0]).toEqual({
+        id: 'i-paneer01',
+        name: 'Paneer (fresh)',
+        kind: 'food',
+        unit: 'kg',
+      });
       const rent = { id: 'm-rent0001', name: 'Rent', kind: 'rent' as const, amount: 32000, varies: false };
       await s.saveMonthlyCost(rent);
       await s.saveMonthlyCost({ ...rent, amount: 33000 });

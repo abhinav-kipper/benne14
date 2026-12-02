@@ -31,7 +31,7 @@ export interface SpendItem {
   kind: SpendKind;
   unit: Unit | null; // how it is counted; null = just an amount (a bag of vegetables)
   custom?: boolean;
-  hidden?: boolean; // taken off the list (migration 0022); past purchases keep it
+  hidden?: boolean; // taken off the list (migration 0022); past purchases keep it. false = put back
 }
 export const DEFAULT_ITEMS: SpendItem[] = [
   { id: 'butter', name: 'Butter', kind: 'food', unit: 'kg' },
@@ -130,6 +130,7 @@ export function cleanTrip(
   items: SpendItem[],
   today: string,
   at: string,
+  anyUnit = false, // a correction: a line may keep a unit the item has since stopped using
 ): { spends: Spend[] } | { error: string } {
   const t = (b ?? {}) as Record<string, unknown>;
   if (typeof t.key !== 'string' || !/^[a-z0-9-]{8,40}$/.test(t.key)) return { error: 'Bad trip key' };
@@ -149,7 +150,7 @@ export function cleanTrip(
     let qty: number | null = null;
     let unit: Unit | null = null;
     if (l.qty != null) {
-      if (!isQty(l.qty) || !oneOf(UNITS, l.unit) || !unitsFor(item.unit).includes(l.unit))
+      if (!isQty(l.qty) || !oneOf(UNITS, l.unit) || (!anyUnit && !unitsFor(item.unit).includes(l.unit)))
         return { error: `${item.name}: check how much` };
       qty = l.qty;
       unit = l.unit;
