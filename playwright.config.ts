@@ -40,7 +40,7 @@ export default defineConfig({
       use: { baseURL: 'http://localhost:3102' },
     },
     // Owner dashboard: changes prices and sold-out state, so it gets a server of its own.
-    { name: 'admin', testMatch: 'admin.spec.ts', use: { baseURL: 'http://localhost:3103' } },
+    { name: 'admin', testMatch: /\/(admin|money)\.spec\.ts$/, use: { baseURL: 'http://localhost:3103' } },
     // SPARE mode, not what the shop runs: UPI through Easebuzz's payment page. A server with
     // PAYMENTS=easebuzz, talking to a stand-in Easebuzz. Kept green so the spare stays usable.
     { name: 'gateway', testMatch: 'gateway.spec.ts', use: { baseURL: 'http://localhost:3104' } },

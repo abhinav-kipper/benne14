@@ -27,7 +27,7 @@ import { DEFAULT_SETTINGS, type Customer, type DiscountCode, type KioskSettings 
 import { optionKey, type CustomItem, type ExtrasLayout, type Overrides, type SectionsLayout } from '../menu';
 import type { LayoutPatch, MenuEdit } from './index';
 import { StoreError } from './error';
-import { MemorySystem } from './memory-system';
+import { MemoryMoney } from './memory-money';
 import { MIGRATIONS } from '../migrations';
 import type { DbStats } from '../tech';
 
@@ -41,7 +41,7 @@ interface ItemRow {
 export { StoreError } from './error';
 export { MAX_DEVICES, MAX_ERRORS, MAX_SUBS, MAX_TIMINGS, sortAlerts } from './memory-system';
 
-export class MemoryStore extends MemorySystem {
+export class MemoryStore extends MemoryMoney {
   readonly kind = 'memory' as const;
   private orders = new Map<string, Order>();
   private byKey = new Map<string, string>();
@@ -398,6 +398,7 @@ export class MemoryStore extends MemorySystem {
   } // nothing to migrate in memory
 
   reset() {
+    this.resetMoney();
     this.orders.clear();
     this.byKey.clear();
     this.counters.clear();

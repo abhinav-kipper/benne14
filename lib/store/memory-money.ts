@@ -1,0 +1,63 @@
+// The in-memory store's money half: purchases, the owner's own items, monthly costs and the days
+// nothing was bought (owner app → Money, lib/money.ts). MemoryStore (./memory.ts) extends this.
+import type { MonthlyCost, Spend, SpendItem } from '../money';
+import { StoreError } from './error';
+import { MemorySystem } from './memory-system';
+
+export class MemoryMoney extends MemorySystem {
+  private spends: Spend[] = [];
+  private spendItems = new Map<string, SpendItem>();
+  private costs = new Map<string, MonthlyCost>();
+  private quiet = new Set<string>();
+
+  async listSpends(fromDay: string, toDay: string) {
+    return this.spends
+      .filter((s) => s.day >= fromDay && s.day <= toDay)
+      .sort((a, b) => a.day.localeCompare(b.day) || a.at.localeCompare(b.at) || a.line - b.line)
+      .map((s) => ({ ...s }));
+  }
+  async addTrip(lines: Spend[]) {
+    if (!lines.length || this.spends.some((s) => s.trip === lines[0].trip)) return; // a retry of a saved trip
+    this.spends.push(...lines.map((s) => ({ ...s })));
+  }
+  async removeTrip(trip: string) {
+    const before = this.spends.length;
+    this.spends = this.spends.filter((s) => s.trip !== trip);
+    if (before === this.spends.length) throw new StoreError('No such purchase', 404);
+  }
+  async listSpendItems() {
+    return [...this.spendItems.values()].map((i) => ({ ...i }));
+  }
+  async saveSpendItem(i: SpendItem) {
+    const hidden = i.hidden ?? this.spendItems.get(i.id)?.hidden; // like the database: left as it was unless said
+    this.spendItems.set(i.id, {
+      id: i.id,
+      name: i.name,
+      kind: i.kind,
+      unit: i.unit,
+      ...(hidden ? { hidden: true } : {}),
+    });
+  }
+  async listMonthlyCosts() {
+    return [...this.costs.values()].map((c) => ({ ...c }));
+  }
+  async saveMonthlyCost(c: MonthlyCost) {
+    this.costs.set(c.id, { ...c });
+  }
+  async removeMonthlyCost(id: string) {
+    if (!this.costs.delete(id)) throw new StoreError('No such monthly cost', 404);
+  }
+  async listQuietDays(fromDay: string, toDay: string) {
+    return [...this.quiet].filter((d) => d >= fromDay && d <= toDay).sort();
+  }
+  async setQuietDay(day: string, on: boolean) {
+    if (on) this.quiet.add(day);
+    else this.quiet.delete(day);
+  }
+  protected resetMoney() {
+    this.spends = [];
+    this.spendItems.clear();
+    this.costs.clear();
+    this.quiet.clear();
+  }
+}

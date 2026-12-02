@@ -48,6 +48,10 @@ describe.skipIf(!URL_)('Supabase store on a real database', () => {
       'push_subs?endpoint=not.is.null',
       'alerts?key=not.is.null',
       'app_keys?name=not.is.null',
+      'spends?trip=not.is.null',
+      'spend_items?id=not.is.null',
+      'monthly_costs?id=not.is.null',
+      'spend_quiet_days?day=not.is.null',
       'offer_consents?phone=not.is.null',
     ]) {
       const r = await rest(t, 'service_role', { method: 'DELETE' });

@@ -3,7 +3,7 @@
 // Import from '@/lib/client'; the files beside this one are how it is organised inside.
 export { ApiError } from './http';
 export { api, newKey, type GatewayView } from './api';
-export { admin, type Report, type SystemReport } from './admin';
+export { admin, type MoneyReport, type Report, type SystemReport } from './admin';
 export { usePoll, useLiveOrders, useTodayOrders, useCollected, useOrder, useOrderState, useFreshIds } from './poll';
 export {
   useAutoReload,

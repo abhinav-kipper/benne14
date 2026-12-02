@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MIGRATIONS } from '@/lib/migrations';
 import { financialYear, invoiceNumber, type PlaceOrderInput } from '@/lib/orders';
 import { priceOrder } from '@/lib/pricing';
+import type { Spend } from '@/lib/money';
 import type { Store } from '@/lib/store';
 
 const priced = priceOrder([
@@ -620,6 +621,72 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
 
     it('knows which migrations have run', async () => {
       expect([...(await s.appliedMigrations())].sort()).toEqual(MIGRATIONS);
+    });
+
+    it('keeps purchases: a trip saved whole and once, listed by day, removed whole', async () => {
+      const line = (trip: string, n: number, day: string, amount: number): Spend => ({
+        trip,
+        line: n,
+        day,
+        itemId: n ? 'milk' : 'butter',
+        name: n ? 'Milk' : 'Butter',
+        kind: 'food',
+        qty: n ? 20 : 2.5,
+        unit: n ? 'litre' : 'kg',
+        amount,
+        paidWith: 'upi',
+        buyer: n ? null : 'Ravi',
+        at: '2026-12-01T04:00:00.000Z',
+      });
+      const trip = [line('trip-aaaa1111', 0, '2026-12-01', 1400), line('trip-aaaa1111', 1, '2026-12-01', 1140)];
+      await s.addTrip(trip);
+      await s.addTrip([line('trip-aaaa1111', 0, '2026-12-01', 9999)]); // a retry of the same trip changes nothing
+      // nor does the same key with more lines: it is refused whole, never mixed into the saved trip
+      await s.addTrip([...trip.map((x) => ({ ...x, amount: 1 })), line('trip-aaaa1111', 2, '2026-12-01', 50)]);
+      await s.addTrip([line('trip-bbbb2222', 0, '2026-11-20', 500)]);
+      expect(await s.listSpends('2026-12-01', '2026-12-01')).toEqual(trip);
+      expect((await s.listSpends('2026-11-01', '2026-12-31')).map((x) => x.trip)).toEqual([
+        'trip-bbbb2222',
+        'trip-aaaa1111',
+        'trip-aaaa1111',
+      ]);
+      await s.removeTrip('trip-aaaa1111');
+      expect(await s.listSpends('2026-12-01', '2026-12-01')).toEqual([]);
+      await expect(s.removeTrip('trip-aaaa1111')).rejects.toMatchObject({ status: 404 });
+    });
+
+    it('keeps the owner’s own items, monthly costs and the days nothing was bought', async () => {
+      await s.saveSpendItem({ id: 'i-paneer01', name: 'Paneer', kind: 'food', unit: 'kg' });
+      expect(await s.listSpendItems()).toEqual([{ id: 'i-paneer01', name: 'Paneer', kind: 'food', unit: 'kg' }]);
+      // a change to an item that comes with the app, and one taken off the list
+      await s.saveSpendItem({ id: 'butter', name: 'Amul butter', kind: 'food', unit: 'kg' });
+      await s.saveSpendItem({ id: 'i-paneer01', name: 'Paneer', kind: 'food', unit: 'kg', hidden: true });
+      expect(await s.listSpendItems()).toEqual([
+        { id: 'i-paneer01', name: 'Paneer', kind: 'food', unit: 'kg', hidden: true },
+        { id: 'butter', name: 'Amul butter', kind: 'food', unit: 'kg' },
+      ]);
+      // a rename leaves it taken off; only `hidden: false` puts it back
+      await s.saveSpendItem({ id: 'i-paneer01', name: 'Paneer (fresh)', kind: 'food', unit: 'kg' });
+      expect((await s.listSpendItems())[0]).toMatchObject({ name: 'Paneer (fresh)', hidden: true });
+      await s.saveSpendItem({ id: 'i-paneer01', name: 'Paneer (fresh)', kind: 'food', unit: 'kg', hidden: false });
+      expect((await s.listSpendItems())[0]).toEqual({
+        id: 'i-paneer01',
+        name: 'Paneer (fresh)',
+        kind: 'food',
+        unit: 'kg',
+      });
+      const rent = { id: 'm-rent0001', name: 'Rent', kind: 'rent' as const, amount: 32000, varies: false };
+      await s.saveMonthlyCost(rent);
+      await s.saveMonthlyCost({ ...rent, amount: 33000 });
+      expect(await s.listMonthlyCosts()).toEqual([{ ...rent, amount: 33000 }]);
+      await s.removeMonthlyCost(rent.id);
+      expect(await s.listMonthlyCosts()).toEqual([]);
+      await expect(s.removeMonthlyCost(rent.id)).rejects.toMatchObject({ status: 404 });
+      await s.setQuietDay('2026-11-26', true);
+      await s.setQuietDay('2026-11-26', true);
+      await s.setQuietDay('2026-11-27', true);
+      await s.setQuietDay('2026-11-27', false);
+      expect(await s.listQuietDays('2026-11-01', '2026-11-30')).toEqual(['2026-11-26']);
     });
   });
 }
