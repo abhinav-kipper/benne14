@@ -279,6 +279,7 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
             onCodeRemove={() => setCode(null)}
             priced={shown!}
             claimed={claimed}
+            charged={priced.total}
             onClaim={() => setClaimed(true)}
             offer={offer}
             from={deal!.from}

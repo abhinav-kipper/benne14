@@ -37,6 +37,7 @@ export function Cart(p: {
   // The open offer, if there is one today; which rule gave this order's discount; the item total before it.
   offer: DiscountRule | null;
   claimed: boolean; // the open offer has been tapped on (until then `priced` is the order without it)
+  charged: number; // what the order will be charged, offer or not: the stamp card's minimum is judged on this
   onClaim: () => void;
   from: 'typed' | 'open' | null;
   gross: number;
@@ -252,7 +253,9 @@ export function Cart(p: {
                 </span>
               ) : p.code && p.from === 'open' ? (
                 <span className="warn" data-testid="code-less">
-                  {p.code.code} takes off less than the offer already on your bill.
+                  {p.claimed
+                    ? `${p.code.code} takes off less than the offer already on your bill.`
+                    : `${p.code.code} takes off less than the offer above. Tap it to apply it.`}
                 </span>
               ) : codeErr ? (
                 <span className="warn" data-testid="code-error">
@@ -305,7 +308,7 @@ export function Cart(p: {
             offers={p.offers}
             setOffers={p.setOffers}
             card={p.stampCard}
-            total={p.priced.total}
+            total={p.charged}
             free={p.free}
             bad={badPhone}
           />

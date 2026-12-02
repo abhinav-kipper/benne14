@@ -292,12 +292,18 @@ test('a typed code that takes more off wins and the card hides; one that takes l
   const tea = Number((await trail.locator('.ot-pick small').first().innerText()).replace(/\D/g, ''));
   await trail.locator('.ot-pick').first().click();
   await expect(trail).toHaveAttribute('data-won', 'true');
-  await page.getByTestId('offer-claim').click();
   const gross = DOSA + tea;
   // the code box is still there: a typed code may do better than the offer
   await page.getByTestId('code-input').fill('SMALL5');
   await page.getByTestId('code-apply').click();
-  await expect(page.getByTestId('code-less')).toContainText('SMALL5 takes off less than the offer');
+  // a smaller code points at the offer while it is not yet tapped on
+  await expect(page.getByTestId('code-less')).toHaveText(
+    'SMALL5 takes off less than the offer above. Tap it to apply it.',
+  );
+  await page.getByTestId('offer-claim').click();
+  await expect(page.getByTestId('code-less')).toContainText(
+    'SMALL5 takes off less than the offer already on your bill',
+  );
   await expect(page.getByTestId('discount-row')).toContainText('Offer OPEN30');
   await expect(shownTotal(page)).toHaveText(`₹${total(gross - 30)}`);
   await page.getByTestId('code-input').fill('BIG50');
