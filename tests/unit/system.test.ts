@@ -5,6 +5,7 @@ import {
   isDeviceId,
   isOnline,
   problems,
+  soundOff,
   UPI_DOWN,
   UPI_UP,
   upiState,
@@ -103,6 +104,19 @@ describe('system page: what needs the owner’s eye', () => {
   it('two kiosks: one still answering means the kiosk is not down', () => {
     const two = [dev('kiosk', 30), dev('kiosk', 0, { id: 'kiosk00000002' }), dev('kitchen', 0), dev('board', 0)];
     expect(problems(input({ devices: two }))).toEqual([]);
+  });
+
+  it('says when the TV’s sound is still off ten minutes after it opened, while the shop is open', () => {
+    const quiet = (screen: string, open = true) =>
+      problems(input({ open, devices: [dev('kiosk', 0), dev('kitchen', 0), dev('board', 0, { screen })] }));
+    expect(quiet('c150 LVs a0/0m o12')).toEqual([
+      expect.objectContaining({ key: 'board-quiet', level: 'warn', text: 'The TV board’s sound is off' }),
+    ]);
+    expect(quiet('c150 LVS a0/0m o12')).toEqual([]); // on
+    expect(quiet('c150 LV a0/0m o12')).toEqual([]); // only just opened
+    expect(quiet('c150 lvs a0/0m o0', false)).toEqual([]); // after closing
+    expect(soundOff('c? lvs a1/2m o3')).toBe(true);
+    expect(soundOff(null)).toBe(false);
   });
 
   it('flags a screen stuck on an old version, but not one that has only just connected', () => {

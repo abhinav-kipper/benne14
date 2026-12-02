@@ -88,6 +88,9 @@ export function upiState(log: Pick<ErrorEntry, 'at' | 'message' | 'source'>[]): 
 }
 const UPI_DOWN_MS = 10 * 60_000; // the kiosk offers UPI again a minute after a failure; this outlasts a few tries
 
+// The TV's health code says its sound is still off (app/board/awake.ts).
+export const soundOff = (screen: string | null) => !!screen && /^c\S+ [Ll][Vv]s /.test(screen);
+
 // Everything that needs the owner's eye, worst first.
 export function problems(s: SystemInput): Problem[] {
   const out: Problem[] = [];
@@ -112,6 +115,14 @@ export function problems(s: SystemInput): Problem[] {
               : 'Customers cannot see their number. Check the TV and its Wi-Fi.',
       });
     }
+    // the TV's sound still off ten minutes after it opened (app/board/awake.ts boardCode: a small s)
+    if (kind === 'board' && s.open && live.some((d) => soundOff(d.screen)))
+      out.push({
+        key: 'board-quiet',
+        level: 'warn',
+        text: 'The TV board’s sound is off',
+        hint: 'Click once on the TV board with its mouse. Customers are not hearing their number called.',
+      });
     // on a version from before the last update, ten minutes after it should have reloaded itself
     const want = s.screensBuild ?? s.build;
     const stale = live.filter((d) => d.build && d.build !== want && s.now - Date.parse(d.firstSeen) > 10 * 60_000);

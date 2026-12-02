@@ -217,7 +217,7 @@ test('TV board keeps itself awake with a silent video, and says how it is doing 
   // (the code is worked out every five seconds; the TV says "I'm here" every thirty, and at once when asked)
   await page.waitForTimeout(6000);
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect.poll(() => beats.some((b) => /^c\d+ [Ll]V a0\/0m o0$/.test(b)), { timeout: 40_000 }).toBe(true);
+  await expect.poll(() => beats.some((b) => /^c\d+ [Ll]V[Ss]? a0\/0m o0$/.test(b)), { timeout: 40_000 }).toBe(true);
 });
 
 test('TV board shows every ready order, however many', async ({ page, request }) => {

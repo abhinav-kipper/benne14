@@ -15,14 +15,16 @@ export interface BoardHealth {
   away: number; // times the page stopped for a minute or more (covered, frozen, asleep, reloaded by its shell)
   awayMs: number; // how long, added up
   offline: number; // times the browser said the network was gone
+  sound?: '' | 'S' | 's'; // S: sound is on; s: still off ten minutes after the page opened; '': neither yet
 }
 
 // The code sent as the TV's "showing" field, which holds 24 characters:
-//   c120 LV a3/12m o2  = Chrome 120, wake lock held, video playing, away 3 times for 12 minutes
-//   in all, network lost twice. A small l or v means that one is not working.
+//   c120 LVS a3/12m o2 = Chrome 120, wake lock held, video playing, sound on, away 3 times for 12
+//   minutes in all, network lost twice. A small l or v means that one is not working; a small s that
+//   sound is still off ten minutes after the page opened (lib/system.ts warns the owner).
 export function boardCode(h: BoardHealth): string {
   const n = (x: number, max: number) => Math.min(max, Math.max(0, Math.round(x)));
-  return `c${h.chrome ?? '?'} ${h.lock ? 'L' : 'l'}${h.video ? 'V' : 'v'} a${n(h.away, 999)}/${n(h.awayMs / 60_000, 9999)}m o${n(h.offline, 999)}`.slice(
+  return `c${h.chrome ?? '?'} ${h.lock ? 'L' : 'l'}${h.video ? 'V' : 'v'}${h.sound ?? ''} a${n(h.away, 999)}/${n(h.awayMs / 60_000, 999)}m o${n(h.offline, 999)}`.slice(
     0,
     24,
   );
@@ -32,8 +34,9 @@ const TICK_MS = 5000;
 const AWAY_MS = 60_000; // hidden, or not running, for this long counts as a spell away
 const DAY_MS = 24 * 3600_000;
 
-export function useBoardAwake(): string {
+export function useBoardAwake(sound: BoardHealth['sound'] = ''): string {
   const h = useRef<BoardHealth>({ chrome: null, lock: false, video: false, away: 0, awayMs: 0, offline: 0 });
+  h.current.sound = sound;
   const [code, setCode] = useState('');
   useEffect(() => {
     const s = h.current;

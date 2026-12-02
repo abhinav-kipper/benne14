@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { collectable, rose } from '@/app/board/sound';
+import { collectable, news, rose } from '@/app/board/sound';
+import { words } from '@/app/board/voice';
 import type { Order } from '@/lib/orders';
 
 const o = (id: string, status: Order['status'], given: number[]) =>
   ({
     id,
+    token: id === 'a' ? '23' : id === 'b' ? '24' : '25',
     status,
     given,
     lines: [
@@ -40,5 +42,19 @@ describe('when the TV chimes', () => {
   });
   it('a partly counted dish is not ready yet', () => {
     expect(rose(new Map(), collectable([o('a', 'cooking', [1, 0])]))).toBe(false);
+  });
+  it('calls out the number of an order wholly ready; a dish ready before the rest is a soft note', () => {
+    const before = collectable([o('a', 'cooking', [0, 0]), o('b', 'cooking', [0, 0])]);
+    expect(news(before, [o('a', 'ready', [0, 0]), o('b', 'cooking', [2, 0])])).toEqual({ whole: ['23'], part: true });
+    expect(news(before, [o('a', 'cooking', [2, 1]), o('b', 'cooking', [0, 0])])).toEqual({
+      whole: ['23'],
+      part: false,
+    });
+    expect(news(before, [o('a', 'cooking', [0, 1])])).toEqual({ whole: [], part: true });
+    const ready = collectable([o('a', 'ready', [0, 0])]);
+    expect(news(ready, [o('a', 'ready', [0, 0])])).toEqual({ whole: [], part: false }); // said once, not again
+  });
+  it('says the number the short way, the owner’s pick', () => {
+    expect(words('23')).toBe('Order 23, ready.');
   });
 });
