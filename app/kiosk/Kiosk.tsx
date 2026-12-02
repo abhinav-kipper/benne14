@@ -26,6 +26,7 @@ import { Cart } from './screens/Cart';
 import { Done } from './screens/Done';
 import { Home } from './screens/Home';
 import { Idle } from './screens/Idle';
+import { OfferCheer, useOfferCheer } from './screens/OfferCheer';
 import { ItemSheet } from './screens/ItemSheet';
 import { MenuScreen } from './screens/Menu';
 import { Pay } from './screens/Pay';
@@ -145,23 +146,17 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
     () => (lines.length ? priceWithOffers(lines, catalog, code, offer, type) : null),
     [lines, catalog, code, offer, type],
   );
-  // The open offer is shown on the bill once the customer taps "Tap to apply" (screens/OfferTrail.tsx);
-  // until then the screens show the order without it. The server applies it either way, and going on
-  // to pay applies it on screen too, so nobody pays more than they were shown.
-  // The tap holds while the order stays over the offer's minimum (a typed code that does better,
-  // then removed, does not ask for it again); dropping under it, or adding a combo, asks again.
-  const [claimed, setClaimed] = useState(false);
-  const reached = deal?.from === 'open';
-  const over = !!deal && !!offer && !deal.combos && offerWords(deal.gross, offer).won;
-  useEffect(() => {
-    if (!over) setClaimed(false);
-  }, [over]);
   const priced = deal?.priced ?? null;
-  const unclaimed = useMemo(
-    () => (reached && !claimed ? priceWithOffers(lines, catalog, null, null, type).priced : null),
-    [reached, claimed, lines, catalog, type],
+  // The order just reached the open offer: a popup says it is on the bill (screens/OfferCheer.tsx).
+  const [cheer, endCheer] = useOfferCheer(deal?.from === 'open', () =>
+    deal && (screen === 'menu' || screen === 'cart')
+      ? {
+          off: deal.priced.savings,
+          was: priceWithOffers(lines, catalog, null, null, type).priced.total,
+          now: deal.priced.total,
+        }
+      : null,
   );
-  const shown = unclaimed ?? priced;
   const count = priced?.itemCount ?? 0;
   // The stamp card (only while the owner has it on): this number's card, and the free dish the
   // order will carry if the card has earned it. The server decides; this is what it will do.
@@ -239,15 +234,9 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
             lines={lines}
             setQty={setQty}
             count={count}
-            total={shown?.total ?? 0}
+            total={priced?.total ?? 0}
             // (an order with a combo in it gets no offer)
-            nudge={
-              deal && offer && deal.from !== 'typed' && !deal.combos
-                ? reached && !claimed
-                  ? offerWords(deal.gross, offer).waiting
-                  : offerWords(deal.gross, offer).bar
-                : ''
-            }
+            nudge={deal && offer && deal.from !== 'typed' && !deal.combos ? offerWords(deal.gross, offer).bar : ''}
             onCart={() => setScreen('cart')}
             onStartOver={startOver}
           />
@@ -277,10 +266,7 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
               setCode(r.rule);
             }}
             onCodeRemove={() => setCode(null)}
-            priced={shown!}
-            claimed={claimed}
-            charged={priced.total}
-            onClaim={() => setClaimed(true)}
+            priced={priced}
             offer={offer}
             from={deal!.from}
             gross={deal!.gross}
@@ -296,7 +282,6 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
             onStartOver={startOver}
             note={cartNote}
             onPay={() => {
-              setClaimed(true);
               setCartNote(null);
               setScreen('pay');
             }}
@@ -419,6 +404,7 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
             }}
           />
         )}
+        {cheer && offer && !asking && !idle && <OfferCheer cheer={cheer} offer={offer} onClose={endCheer} />}
         {asking && !idle && (
           <div className="k-idle" data-testid="start-over-ask">
             <div className="box">

@@ -200,27 +200,25 @@ test('kiosk: the card says how much more, a tapped dish unlocks it, and the orde
   expect(new Set(tops).size).toBe(1);
   expect(await trail.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 
-  // tap the cheapest: it joins the order, the card turns green and asks for a tap to apply it
+  // tap the cheapest: it joins the order, the coupon is stamped, the card turns green, and a popup
+  // says the offer is on the bill: no tap or code needed, was and now
   await picks.first().click();
+  const cheer = page.getByTestId('offer-cheer');
+  await expect(cheer).toBeVisible();
+  await expect(page.getByTestId('offer-cheer-head')).toContainText('₹30 off');
+  await expect(page.getByTestId('offer-cheer-why')).toHaveText(
+    'Your order is over ₹250, so it is already on your bill. No code needed.',
+  );
+  await expect(page.getByTestId('offer-cheer-slip')).toContainText(`₹${total(DOSA + prices[0])}`);
+  await expect(page.getByTestId('offer-cheer-slip')).toContainText(`₹${total(DOSA + prices[0] - 30)}`);
+  await page.getByTestId('offer-cheer-ok').click();
+  await expect(cheer).toHaveCount(0);
   await expect(trail).toHaveAttribute('data-won', 'true');
-  await expect(trail).toHaveAttribute('data-applied', 'false');
   await expect(page.getByTestId('cart-line')).toHaveCount(2);
   await expect(page.getByTestId('offer-amt')).toHaveText('₹30 off');
-  await expect(page.getByTestId('offer-txt')).toHaveText('is ready for you. Tap below to apply it.');
+  await expect(page.getByTestId('offer-txt')).toHaveText('is off your bill. Nicely done.');
   await expect(trail.locator('.ot-pick')).toHaveCount(0); // the dish row folds away
   await expect(page.locator('.k-cart .more')).toContainText('Anything else?'); // and the usual row is back
-  // not on the bill until tapped; the menu's bar says it is waiting
-  await expect(page.getByTestId('discount-row')).toHaveCount(0);
-  await expect(shownTotal(page)).toHaveText(`₹${total(DOSA + prices[0])}`);
-  await page.locator('.k-cart .back').click();
-  await expect(page.getByTestId('cartbar-offer')).toHaveText('₹30 off is ready: apply it in your order');
-  await expect(page.getByTestId('cartbar')).toContainText(`₹${total(DOSA + prices[0])}`);
-  await page.getByTestId('cartbar').click();
-  // the tap stamps the coupon and the money comes off
-  await page.getByTestId('offer-claim').click();
-  await expect(trail).toHaveAttribute('data-applied', 'true');
-  await expect(page.getByTestId('offer-claim')).toHaveCount(0);
-  await expect(page.getByTestId('offer-txt')).toHaveText('is off your bill. Nicely done.');
   const pay = total(DOSA + prices[0] - 30);
   await expect(shownTotal(page)).toHaveText(`₹${pay}`);
   const off = page.getByTestId('discount-row');
@@ -233,10 +231,10 @@ test('kiosk: the card says how much more, a tapped dish unlocks it, and the orde
   await expect(trail).toHaveAttribute('data-won', 'false');
   await expect(shownTotal(page)).toHaveText(`₹${total(DOSA)}`);
   await trail.locator('.ot-pick').first().click();
-  // reached again: asks for the tap again
-  await expect(shownTotal(page)).toHaveText(`₹${total(DOSA + prices[0])}`);
-  await page.getByTestId('offer-claim').click();
   await expect(shownTotal(page)).toHaveText(`₹${pay}`);
+  // reached again: said again, and this time it goes by itself
+  await expect(cheer).toBeVisible();
+  await expect(cheer).toHaveCount(0, { timeout: 10_000 });
 
   // pay: the same total on the pay screen, in the request, and on the order
   let sent: Record<string, unknown> = {};
@@ -296,14 +294,7 @@ test('a typed code that takes more off wins and the card hides; one that takes l
   // the code box is still there: a typed code may do better than the offer
   await page.getByTestId('code-input').fill('SMALL5');
   await page.getByTestId('code-apply').click();
-  // a smaller code points at the offer while it is not yet tapped on
-  await expect(page.getByTestId('code-less')).toHaveText(
-    'SMALL5 takes off less than the offer above. Tap it to apply it.',
-  );
-  await page.getByTestId('offer-claim').click();
-  await expect(page.getByTestId('code-less')).toContainText(
-    'SMALL5 takes off less than the offer already on your bill',
-  );
+  await expect(page.getByTestId('code-less')).toContainText('SMALL5 takes off less than the offer');
   await expect(page.getByTestId('discount-row')).toContainText('Offer OPEN30');
   await expect(shownTotal(page)).toHaveText(`₹${total(gross - 30)}`);
   await page.getByTestId('code-input').fill('BIG50');
@@ -316,7 +307,6 @@ test('a typed code that takes more off wins and the card hides; one that takes l
   // removing it brings the offer back
   await page.getByTestId('code-remove').click();
   await expect(trail).toHaveAttribute('data-won', 'true');
-  await expect(trail).toHaveAttribute('data-applied', 'true'); // still applied: it never dropped below
   await expect(page.getByTestId('discount-row')).toContainText('Offer OPEN30');
   await page.getByTestId('code-input').fill('BIG50');
   await page.getByTestId('code-apply').click();
@@ -374,8 +364,6 @@ test('the offer is switched off, or on, between the cart and paying: nobody is c
   await page.getByTestId('item-masala-tea').click();
   await page.getByTestId('add-to-order').click();
   await page.getByTestId('cartbar').click();
-  await expect(shownTotal(page)).toHaveText(`₹${without}`); // reached, not yet tapped on
-  await page.getByTestId('offer-claim').click();
   await expect(shownTotal(page)).toHaveText(`₹${withOffer}`);
   await page.getByTestId('dine-in').click();
   await page.getByTestId('continue-to-pay').click();
@@ -401,12 +389,9 @@ test('the offer works with the code box switched off, and beside the stamp card'
   const trail = page.getByTestId('offer-trail');
   await trail.locator('.ot-pick').first().click();
   await expect(trail).toHaveAttribute('data-won', 'true');
-  // going on to pay without the tap still gets the offer: the pay screen and the order carry it
-  await expect(page.getByTestId('discount-row')).toHaveCount(0);
-  const full = Number((await shownTotal(page).innerText()).replace(/\D/g, ''));
+  await expect(page.getByTestId('discount-row')).toContainText('Offer OPEN30');
   await page.getByTestId('dine-in').click();
   await page.getByTestId('continue-to-pay').click();
-  await expect(page.locator('.k-pay .amount b')).not.toHaveText(`₹${full}`);
   await page.getByTestId('pay-cash').click();
   await expect(page.getByTestId('at-counter')).toBeVisible();
   expect(await lastOrder(request)).toMatchObject({ savings: 30, discountCode: 'OPEN30' });
@@ -422,8 +407,7 @@ test('a percentage offer with no minimum is simply applied: the card shows only 
   await saveCode(request, { code: 'TENPC', kind: 'percent', value: 10, maxDiscount: 40, auto: true });
   expect((await codes(request)).filter((c) => c.auto).map((c) => c.code)).toEqual(['TENPC']);
   await toCart(page);
-  // nothing more to add: the bar says it is waiting in the order
-  await expect(page.getByTestId('cartbar-offer')).toHaveText('10% off is ready: apply it in your order');
+  await expect(page.getByTestId('cartbar-offer')).toHaveCount(0); // nothing more to add
   await page.getByTestId('cartbar').click();
   const trail = page.getByTestId('offer-trail');
   await expect(trail).toHaveAttribute('data-won', 'true');
@@ -431,7 +415,6 @@ test('a percentage offer with no minimum is simply applied: the card shows only 
   await expect(page.getByTestId('offer-amt')).toHaveText('₹21 off'); // 10% of ₹209, to the rupee
   await expect(trail.locator('.ot-pick')).toHaveCount(0);
   await expect(page.locator('.k-cart .more')).toBeVisible();
-  await page.getByTestId('offer-claim').click();
   await expect(page.getByTestId('discount-row')).toContainText('Offer TENPC');
   await expect(shownTotal(page)).toHaveText(`₹${total(DOSA - 21)}`);
   // five dosas: the cap holds

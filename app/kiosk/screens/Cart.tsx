@@ -36,9 +36,6 @@ export function Cart(p: {
   priced: ReturnType<typeof priceOrder>;
   // The open offer, if there is one today; which rule gave this order's discount; the item total before it.
   offer: DiscountRule | null;
-  claimed: boolean; // the open offer has been tapped on (until then `priced` is the order without it)
-  charged: number; // what the order will be charged, offer or not: the stamp card's minimum is judged on this
-  onClaim: () => void;
   from: 'typed' | 'open' | null;
   gross: number;
   combos: boolean; // the order has a combo or deal in it: no code and no offer on it
@@ -173,8 +170,6 @@ export function Cart(p: {
             })}
             qtyOf={p.qtyOf}
             onAdd={p.onAdd}
-            claimed={p.claimed}
-            onClaim={p.onClaim}
           />
         )}
         {/* a combo is the deal: say once why the offer or a typed code is not on this order */}
@@ -253,9 +248,7 @@ export function Cart(p: {
                 </span>
               ) : p.code && p.from === 'open' ? (
                 <span className="warn" data-testid="code-less">
-                  {p.claimed
-                    ? `${p.code.code} takes off less than the offer already on your bill.`
-                    : `${p.code.code} takes off less than the offer above. Tap it to apply it.`}
+                  {p.code.code} takes off less than the offer already on your bill.
                 </span>
               ) : codeErr ? (
                 <span className="warn" data-testid="code-error">
@@ -308,7 +301,7 @@ export function Cart(p: {
             offers={p.offers}
             setOffers={p.setOffers}
             card={p.stampCard}
-            total={p.charged}
+            total={p.priced.total}
             free={p.free}
             bad={badPhone}
           />

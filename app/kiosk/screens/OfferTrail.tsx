@@ -1,10 +1,7 @@
 'use client';
 // The open offer on the order screen (lib/offer.ts): a yellow card saying how much more to add, the
 // host walking a dotted road to a coupon, and dishes that would get there. Once the order reaches
-// the offer the card turns green and asks for a tap; the tap stamps the coupon and the money comes off
-// the bill on screen, so the customer sees it go on (owner's ask, 2026-12-02: with it on by itself,
-// people were not sure it was applied). The server applies it either way: a customer who goes to pay
-// without tapping still gets it. Styles: the .ot- rules in kiosk.css.
+// the offer the coupon is stamped and the card turns green. Styles: the .ot- rules in kiosk.css.
 import { useEffect, useRef, useState } from 'react';
 import { GangHost } from '@/components/Gang';
 import type { DiscountRule } from '@/lib/discounts';
@@ -44,7 +41,7 @@ export function Count({ to, fmt, live = true }: { to: number; fmt: (n: number) =
 
 // A small burst from the coupon: enough to say "you did it", gone in a second.
 const BITS = ['#f5c542', '#e8553a', '#3e7c51', '#1c1a15', '#ffffff', '#ff8fa3'];
-function party(from: HTMLElement) {
+export function party(from: HTMLElement) {
   if (calm()) return;
   const r = from.getBoundingClientRect();
   const k = r.width / (from.offsetWidth || r.width); // the kiosk is drawn scaled: the burst is too
@@ -95,30 +92,27 @@ export function OfferTrail(p: {
   picks: MenuItem[]; // dishes to add while short: one or several, the figure counts down as they go in
   qtyOf: (itemId: string) => number; // how many of a dish the order has
   onAdd: (id: string) => void;
-  claimed: boolean; // the customer has tapped to apply it
-  onClaim: () => void;
 }) {
   const w = offerWords(p.gross, p.offer);
   const walker = useRef<HTMLDivElement>(null);
   const coupon = useRef<HTMLDivElement>(null);
   const flying = useRef(false);
-  const applied = w.won && p.claimed;
-  // What changed since this card was last drawn: a bigger order makes the host waddle, and the tap
-  // that applies the offer (not arriving with it already applied) stamps the coupon and bursts.
-  const was = useRef({ gross: p.gross, applied });
+  // What changed since this card was last drawn: a bigger order makes the host waddle, and reaching
+  // the offer (not arriving with it already reached) stamps the coupon and bursts.
+  const was = useRef({ gross: p.gross, won: w.won });
   const [steps, setSteps] = useState(0);
   const [fresh, setFresh] = useState(false);
   useEffect(() => {
     const before = was.current;
-    was.current = { gross: p.gross, applied };
+    was.current = { gross: p.gross, won: w.won };
     if (p.gross > before.gross) setSteps((n) => n + 1);
-    if (applied === before.applied) return;
-    setFresh(applied);
-    if (!applied || !coupon.current) return;
+    if (w.won === before.won) return;
+    setFresh(w.won);
+    if (!w.won || !coupon.current) return;
     const el = coupon.current;
-    const t = setTimeout(() => party(el), 300);
+    const t = setTimeout(() => party(el), 620);
     return () => clearTimeout(t);
-  }, [p.gross, applied]);
+  }, [p.gross, w.won]);
 
   const add = (id: string, btn: HTMLElement) => {
     if (flying.current) return;
@@ -133,10 +127,9 @@ export function OfferTrail(p: {
   const at = `${(w.at * 100).toFixed(1)}%`;
   return (
     <div
-      className={`ot-trail ${w.won ? 'ot-won' : ''} ${applied ? 'ot-applied' : ''} ${fresh ? 'ot-fresh' : ''}`}
+      className={`ot-trail ${w.won ? 'ot-won' : ''} ${fresh ? 'ot-fresh' : ''}`}
       data-testid="offer-trail"
       data-won={w.won}
-      data-applied={applied}
     >
       <div className="ot-head">
         <div className="ot-amt" data-testid="offer-amt">
@@ -144,7 +137,7 @@ export function OfferTrail(p: {
           <Count key={String(w.won)} to={w.won ? w.off : w.short} fmt={(n) => (w.won ? `₹${n} off` : `₹${n} more`)} />
         </div>
         <div className="ot-txt" data-testid="offer-txt">
-          {w.won && !applied ? 'is ready for you. Tap below to apply it.' : w.txt}
+          {w.txt}
         </div>
       </div>
       <div className="ot-road">
@@ -162,11 +155,6 @@ export function OfferTrail(p: {
           <span>OFF</span>
         </div>
       </div>
-      {w.won && !applied && (
-        <button className="ot-claim" onClick={p.onClaim} data-testid="offer-claim">
-          Tap to apply {w.coupon} off
-        </button>
-      )}
       {!w.won && p.picks.length > 0 && (
         <div className="ot-gets">
           <h3 data-testid="offer-heading">Add one, or a few, to get there</h3>

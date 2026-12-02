@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DiscountCode, DiscountRule } from '@/lib/discounts';
 import { BASE_CATALOG, isDeal, mergeCatalog } from '@/lib/menu';
-import { asRule, offerWords, openOffer, pickRule, priceWithOffers, ruleOf } from '@/lib/offer';
+import { asRule, cheerWords, offerWords, openOffer, pickRule, priceWithOffers, ruleOf } from '@/lib/offer';
 import { billFor, hasDeal, priceOrder, type CartLine } from '@/lib/pricing';
 
 const rule = (o: Partial<DiscountRule> = {}): DiscountRule => ({
@@ -145,15 +145,13 @@ describe('the words on the offer’s card', () => {
     expect(w).toMatchObject({ short: 41, off: 0, won: false, coupon: '₹30', amt: '₹41 more' });
     expect(w.txt).toBe('and ₹30 comes off your bill');
     expect(w.bar).toBe('₹41 more and ₹30 comes off');
-    expect(w.waiting).toBe('');
     expect(w.at).toBeGreaterThan(0.5);
     expect(w.at).toBeLessThan(1);
   });
   it('a flat offer, reached', () => {
-    expect(offerWords(258, OPEN)).toMatchObject({ short: 0, off: 30, won: true, amt: '₹30 off', at: 1, bar: '' });
+    expect(offerWords(258, OPEN)).toMatchObject({ short: 0, off: 30, won: true, amt: '₹30 off', at: 1 });
+    expect(offerWords(258, OPEN).bar).toBe('₹30 off is on your bill'); // the menu's bar, once reached
     expect(offerWords(258, OPEN).txt).toBe('is off your bill. Nicely done.');
-    // until it is tapped on in the order, the menu's bar says it is waiting there
-    expect(offerWords(258, OPEN).waiting).toBe('₹30 off is ready: apply it in your order');
   });
   it('a percentage offer: the coupon says the percent, the headline the real rupees', () => {
     const pct = rule({ kind: 'percent', value: 10, minOrder: 300, maxDiscount: 40 });
@@ -165,6 +163,16 @@ describe('the words on the offer’s card', () => {
     });
     expect(offerWords(320, pct)).toMatchObject({ won: true, off: 32, coupon: '10%', amt: '₹32 off' });
     expect(offerWords(900, pct)).toMatchObject({ won: true, off: 40, amt: '₹40 off' }); // the cap
+  });
+  it('the popup on reaching the offer says it is on the bill, and why', () => {
+    expect(cheerWords(OPEN, 30)).toEqual({
+      head: '₹30 off',
+      sub: 'applied to your order',
+      why: 'Your order is over ₹250, so it is already on your bill. No code needed.',
+    });
+    const pct = rule({ kind: 'percent', value: 10, minOrder: null });
+    expect(cheerWords(pct, 21).head).toBe('₹21 off'); // the rupees, not the percent
+    expect(cheerWords(pct, 21).why).toBe('Today’s offer is already on your bill. No code needed.');
   });
   it('an offer with no minimum is simply reached', () => {
     const always = rule({ kind: 'percent', value: 10, minOrder: null });

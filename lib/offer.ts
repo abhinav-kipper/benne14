@@ -70,6 +70,18 @@ export function priceWithOffers(
   return { priced: pick.rule ? priceOrder(cart, cat, pick.rule, type) : plain, from: pick.from, gross, combos };
 }
 
+// The popup the moment an order reaches the open offer (app/kiosk/screens/OfferCheer.tsx): the offer
+// goes on by itself, and this tells the customer so, with what the order was and is now.
+export function cheerWords(offer: DiscountRule, off: number) {
+  return {
+    head: `₹${off} off`,
+    sub: 'applied to your order',
+    why: offer.minOrder
+      ? `Your order is over ₹${offer.minOrder}, so it is already on your bill. No code needed.`
+      : 'Today’s offer is already on your bill. No code needed.',
+  };
+}
+
 // What the offer's card says for this item total. `short`: rupees still to add (0 once reached).
 // `off`: rupees it takes off now. The coupon carries the offer itself ("₹30 OFF", "10% OFF").
 export function offerWords(gross: number, offer: DiscountRule) {
@@ -83,9 +95,8 @@ export function offerWords(gross: number, offer: DiscountRule) {
     coupon: gives,
     amt: won ? `₹${amount} off` : `₹${short} more`,
     txt: won ? 'is off your bill. Nicely done.' : `and ${gives} comes off your bill`,
-    bar: won ? '' : `₹${short} more and ${gives} comes off`, // the menu's cart bar, in one short line
-    // the bar once reached but not yet tapped on in the order (screens/OfferTrail.tsx)
-    waiting: won ? `${gives} off is ready: apply it in your order` : '',
+    // the menu's cart bar, in one short line: what is left to add, then that it is on the bill
+    bar: won ? `₹${amount} off is on your bill` : `₹${short} more and ${gives} comes off`,
     // how far along the road the host stands: a little in from the start, and short of the coupon until it is reached
     at: won ? 1 : Math.max(0.08, Math.min(0.86, offer.minOrder ? gross / offer.minOrder : 0)),
   };
