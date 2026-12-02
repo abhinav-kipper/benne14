@@ -104,7 +104,7 @@
   background: var(--s1);
   border-top: 1px solid var(--line);
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   padding-bottom: 14px;
 }
 .adm .tabs a {
@@ -2338,7 +2338,8 @@
    are written on it. Below, sections are ruled like a ledger: a small label, one headline that gives
    the answer, then the detail. No boxes around things, and links are underlined words. */
 .adm .screen-today,
-.adm .screen-reports {
+.adm .screen-reports,
+.adm .screen-money {
   --board: #1c1a15; /* the counter: the app's ink, used as a surface */
   --chalk: #f4ecdd;
   --chalk-2: #b8ae9a;
@@ -2902,4 +2903,720 @@
   grid-column: 2 / -1;
   justify-self: start;
   min-height: 36px;
+}
+
+/* MONEY (screens/Money*.tsx): the counter and slip as on Today, then sections; the add sheet's tiles,
+   stepper and number field; the monthly costs. Every class here starts mn- (names elsewhere clash). */
+.adm .mn-periods {
+  display: flex;
+  gap: 6px;
+  margin-top: 16px;
+}
+.adm .mn-periods button {
+  font: 600 14px var(--body);
+  color: var(--chalk-3);
+  background: none;
+  border: 1px solid #3a362e;
+  border-radius: 999px;
+  padding: 0 14px;
+  min-height: 36px;
+}
+.adm .mn-periods button.on {
+  background: var(--chalk);
+  color: var(--board);
+  border-color: var(--chalk);
+}
+.adm .mn-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.adm .mn-top em {
+  font-style: normal;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--leaf);
+}
+.adm .mn-slip .big.mn-loss {
+  color: var(--chilli);
+}
+.adm .mn-sub {
+  font-size: 14px;
+  color: var(--cream-3);
+  margin-top: 6px;
+}
+.adm .mn-rows {
+  margin-top: 14px;
+  padding-top: 4px;
+  border-top: 1.5px dashed #d9cfbd;
+}
+.adm .mn-dl {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 9px 0;
+  font-size: 15.5px;
+}
+.adm .mn-dl i {
+  flex: 1;
+  border-bottom: 2px dotted var(--line);
+  transform: translateY(-4px);
+}
+.adm .mn-dl b {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.adm .mn-dl.out b {
+  color: var(--cream-2);
+}
+.adm .mn-unset button {
+  font: 700 15px var(--body);
+  color: var(--cream);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid var(--benne);
+  padding: 0;
+  min-height: 32px;
+}
+.adm .mn-ask {
+  margin: 22px 20px 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 15px;
+}
+.adm .mn-ask > i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--benne);
+  flex: none;
+}
+.adm .mn-ask div {
+  flex: 1;
+  min-width: 0;
+}
+.adm .mn-ask button {
+  font: 700 14.5px var(--body);
+  color: var(--cream);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid var(--benne);
+  padding: 0;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.adm .mn-split {
+  display: flex;
+  height: 30px;
+  gap: 2px;
+  border-radius: 8px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+.adm .mn-legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 16px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+.adm .mn-legend span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.adm .mn-legend i {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  flex: none;
+}
+.adm .mn-legend b {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.adm .mn-c-food {
+  background: #c9873a;
+}
+.adm .mn-c-staff {
+  background: #8b7f6a;
+}
+.adm .mn-c-rent {
+  background: #b9ad97;
+}
+.adm .mn-c-other {
+  background: #ddd3c2;
+}
+.adm .mn-c-kept {
+  background: var(--leaf);
+}
+.adm .mn-chart {
+  position: relative;
+  height: 150px;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr); /* always a week wide, so two days are not two slabs */
+  align-items: end;
+  gap: 8px;
+  border-bottom: 2px solid var(--cream);
+  margin-top: 24px;
+}
+.adm .mn-b {
+  background: var(--s3);
+  border-radius: 3px 3px 0 0;
+  position: relative;
+}
+.adm .mn-b.low {
+  background: #efc2b3;
+}
+.adm .mn-b.top {
+  background: var(--benne);
+}
+.adm .mn-b small {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.adm .mn-even {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed var(--chilli);
+  z-index: 1;
+}
+.adm .mn-even span {
+  position: absolute;
+  right: 0;
+  top: -20px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--chilli);
+  background: var(--bg);
+  padding-left: 4px;
+}
+.adm .mn-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  margin-top: 6px;
+}
+.adm .mn-days span {
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--cream-3);
+}
+.adm .mn-it {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 15.5px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+  color: var(--cream);
+  font-family: var(--body);
+}
+.adm .mn-it div {
+  flex: 1;
+  min-width: 0;
+}
+.adm .mn-it small {
+  display: block;
+  font-size: 13.5px;
+  color: var(--cream-3);
+  margin-top: 2px;
+}
+.adm .mn-it b {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+}
+.adm .mn-it b.up {
+  color: var(--chilli);
+}
+.adm .mn-it b.down {
+  color: var(--leaf);
+}
+.adm .mn-lines {
+  padding: 4px 0 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.adm .mn-lines > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 14.5px;
+}
+.adm .mn-lines small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--cream-3);
+}
+.adm .mn-lines .rm {
+  margin-top: 6px;
+}
+.adm .mn-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  text-align: left;
+  color: var(--cream);
+  font-family: var(--body);
+  min-height: 48px;
+}
+.adm .mn-row div {
+  flex: 1;
+}
+.adm .mn-row b {
+  font-size: 16.5px;
+}
+.adm .mn-row small {
+  display: block;
+  font-size: 13.5px;
+  color: var(--cream-3);
+  margin-top: 2px;
+}
+.adm .mn-row .go {
+  font-size: 26px;
+  color: var(--cream-3);
+}
+.adm .mn-fab {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 92px;
+  width: calc(100% - 32px);
+  max-width: 448px;
+  z-index: 4;
+  height: 56px;
+  border-radius: 16px;
+  border: 0;
+  background: var(--benne);
+  color: #1c1a15;
+  font: 700 17.5px var(--body);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-shadow: 0 12px 26px -10px rgba(120, 80, 0, 0.55);
+}
+.adm .mn-fab svg {
+  width: 22px;
+  height: 22px;
+}
+.adm .mn-fab:disabled {
+  opacity: 0.5;
+}
+.adm .screen-money {
+  padding-bottom: 90px; /* the last purchases clear the yellow button */
+}
+
+/* the sheets */
+.adm .sheet.mn-sheet {
+  padding-bottom: 0;
+  display: flex;
+  flex-direction: column;
+}
+.adm .mn-x {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: none;
+  font-size: 22px;
+  color: var(--cream-2);
+}
+.adm .mn-x.sm {
+  width: 36px;
+  height: 36px;
+  font-size: 18px;
+}
+.adm .mn-body {
+  padding-bottom: 12px;
+}
+.adm .mn-body .field {
+  margin-top: 16px;
+}
+.adm .mn-find {
+  margin-top: 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 13px 14px;
+  font-size: 16px;
+  background: var(--bg);
+}
+.adm .mn-kinds {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.adm .mn-kinds button,
+.adm .mn-chips button,
+.adm .mn-pickday {
+  font: 600 14.5px var(--body);
+  color: var(--cream-2);
+  background: none;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 0 14px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.adm .mn-kinds button {
+  border-radius: 999px;
+  min-height: 38px;
+}
+.adm .mn-kinds button.on,
+.adm .mn-chips button.on,
+.adm .mn-pickday.on {
+  background: var(--cream);
+  border-color: var(--cream);
+  color: var(--bg);
+}
+.adm .mn-chips {
+  display: flex;
+  gap: 6px;
+}
+.adm .mn-chips > * {
+  flex: 1;
+}
+.adm .mn-chips.wrap {
+  flex-wrap: wrap;
+}
+.adm .mn-chips.wrap > * {
+  flex: 0 0 auto;
+}
+.adm .mn-chips .in {
+  flex: 1 1 120px;
+  border: 1.5px solid var(--cream);
+  border-radius: 12px;
+  padding: 0 12px;
+  min-height: 44px;
+  font-size: 15px;
+  background: var(--bg);
+}
+.adm .field label.mn-pickday {
+  /* a chip, not the field's heading */
+  display: grid;
+  place-items: center;
+  font: 600 14.5px var(--body);
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--cream-2);
+  margin: 0;
+}
+.adm .field label.mn-pickday.on {
+  color: var(--bg);
+}
+.adm .mn-pickday {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.adm .mn-pickday input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+}
+.adm .mn-starters {
+  margin-top: 12px;
+}
+.adm .mn-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+.adm .mn-tile {
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px;
+  text-align: left;
+  background: var(--s1);
+  color: var(--cream);
+  font-family: var(--body);
+}
+.adm .mn-tile:active {
+  border-color: var(--cream);
+  box-shadow: 0 3px 0 var(--cream);
+}
+.adm .mn-tile b {
+  font-size: 16.5px;
+  line-height: 1.15;
+}
+.adm .mn-tile small {
+  font-size: 13px;
+  color: var(--cream-3);
+}
+.adm .mn-tile.new {
+  border-style: dashed;
+  justify-content: center;
+  color: var(--cream-2);
+}
+.adm .mn-qty {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.adm .mn-qty .mn-chips {
+  flex: 1;
+}
+.adm .mn-step {
+  display: flex;
+  align-items: center;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.adm .mn-step button {
+  width: 48px;
+  height: 54px;
+  border: 0;
+  background: var(--s2);
+  font-size: 24px;
+  color: var(--cream);
+}
+.adm .mn-step span {
+  min-width: 72px;
+  text-align: center;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+}
+.adm .mn-unit {
+  align-self: center;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--cream-2);
+}
+.adm .mn-quick {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.adm .mn-quick button {
+  font: 600 14px var(--body);
+  min-width: 44px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--s2);
+  color: var(--cream-2);
+}
+.adm .mn-quick button.on {
+  background: var(--benne);
+  color: #1c1a15;
+}
+.adm .mn-amt {
+  display: flex;
+  align-items: center;
+  height: 72px;
+  border: 2px solid var(--cream);
+  border-radius: 14px;
+  padding: 0 16px;
+  gap: 6px;
+}
+.adm .mn-amt i {
+  font-style: normal;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 34px;
+  color: var(--cream-3);
+}
+.adm .mn-amt input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 44px;
+  color: var(--cream);
+}
+.adm .mn-per {
+  margin-top: 8px;
+  font-size: 14.5px;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.adm .mn-per .up {
+  color: var(--chilli);
+  font-weight: 600;
+  text-align: right;
+}
+.adm .mn-per .down {
+  color: var(--leaf);
+  font-weight: 600;
+  text-align: right;
+}
+.adm .mn-tripslip {
+  margin-top: 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 4px 14px;
+}
+.adm .mn-tl {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1.5px dashed var(--line);
+  font-size: 15.5px;
+}
+.adm .mn-tl div {
+  flex: 1;
+  min-width: 0;
+}
+.adm .mn-tl small {
+  display: block;
+  font-size: 13px;
+  color: var(--cream-3);
+  margin-top: 2px;
+}
+.adm .mn-tl b {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 21px;
+}
+.adm .mn-tot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 12px 0 8px;
+  border-top: 2px solid var(--cream);
+  margin-top: -1.5px;
+  font-weight: 700;
+}
+.adm .mn-tot b {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 30px;
+}
+.adm .mn-more {
+  margin-top: 12px;
+  width: 100%;
+  min-height: 52px;
+  border: 1.5px dashed var(--cream-3);
+  border-radius: 12px;
+  background: none;
+  font: 700 15.5px var(--body);
+  color: var(--cream);
+}
+.adm .mn-foot {
+  position: sticky;
+  bottom: 0;
+  margin: 8px -20px 0;
+  padding: 12px 20px calc(18px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+  background: var(--s1);
+  display: flex;
+  gap: 10px;
+}
+.adm .mn-foot:empty {
+  display: none;
+}
+.adm .mn-foot .btn {
+  flex: 1;
+  min-height: 54px;
+}
+.adm .mn-grp {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--cream-3);
+  margin: 18px 0 2px;
+}
+.adm .mn-cost {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  color: var(--cream);
+  font-family: var(--body);
+}
+.adm .mn-cost div {
+  flex: 1;
+  min-width: 0;
+}
+.adm .mn-cost b {
+  font-size: 16.5px;
+}
+.adm .mn-cost small {
+  display: block;
+  font-size: 13.5px;
+  color: var(--cream-3);
+  margin-top: 2px;
+}
+.adm .mn-cost strong {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 22px;
+}
+.adm .mn-cover {
+  margin-top: 14px;
+  background: var(--board);
+  color: var(--chalk);
+  border-radius: 16px;
+  padding: 16px;
+}
+.adm .mn-cover .k {
+  font-size: 13.5px;
+  color: var(--chalk-3);
+}
+.adm .mn-cover .v {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 38px;
+  line-height: 1;
+  margin-top: 4px;
+}
+.adm .mn-cover .v em {
+  font-style: normal;
+  color: var(--benne);
+}
+.adm .mn-cover p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--chalk-3);
 }

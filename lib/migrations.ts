@@ -22,4 +22,5 @@ export const MIGRATIONS = [
   '0018_card_switch',
   '0019_stamp_card',
   '0020_open_offer',
+  '0021_money',
 ];

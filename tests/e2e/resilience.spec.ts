@@ -615,3 +615,27 @@ test('kiosk: UPI down with no card or cash says "ask at the counter", and UPI is
   await page.clock.runFor(61_000);
   await expect(upi).toBeEnabled();
 });
+
+test('owner app Money: no internet says so, keeps what was typed, and saves when it is back', async ({ page }) => {
+  // (this server has no owner PIN of its own: the staff PIN opens the owner app)
+  await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), PIN);
+  await page.setViewportSize({ width: 390, height: 844 });
+  let down = true;
+  await page.route('**/api/admin/money*', (r) => (down ? r.abort() : r.fallback()));
+  await page.goto('/admin');
+  await page.getByTestId('tab-money').click();
+  await expect(page.getByTestId('money-slip')).toContainText('Could not load');
+  down = false;
+  await page.getByTestId('money-week').click(); // any change of period loads again
+  await expect(page.getByTestId('money-takings')).toBeVisible();
+  await page.getByTestId('money-add').click();
+  await page.getByTestId('mn-tile-sugar').click();
+  await page.getByTestId('mn-amount').fill('90');
+  down = true;
+  await page.getByTestId('mn-save').click();
+  await expect(page.getByTestId('mn-err')).toContainText('no internet');
+  await expect(page.getByTestId('mn-amount')).toHaveValue('90');
+  down = false;
+  await page.getByTestId('mn-save').click();
+  await expect(page.getByTestId('money-sheet')).toHaveCount(0);
+});

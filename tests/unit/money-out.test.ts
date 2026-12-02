@@ -1,0 +1,248 @@
+import { describe, expect, it } from 'vitest';
+import {
+  allItems,
+  buyersOf,
+  cleanCost,
+  cleanItem,
+  cleanTrip,
+  monthlyFor,
+  per100,
+  summarize,
+  tilesFor,
+  tripsOf,
+  unitPrice,
+  type MonthlyCost,
+  type Spend,
+} from '@/lib/money';
+import type { Order } from '@/lib/orders';
+
+let n = 0;
+const order = (day: string, subtotal: number, o: Partial<Order> = {}): Order =>
+  ({ id: `o${n++}`, tokenDay: day, status: 'handed_over', subtotal, refundedAt: null, ...o }) as unknown as Order;
+const spend = (day: string, itemId: string, amount: number, o: Partial<Spend> = {}): Spend => ({
+  trip: `t-${n++}-aaaa`,
+  line: 0,
+  day,
+  itemId,
+  name: itemId[0].toUpperCase() + itemId.slice(1),
+  kind: 'food',
+  qty: null,
+  unit: null,
+  amount,
+  paidWith: 'upi',
+  buyer: null,
+  at: `${day}T05:00:00.000Z`,
+  ...o,
+});
+const cost = (kind: MonthlyCost['kind'], amount: number): MonthlyCost => ({
+  id: `m-${n++}`,
+  name: kind,
+  kind,
+  amount,
+  varies: false,
+});
+const TODAY = '2026-12-10';
+
+describe('a trip as the owner app sends it', () => {
+  const items = allItems([]);
+  const ok = {
+    key: 'abcd1234-ef',
+    day: '2026-12-09',
+    paidWith: 'upi',
+    buyer: '  Ravi ',
+    lines: [
+      { itemId: 'butter', qty: 2.5, unit: 'kg', amount: 1400 },
+      { itemId: 'vegetables', amount: 120 },
+      { itemId: 'milk', qty: 500, unit: 'ml', amount: 30 },
+    ],
+  };
+  it('becomes one line per item, named and kinded from the list, under one key', () => {
+    const r = cleanTrip(ok, items, TODAY, 'now');
+    expect('spends' in r && r.spends).toEqual([
+      expect.objectContaining({
+        trip: 'abcd1234-ef',
+        line: 0,
+        name: 'Butter',
+        kind: 'food',
+        qty: 2.5,
+        unit: 'kg',
+        amount: 1400,
+        buyer: 'Ravi',
+      }),
+      expect.objectContaining({ line: 1, name: 'Vegetables & leaves', qty: null, unit: null, amount: 120 }),
+      expect.objectContaining({ line: 2, qty: 500, unit: 'ml' }),
+    ]);
+  });
+  it('is refused, with a reason, for anything that is not whole and sensible', () => {
+    const bad = (patch: object, line?: object) =>
+      'error' in
+      cleanTrip({ ...ok, ...patch, ...(line ? { lines: [{ ...ok.lines[0], ...line }] } : {}) }, items, TODAY, 'now');
+    for (const p of [{ key: 'x' }, { key: 'BAD KEY!!' }, { day: '2026-12-11' }, { day: '2025-01-01' }, { day: 'soon' }])
+      expect(bad(p), JSON.stringify(p)).toBe(true);
+    for (const p of [{ paidWith: 'cheque' }, { buyer: 'x'.repeat(25) }, { lines: [] }, { lines: 'butter' }])
+      expect(bad(p), JSON.stringify(p)).toBe(true);
+    expect(bad({ lines: Array(31).fill(ok.lines[1]) })).toBe(true);
+    for (const l of [
+      { itemId: 'gold' },
+      { amount: 0 },
+      { amount: 12.5 },
+      { amount: 2_000_000 },
+      { amount: '1400' },
+      { qty: 0 },
+      { qty: -1 },
+      { qty: 1.2345 },
+      { unit: 'litre' }, // butter is not counted in litres
+      { unit: 'tons' },
+    ])
+      expect(bad({}, l), JSON.stringify(l)).toBe(true);
+    expect(bad({ buyer: '' })).toBe(false);
+  });
+});
+
+describe('items and monthly costs as the owner adds them', () => {
+  it('a new item needs a name not already there, a kind and how it is counted (or none)', () => {
+    const items = allItems([]);
+    expect(cleanItem({ name: ' Paneer ', kind: 'food', unit: 'kg' }, 'i-abc12345', items)).toEqual({
+      id: 'i-abc12345',
+      name: 'Paneer',
+      kind: 'food',
+      unit: 'kg',
+    });
+    expect(cleanItem({ name: 'Flowers', kind: 'other' }, 'i-abc12345', items)).toMatchObject({ unit: null });
+    for (const b of [
+      { name: 'butter', kind: 'food' },
+      { name: '', kind: 'food' },
+      { name: 'X', kind: 'toys' },
+      { name: 'X', kind: 'food', unit: 'g' },
+    ])
+      expect(cleanItem(b, 'i-abc12345', items)).toHaveProperty('error');
+  });
+  it('a monthly cost is a name, a kind, whole rupees and whether it changes', () => {
+    expect(cleanCost({ name: 'Rent', kind: 'rent', amount: 32000, varies: false }, 'm-1')).toEqual({
+      id: 'm-1',
+      name: 'Rent',
+      kind: 'rent',
+      amount: 32000,
+      varies: false,
+    });
+    for (const b of [
+      { kind: 'rent', amount: 1, varies: false },
+      { name: 'R', kind: 'tax', amount: 1, varies: false },
+      { name: 'R', kind: 'rent', amount: 1.5, varies: false },
+      { name: 'R', kind: 'rent', amount: -1, varies: false },
+      { name: 'R', kind: 'rent', amount: 1 },
+    ])
+      expect(cleanCost(b, 'm-1')).toHaveProperty('error');
+  });
+});
+
+describe('the sums', () => {
+  it('a monthly cost is spread over the days of each month in the range, in whole rupees', () => {
+    expect(monthlyFor(30000, '2026-11-01', '2026-11-30')).toBe(30000);
+    expect(monthlyFor(30000, '2026-11-01', '2026-11-10')).toBe(10000);
+    expect(monthlyFor(31000, '2026-12-01', '2026-12-31')).toBe(31000);
+    expect(monthlyFor(30000, '2026-11-21', '2026-12-10')).toBe(10000 + 9677); // 10 of 30 days, then 10 of 31
+    expect(monthlyFor(28000, '2027-02-01', '2027-02-28')).toBe(28000);
+    expect(monthlyFor(0, '2026-11-01', '2026-11-30')).toBe(0);
+  });
+  it('shares of ₹100 always add up to 100', () => {
+    expect(per100([1, 1, 1], 3)).toEqual([34, 33, 33]);
+    expect(per100([64900, 42000, 38600, 6200, 34700], 186400)).toEqual([35, 22, 21, 3, 19]);
+    expect(per100([5, 5], 0)).toEqual([0, 0]);
+  });
+  it('a unit price is a kg or a litre, whatever it was bought in', () => {
+    expect(unitPrice({ qty: 500, unit: 'g', amount: 280 })).toEqual({ price: 560, unit: 'kg' });
+    expect(unitPrice({ qty: 20, unit: 'litre', amount: 1140 })).toEqual({ price: 57, unit: 'litre' });
+    expect(unitPrice({ qty: null, unit: null, amount: 120 })).toBeNull();
+  });
+});
+
+describe('what the shop kept', () => {
+  const orders = [
+    order('2026-12-01', 5000),
+    order('2026-12-02', 4000),
+    order('2026-12-03', 7000),
+    order('2026-12-03', 900, { refundedAt: '2026-12-03T10:00:00Z' }), // refunded: not takings
+    order('2026-12-04', 800, { status: 'pending_payment' }), // never paid: not takings
+    order('2026-11-30', 9999), // before the period
+  ];
+  const spends = [
+    spend('2026-11-20', 'butter', 1040, { qty: 2, unit: 'kg' }), // before the period: only for the price
+    spend('2026-12-01', 'butter', 2800, { qty: 5, unit: 'kg', buyer: 'Ravi' }),
+    spend('2026-12-01', 'gas', 1780, { kind: 'gas', itemId: 'gas-cylinder', name: 'Gas cylinder', buyer: 'Ravi' }),
+    spend('2026-12-03', 'boxes', 400, {
+      kind: 'packaging',
+      itemId: 'takeaway-boxes',
+      name: 'Takeaway boxes',
+      buyer: 'Anil',
+    }),
+  ];
+  const costs = [cost('staff', 31000), cost('rent', 31000)];
+  const s = summarize(orders, spends, costs, [], '2026-12-01', '2026-12-03', '2026-12-04');
+
+  it('takings less GST, minus what was bought and the monthly costs for those days', () => {
+    expect(s.takings).toBe(16000);
+    expect(s.out).toEqual({ food: 2800 + 1780, staff: 3000, rent: 3000, other: 400 });
+    expect(s.kept).toBe(16000 - 4580 - 3000 - 3000 - 400);
+    expect(s.per100).toEqual({ food: 29, staff: 19, rent: 19, other: 2, kept: 31 });
+  });
+  it('what a day needs: the monthly costs a day, grossed up for what food takes of each rupee', () => {
+    // 6000 over 3 days = 2000 a day; food and other take 4980 of 16000, so a day needs 2000 / (1 − 0.31125)
+    expect(s.needPerDay).toBe(Math.ceil((6000 * 16000) / (3 * (16000 - 4980))));
+  });
+  it('prices that moved, biggest spends and the days with nothing added', () => {
+    expect(s.moved).toEqual([{ name: 'Butter', unit: 'kg', was: 520, now: 560, pct: 8, times: 1 }]);
+    expect(s.top.map((t) => [t.name, t.amount])).toEqual([
+      ['Butter', 2800],
+      ['Gas cylinder', 1780],
+      ['Takeaway boxes', 400],
+    ]);
+    expect(s.top[0]).toMatchObject({ qty: 5, unit: 'kg' });
+    expect(s.gap).toBe('2026-12-02'); // orders that day and nothing bought; today is never asked about
+    expect(summarize(orders, spends, costs, ['2026-12-02'], '2026-12-01', '2026-12-03', '2026-12-04').gap).toBeNull();
+    expect(s.daily).toEqual([
+      { day: '2026-12-01', takings: 5000 },
+      { day: '2026-12-02', takings: 4000 },
+      { day: '2026-12-03', takings: 7000 },
+    ]);
+  });
+  it('a loss is said as one, and with nothing set up nothing is guessed', () => {
+    const loss = summarize(
+      orders,
+      [spend('2026-12-01', 'butter', 20000)],
+      costs,
+      [],
+      '2026-12-01',
+      '2026-12-03',
+      '2026-12-04',
+    );
+    expect(loss.kept).toBeLessThan(0);
+    expect(loss.per100).toBeNull();
+    const bare = summarize(orders, [], [], [], '2026-12-01', '2026-12-03', '2026-12-04');
+    expect(bare).toMatchObject({ kept: 16000, needPerDay: null, costsSet: false, moved: [], top: [] });
+    expect(summarize([], [], [], [], '2026-12-01', '2026-12-03', '2026-12-04')).toMatchObject({
+      takings: 0,
+      per100: null,
+      gap: null,
+    });
+  });
+  it('tiles, buyers and trips for the add sheet and the list', () => {
+    const tiles = tilesFor(allItems([]), spends);
+    expect(tiles[0]).toMatchObject({
+      id: 'butter',
+      times: 2,
+      last: { day: '2026-12-01', per: { price: 560, unit: 'kg' } },
+    });
+    expect(tiles.find((t) => t.id === 'milk')).toMatchObject({ times: 0, last: null });
+    expect(buyersOf(spends)).toEqual(['Ravi', 'Anil']);
+    const trips = tripsOf([
+      spend('2026-12-01', 'butter', 100, { trip: 'trip-1', line: 1 }),
+      spend('2026-12-01', 'milk', 50, { trip: 'trip-1', line: 0 }),
+      spend('2026-12-02', 'milk', 70, { trip: 'trip-2' }),
+    ]);
+    expect(trips.map((t) => [t.key, t.total, t.lines.map((l) => l.line)])).toEqual([
+      ['trip-2', 70, [0]],
+      ['trip-1', 150, [0, 1]],
+    ]);
+  });
+});

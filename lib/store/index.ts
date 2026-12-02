@@ -3,6 +3,7 @@
 import 'server-only';
 import type { Customer, DiscountCode, KioskSettings } from '../discounts';
 import type { CustomItem, ExtrasLayout, Overrides, SectionsLayout } from '../menu';
+import type { MonthlyCost, Spend, SpendItem } from '../money';
 import type { AdminEvent, GatewayPayment, Order, OrderEvent, OrderStatus, PlaceOrderInput } from '../orders';
 import type { Alert, Device, DeviceKind, ErrorEntry } from '../system';
 import type { DbStats, Timing } from '../tech';
@@ -70,6 +71,18 @@ export interface Store {
   // no answer yet). Before 0019 is run nothing is kept and nothing is listed.
   saveConsent(phone: string, ok: boolean): Promise<void>;
   listConsents(): Promise<Record<string, boolean>>;
+  // Money out (owner app → Money, lib/money.ts, migration 0021). Before it is run the lists are empty
+  // and the writes refuse (503), so the Money tab can say the update is needed.
+  listSpends(fromDay: string, toDay: string): Promise<Spend[]>; // purchases on these IST days, oldest first
+  addTrip(lines: Spend[]): Promise<void>; // the lines of one trip, together; a trip key already saved is left as it is
+  removeTrip(trip: string): Promise<void>; // every line of it; 404 if there is none
+  listSpendItems(): Promise<SpendItem[]>; // the owner's own items
+  saveSpendItem(i: SpendItem): Promise<void>;
+  listMonthlyCosts(): Promise<MonthlyCost[]>;
+  saveMonthlyCost(c: MonthlyCost): Promise<void>; // creates or replaces by id
+  removeMonthlyCost(id: string): Promise<void>; // 404 if there is none
+  listQuietDays(fromDay: string, toDay: string): Promise<string[]>; // days marked "nothing bought"
+  setQuietDay(day: string, on: boolean): Promise<void>;
   // Watching the system (migration 0012). Before it is run these do nothing and list nothing:
   // a screen saying "I'm here" must never be what breaks the screen.
   beat(d: { id: string; kind: DeviceKind; screen: string | null; build: string | null }): Promise<void>;

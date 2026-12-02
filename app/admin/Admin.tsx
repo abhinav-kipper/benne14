@@ -9,6 +9,7 @@ import { System } from './screens/System';
 import { Tech } from './screens/Tech';
 import { History } from './screens/History';
 import { Menu } from './screens/Menu';
+import { Money } from './screens/Money';
 import { Offers } from './screens/Offers';
 import { Orders } from './screens/Orders';
 import { Reports } from './screens/Reports';
@@ -95,11 +96,12 @@ export default function Admin() {
         {tab === 'orders' && <Orders {...ctx} refreshLive={live.refresh} />}
         {tab === 'menu' && <Menu {...ctx} openHistory={() => setTab('history')} />}
         {tab === 'offers' && <Offers {...ctx} />}
+        {tab === 'money' && <Money {...ctx} />}
         {tab === 'reports' && <Reports {...ctx} />}
         {tab === 'history' && <History {...ctx} back={() => setTab('menu')} />}
         <Update />
         <nav className="tabs">
-          {(['today', 'orders', 'menu', 'offers', 'reports'] as const).map((t) => (
+          {(['today', 'orders', 'menu', 'offers', 'money', 'reports'] as const).map((t) => (
             <button
               key={t}
               className={
@@ -123,7 +125,20 @@ export default function Admin() {
   );
 }
 
-const ICONS: Record<'today' | 'orders' | 'menu' | 'offers' | 'reports', React.ReactNode> = {
+const ICONS: Record<'today' | 'orders' | 'menu' | 'offers' | 'money' | 'reports', React.ReactNode> = {
+  money: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="3" y="6" width="18" height="13" rx="2" />
+      <path d="M3 10h18M16 15h2" />
+    </svg>
+  ),
   today: (
     <svg
       viewBox="0 0 24 24"

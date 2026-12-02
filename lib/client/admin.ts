@@ -4,6 +4,7 @@ import type { Customer, DiscountCode, KioskSettings } from '../discounts';
 import { type Alert, type Device, type ErrorEntry, type Problem } from '../system';
 import type { TechReport } from '../tech';
 import type { CustomItem, Overrides } from '../menu';
+import type { MoneySummary, MonthlyCost, PaidWith, SpendItem, SpendKind, Tile, Trip, Unit } from '../money';
 import type { AdminEvent, Order, OrderEvent } from '../orders';
 import type { Summary, WeekAgo } from '../reports';
 import { ApiError, call, callList, callOrder } from './http';
@@ -32,6 +33,10 @@ export interface SystemReport {
 export const admin = {
   report: (pin: string, from: string, to: string) =>
     call<Report>(`/api/admin/report?from=${from}&to=${to}`, { headers: pinHeader(pin) }),
+  money: (pin: string, from: string, to: string) =>
+    call<MoneyReport>(`/api/admin/money?from=${from}&to=${to}`, { headers: pinHeader(pin) }),
+  moneyChange: <T = unknown>(pin: string, b: MoneyChange) =>
+    call<T>('/api/admin/money', { method: 'POST', body: JSON.stringify(b), headers: pinHeader(pin) }),
   events: (pin: string) => callList<AdminEvent>('/api/admin/events', { headers: pinHeader(pin) }),
   ordersOn: (pin: string, day: string) => callList<Order>(`/api/admin/orders?day=${day}`, { headers: pinHeader(pin) }),
   orderEvents: (pin: string, id: string) =>
@@ -183,3 +188,30 @@ export const admin = {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   },
 };
+
+// Owner app → Money (app/api/admin/money).
+export interface MoneyReport {
+  ready: boolean; // false until database update 0021_money is run
+  today: string;
+  summary: MoneySummary;
+  tiles: Tile[];
+  buyers: string[];
+  costs: MonthlyCost[];
+  trips: Trip[];
+}
+export type MoneyChange =
+  | {
+      trip: {
+        key: string;
+        day: string;
+        paidWith: PaidWith;
+        buyer: string | null;
+        lines: { itemId: string; qty: number | null; unit: Unit | null; amount: number }[];
+      };
+    }
+  | { removeTrip: string }
+  | { item: { name: string; kind: SpendKind; unit: Unit | null } }
+  | { cost: Omit<MonthlyCost, 'id'> & { id?: string } }
+  | { removeCost: string }
+  | { quiet: string; on?: boolean };
+export type { SpendItem };
