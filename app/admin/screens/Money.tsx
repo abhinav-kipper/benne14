@@ -4,9 +4,10 @@
 // in admin.css.
 import { useCallback, useEffect, useState } from 'react';
 import { admin, ApiError, type MoneyReport } from '@/lib/client';
-import { KIND_NAME, PAID_NAME, qtyLabel, type MoneySummary, type Trip } from '@/lib/money';
+import { qtyLabel, type MoneySummary, type Trip } from '@/lib/money';
 import { addDays, istDay } from '@/lib/orders';
 import { MoneyAdd } from './MoneyAdd';
+import { Days, Hundred, TripRow } from './MoneySections';
 import { MoneyCosts } from './MoneyCosts';
 import { Bar, dayLabel, inr, type Ctx } from './shared';
 
@@ -27,7 +28,6 @@ export function rangeFor(p: Period, today: string) {
   return { from: `${end.slice(0, 8)}01`, to: end };
 }
 const short = (d: string) => dayLabel(d, { day: 'numeric', month: 'short' });
-const kInr = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
 
 export function Money(p: Ctx) {
   const today = istDay();
@@ -35,7 +35,8 @@ export function Money(p: Ctx) {
   const { from, to } = rangeFor(period, today);
   const [d, setD] = useState<MoneyReport | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [adding, setAdding] = useState<{ day: string } | null>(null);
+  const [adding, setAdding] = useState<{ day: string; editing?: Trip } | null>(null);
+  const [quieted, setQuieted] = useState<string | null>(null); // a day just marked "nothing bought", to undo
   const [costs, setCosts] = useState(false);
   const { pin, onAuthError } = p;
   const load = useCallback(
@@ -127,12 +128,32 @@ export function Money(p: Ctx) {
             Nothing added for <b>{dayLabel(s.gap, { weekday: 'long', day: 'numeric' })}</b>. Was nothing bought?
           </div>
           <button onClick={() => setAdding({ day: s.gap! })}>Add</button>
-          <button onClick={() => change({ quiet: s.gap! })} data-testid="money-quiet">
+          <button
+            onClick={async () => {
+              const day = s.gap!;
+              if (await change({ quiet: day })) setQuieted(day);
+            }}
+            data-testid="money-quiet"
+          >
             Nothing bought
           </button>
         </div>
       )}
 
+      {quieted && !s?.gap && (
+        <div className="mn-ask done" data-testid="money-quieted">
+          <i />
+          <div>Marked nothing bought on {dayLabel(quieted, { weekday: 'long', day: 'numeric' })}.</div>
+          <button
+            onClick={async () => {
+              if (await change({ quiet: quieted, on: false })) setQuieted(null);
+            }}
+            data-testid="money-unquiet"
+          >
+            Undo
+          </button>
+        </div>
+      )}
       {s && s.per100 && s.spent > 0 && <Hundred s={s} />}
       {s && s.takings > 0 && <Days s={s} />}
       {s && s.moved.length > 0 && (
@@ -216,7 +237,12 @@ export function Money(p: Ctx) {
           </div>
           {d.trips.length === 0 && <div className="none">Nothing added {name} yet.</div>}
           {d.trips.map((t) => (
-            <TripRow key={t.key} t={t} remove={() => change({ removeTrip: t.key })} />
+            <TripRow
+              key={t.key}
+              t={t}
+              edit={() => setAdding({ day: t.day, editing: t })}
+              remove={() => change({ removeTrip: t.key })}
+            />
           ))}
         </div>
       )}
@@ -231,6 +257,8 @@ export function Money(p: Ctx) {
         <MoneyAdd
           {...p}
           tiles={d.tiles}
+          hidden={d.hiddenItems ?? []}
+          editing={adding.editing ?? null}
           buyers={d.buyers}
           today={today}
           day={adding.day}
@@ -276,119 +304,6 @@ function Rows({ s, setUp }: { s: MoneySummary; setUp: () => void }) {
         </div>
       )}
       {row('Packaging & other', s.out.other, 'money-other')}
-    </div>
-  );
-}
-
-const PARTS = [
-  ['food', 'Food & gas'],
-  ['staff', 'Staff'],
-  ['rent', 'Rent & bills'],
-  ['other', 'Other'],
-  ['kept', 'Kept'],
-] as const;
-function Hundred({ s }: { s: MoneySummary }) {
-  const h = s.per100!;
-  return (
-    <div className="sec" data-testid="money-hundred">
-      <div className="sec-h">
-        <h2>Where each ₹100 goes</h2>
-      </div>
-      <p className="say">
-        Food is <em>₹{h.food} of every ₹100</em>
-      </p>
-      <div className="mn-split">
-        {PARTS.map(([k]) => (h[k] ? <i key={k} className={`mn-c-${k}`} style={{ flex: h[k] }} /> : null))}
-      </div>
-      <div className="mn-legend">
-        {PARTS.map(([k, label]) => (
-          <span key={k}>
-            <i className={`mn-c-${k}`} />
-            {label}
-            <b>₹{h[k]}</b>
-          </span>
-        ))}
-      </div>
-      <div className="was">Many restaurants aim to keep food at ₹28 to ₹35 of every ₹100.</div>
-    </div>
-  );
-}
-
-function Days({ s }: { s: MoneySummary }) {
-  const top = Math.max(...s.daily.map((x) => x.takings), s.needPerDay ?? 0, 1);
-  const best = Math.max(...s.daily.map((x) => x.takings));
-  return (
-    <div className="sec" data-testid="money-days">
-      <div className="sec-h">
-        <h2>Each day</h2>
-      </div>
-      {s.needPerDay ? (
-        <p className="say">
-          A day needs <em>{inr(s.needPerDay)}</em> to cover its costs
-        </p>
-      ) : (
-        <p className="say">Takings each day, after GST</p>
-      )}
-      <div className="mn-chart">
-        {s.needPerDay && (
-          <div className="mn-even" style={{ bottom: `${(s.needPerDay * 100) / top}%` }}>
-            <span>{inr(s.needPerDay)}</span>
-          </div>
-        )}
-        {s.daily.map((x) => (
-          <div
-            key={x.day}
-            className={`mn-b ${s.needPerDay && x.takings < s.needPerDay ? 'low' : ''} ${x.takings === best && best > 0 ? 'top' : ''}`}
-            style={{ height: `${Math.max(1, (x.takings * 100) / top)}%` }}
-          >
-            {x.takings > 0 && <small>{kInr(x.takings)}</small>}
-          </div>
-        ))}
-      </div>
-      <div className="mn-days">
-        {s.daily.map((x) => (
-          <span key={x.day}>{dayLabel(x.day, { weekday: 'short' })}</span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function TripRow({ t, remove }: { t: Trip; remove: () => void }) {
-  const [open, setOpen] = useState(false);
-  const [sure, setSure] = useState(false);
-  const one = t.lines.length === 1;
-  return (
-    <div className={`mn-trip ${open ? 'open' : ''}`} data-testid="money-trip">
-      <button className="mn-it" onClick={() => setOpen(!open)}>
-        <div>
-          {one ? t.lines[0].name : `Shopping trip · ${t.lines.length} items`}
-          <small>
-            {dayLabel(t.day, { weekday: 'short', day: 'numeric', month: 'short' })}
-            {t.buyer ? ` · ${t.buyer}` : ''} · {PAID_NAME[t.paidWith]}
-          </small>
-        </div>
-        <b>{inr(t.total)}</b>
-      </button>
-      {open && (
-        <div className="mn-lines">
-          {t.lines.map((l) => (
-            <div key={l.line}>
-              <span>
-                {l.name}
-                <small>
-                  {l.qty && l.unit ? qtyLabel(l.qty, l.unit) + ' · ' : ''}
-                  {KIND_NAME[l.kind]}
-                </small>
-              </span>
-              <b>{inr(l.amount)}</b>
-            </div>
-          ))}
-          <button className="link rm" onClick={() => (sure ? remove() : setSure(true))} data-testid="money-remove">
-            {sure ? 'Yes, take it out' : one ? 'Take this out' : 'Take this trip out'}
-          </button>
-        </div>
-      )}
     </div>
   );
 }

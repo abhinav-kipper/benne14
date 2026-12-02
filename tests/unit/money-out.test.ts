@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   allItems,
+  isBaseItem,
   buyersOf,
   cleanCost,
   cleanItem,
@@ -133,6 +134,36 @@ describe('items and monthly costs as the owner adds them', () => {
       { name: 'R', kind: 'rent', amount: 1 },
     ])
       expect(cleanCost(b, 'm-1')).toHaveProperty('error');
+  });
+});
+
+describe('the list of items, as the owner changed it', () => {
+  it('a stored row with a usual item’s id changes that item; others are the owner’s own; hidden ones drop off', () => {
+    const stored = [
+      { id: 'butter', name: 'Amul butter', kind: 'food' as const, unit: 'kg' as const },
+      { id: 'cups', name: 'Cups', kind: 'packaging' as const, unit: 'piece' as const, hidden: true },
+      { id: 'i-paneer01', name: 'Paneer', kind: 'food' as const, unit: 'kg' as const },
+    ];
+    const list = allItems(stored);
+    expect(list.find((i) => i.id === 'butter')).toEqual({
+      id: 'butter',
+      name: 'Amul butter',
+      kind: 'food',
+      unit: 'kg',
+    });
+    expect(list.find((i) => i.id === 'cups')).toBeUndefined();
+    expect(list[list.length - 1]).toEqual({ id: 'i-paneer01', name: 'Paneer', kind: 'food', unit: 'kg', custom: true });
+    expect(allItems(stored, true).find((i) => i.id === 'cups')).toMatchObject({ hidden: true });
+    expect(isBaseItem('butter')).toBe(true);
+    expect(isBaseItem('i-paneer01')).toBe(false);
+  });
+  it('a rename keeps its own name free, but not another item’s, nor one taken off the list', () => {
+    const every = allItems([{ id: 'cups', name: 'Cups', kind: 'packaging', unit: 'piece', hidden: true }], true);
+    expect(cleanItem({ name: 'butter', kind: 'food', unit: 'kg' }, 'butter', every)).toMatchObject({ name: 'butter' });
+    expect(cleanItem({ name: 'Milk', kind: 'food', unit: 'kg' }, 'butter', every)).toEqual({
+      error: 'Milk is already there',
+    });
+    expect(cleanItem({ name: 'cups', kind: 'food', unit: null }, 'i-new00001', every)).toHaveProperty('error');
   });
 });
 

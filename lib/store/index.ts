@@ -76,8 +76,8 @@ export interface Store {
   listSpends(fromDay: string, toDay: string): Promise<Spend[]>; // purchases on these IST days, oldest first
   addTrip(lines: Spend[]): Promise<void>; // the lines of one trip, together; a trip key already saved is left as it is
   removeTrip(trip: string): Promise<void>; // every line of it; 404 if there is none
-  listSpendItems(): Promise<SpendItem[]>; // the owner's own items
-  saveSpendItem(i: SpendItem): Promise<void>;
+  listSpendItems(): Promise<SpendItem[]>; // the owner's own items, and changes to the usual ones (same id)
+  saveSpendItem(i: SpendItem): Promise<void>; // creates or replaces by id; `hidden` takes it off the list (0022)
   listMonthlyCosts(): Promise<MonthlyCost[]>;
   saveMonthlyCost(c: MonthlyCost): Promise<void>; // creates or replaces by id
   removeMonthlyCost(id: string): Promise<void>; // 404 if there is none

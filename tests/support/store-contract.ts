@@ -658,6 +658,13 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
     it('keeps the owner’s own items, monthly costs and the days nothing was bought', async () => {
       await s.saveSpendItem({ id: 'i-paneer01', name: 'Paneer', kind: 'food', unit: 'kg' });
       expect(await s.listSpendItems()).toEqual([{ id: 'i-paneer01', name: 'Paneer', kind: 'food', unit: 'kg' }]);
+      // a change to an item that comes with the app, and one taken off the list
+      await s.saveSpendItem({ id: 'butter', name: 'Amul butter', kind: 'food', unit: 'kg' });
+      await s.saveSpendItem({ id: 'i-paneer01', name: 'Paneer', kind: 'food', unit: 'kg', hidden: true });
+      expect(await s.listSpendItems()).toEqual([
+        { id: 'i-paneer01', name: 'Paneer', kind: 'food', unit: 'kg', hidden: true },
+        { id: 'butter', name: 'Amul butter', kind: 'food', unit: 'kg' },
+      ]);
       const rent = { id: 'm-rent0001', name: 'Rent', kind: 'rent' as const, amount: 32000, varies: false };
       await s.saveMonthlyCost(rent);
       await s.saveMonthlyCost({ ...rent, amount: 33000 });

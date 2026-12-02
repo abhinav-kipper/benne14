@@ -1,6 +1,7 @@
 'use client';
 // "Add what you bought": tap the thing, say how much and what it cost, and who paid how. Several
-// things bought on one trip are one purchase, saved together. Plain taps and a number pad.
+// things bought on one trip are one purchase, saved together. Also corrects a saved purchase
+// (`editing`) and changes the list of things itself. Plain taps and a number pad.
 import { useRef, useState } from 'react';
 import { admin, ApiError, newKey } from '@/lib/client';
 import {
@@ -10,11 +11,13 @@ import {
   unitPrice,
   unitsFor,
   type PaidWith,
+  type SpendItem,
   type SpendKind,
   type Tile,
+  type Trip,
   type Unit,
 } from '@/lib/money';
-import { PaidBy, Per } from './MoneyAddParts';
+import { Bin, HowMuch, ItemForm, PaidBy, Per, qtyOk, type ItemDraft } from './MoneyAddParts';
 import { dayLabel, inr, type Ctx } from './shared';
 
 interface Line {
@@ -25,47 +28,51 @@ interface Line {
 }
 const BUYER_KEY = 'benne14.buyer'; // the last person who bought, picked again next time
 const short = (d: string) => dayLabel(d, { day: 'numeric', month: 'short' });
-const QUICK: Partial<Record<Unit, number[]>> = {
-  kg: [1, 2, 5, 10, 25],
-  litre: [1, 2, 5, 10, 20],
-  g: [100, 250, 500],
-  ml: [250, 500],
-  piece: [1, 2, 5, 10, 50, 100],
-  packet: [1, 2, 5, 10],
-};
-const stepOf = (u: Unit | null) => (u === 'g' || u === 'ml' ? 50 : 1);
+const asTile = (i: SpendItem): Tile => ({ ...i, times: 0, last: null });
 
 export function MoneyAdd(
   p: Ctx & {
     tiles: Tile[];
+    hidden: SpendItem[]; // items taken off the list, to put back
     buyers: string[];
     today: string;
     day: string;
+    editing?: Trip | null; // a saved purchase to correct
     close: () => void;
     saved: () => void;
   },
 ) {
+  const ed = p.editing ?? null;
   const [tiles, setTiles] = useState(p.tiles);
-  const [step, setStep] = useState<'pick' | 'item' | 'trip'>('pick');
-  const [lines, setLines] = useState<Line[]>([]);
+  const [hidden, setHidden] = useState(p.hidden);
+  const [step, setStep] = useState<'pick' | 'item' | 'trip'>(ed ? 'trip' : 'pick');
+  const [lines, setLines] = useState<Line[]>(() =>
+    (ed?.lines ?? []).map((l) => ({
+      tile:
+        p.tiles.find((t) => t.id === l.itemId) ?? asTile({ id: l.itemId, name: l.name, kind: l.kind, unit: l.unit }),
+      qty: l.qty,
+      unit: l.unit,
+      amount: l.amount,
+    })),
+  );
   const [tile, setTile] = useState<Tile | null>(null);
-  const [qty, setQty] = useState(1);
+  const [qty, setQty] = useState('1');
   const [unit, setUnit] = useState<Unit | null>(null);
   const [amount, setAmount] = useState('');
-  const [paid, setPaid] = useState<PaidWith>('upi');
+  const [paid, setPaid] = useState<PaidWith>(ed?.paidWith ?? 'upi');
   const [buyer, setBuyer] = useState<string | null>(() => {
+    if (ed) return ed.buyer;
     try {
       return localStorage.getItem(BUYER_KEY);
     } catch {
       return null;
     }
   });
-  const [day, setDay] = useState(p.day);
+  const [day, setDay] = useState(ed?.day ?? p.day);
   const [find, setFind] = useState('');
   const [kind, setKind] = useState<SpendKind | null>(null);
-  const [fresh, setFresh] = useState<{ name: string; kind: SpendKind | null; unit: Unit | null | undefined } | null>(
-    null,
-  );
+  const [draft, setDraft] = useState<ItemDraft | null>(null); // a new item, or one being changed
+  const [arranging, setArranging] = useState(false); // tapping a tile changes it instead of buying it
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // The purchase's key. A retry of exactly what was sent keeps it (a lost reply is not saved twice);
@@ -75,22 +82,35 @@ export function MoneyAdd(
 
   const open = (t: Tile) => {
     const units = unitsFor(t.unit);
-    const lastUnit = t.last?.unit && units.includes(t.last.unit) ? t.last.unit : (units[0] ?? null);
+    const u = t.last?.unit && units.includes(t.last.unit) ? t.last.unit : (units[0] ?? null);
     setTile(t);
-    setUnit(lastUnit);
-    setQty(t.last?.qty && t.last.unit === lastUnit ? t.last.qty : lastUnit === 'g' || lastUnit === 'ml' ? 500 : 1);
+    setUnit(u);
+    setQty(String(t.last?.qty && t.last.unit === u ? t.last.qty : u === 'g' || u === 'ml' ? 500 : 1));
     setAmount('');
     setErr(null);
     setStep('item');
   };
   const rupees = /^\d{1,7}$/.test(amount) ? Number(amount) : 0;
-  const current: Line | null = tile && rupees > 0 ? { tile, qty: unit ? qty : null, unit, amount: rupees } : null;
+  const current: Line | null =
+    tile && rupees > 0 && (!unit || qtyOk(qty)) ? { tile, qty: unit ? Number(qty) : null, unit, amount: rupees } : null;
   const total = lines.reduce((a, l) => a + l.amount, 0);
 
-  const save = async (all: Line[]) => {
-    if (!all.length || busy) return;
+  const call = async <T,>(b: Parameters<typeof admin.moneyChange>[1], what = 'Not saved: no internet.') => {
     setBusy(true);
     setErr(null);
+    try {
+      const r = await admin.moneyChange<T>(p.pin, b);
+      setBusy(false);
+      return r ?? ({} as T);
+    } catch (e) {
+      p.onAuthError(e);
+      setErr(e instanceof ApiError ? e.message : what);
+      setBusy(false);
+      return null;
+    }
+  };
+  const save = async (all: Line[]) => {
+    if (!all.length || busy) return;
     const trip = {
       day,
       paidWith: paid,
@@ -100,44 +120,64 @@ export function MoneyAdd(
     const sig = JSON.stringify(trip);
     if (sent.current !== null && sent.current !== sig) key.current = newKey().toLowerCase();
     sent.current = sig;
+    const ok = await call(
+      { trip: { key: key.current, ...trip }, ...(ed ? { replaces: ed.key } : {}) },
+      'Not saved: no internet. Try again.',
+    );
+    if (!ok) return;
     try {
-      await admin.moneyChange(p.pin, { trip: { key: key.current, ...trip } });
-      try {
-        if (buyer) localStorage.setItem(BUYER_KEY, buyer);
-      } catch {
-        // a remembered name is only a convenience
-      }
-      p.saved();
-    } catch (e) {
-      p.onAuthError(e);
-      setErr(e instanceof ApiError ? e.message : 'Not saved: no internet. Try again.');
-      setBusy(false);
+      if (buyer) localStorage.setItem(BUYER_KEY, buyer);
+    } catch {
+      // a remembered name is only a convenience
     }
+    p.saved();
   };
-  const addItem = async () => {
-    if (!fresh || busy) return;
-    setBusy(true);
-    setErr(null);
-    try {
-      const r = await admin.moneyChange<{ item: Tile }>(p.pin, {
-        item: { name: fresh.name, kind: fresh.kind!, unit: fresh.unit ?? null },
-      });
-      const t: Tile = { ...r.item, times: 0, last: null };
-      setTiles((cur) => [...cur, t]);
-      setFresh(null);
-      setFind('');
-      open(t);
-    } catch (e) {
-      p.onAuthError(e);
-      setErr(e instanceof ApiError ? e.message : 'Not saved: no internet.');
+  const saveItem = async () => {
+    if (!draft || busy) return;
+    const r = await call<{ item: SpendItem }>({
+      item: { ...(draft.id ? { id: draft.id } : {}), name: draft.name, kind: draft.kind!, unit: draft.unit ?? null },
+    });
+    if (!r) return;
+    setDraft(null);
+    setFind('');
+    if (draft.id) {
+      setTiles((cur) => cur.map((t) => (t.id === r.item.id ? { ...t, ...r.item } : t)));
+      return;
     }
-    setBusy(false);
+    const t = asTile(r.item);
+    setTiles((cur) => [...cur, t]);
+    open(t);
+  };
+  const hide = async (id: string, on: boolean) => {
+    if (!(await call({ hideItem: id, on }))) return;
+    if (on) {
+      const t = tiles.find((x) => x.id === id)!;
+      setTiles((cur) => cur.filter((x) => x.id !== id));
+      setHidden((cur) => [...cur, t]);
+      setDraft(null);
+    } else {
+      const t = hidden.find((x) => x.id === id)!;
+      setHidden((cur) => cur.filter((x) => x.id !== id));
+      setTiles((cur) => [...cur, asTile(t)]);
+    }
   };
 
   const shown = tiles.filter(
     (t) => (!kind || t.kind === kind) && (!find.trim() || t.name.toLowerCase().includes(find.trim().toLowerCase())),
   );
   const by = { paid, setPaid, buyer, setBuyer, buyers: p.buyers, day, setDay, today: p.today };
+  const title =
+    step === 'pick'
+      ? draft
+        ? draft.id
+          ? 'Change item'
+          : 'New item'
+        : arranging
+          ? 'Your list'
+          : 'What was it?'
+      : step === 'item'
+        ? tile!.name
+        : `${lines.length} ${lines.length === 1 ? 'item' : 'items'}`;
 
   return (
     <>
@@ -146,30 +186,32 @@ export function MoneyAdd(
         <div className="grab" />
         <div className="hd">
           <div>
-            <span className="eyebrow">{step === 'trip' ? `Shopping trip · ${short(day)}` : 'Add what you bought'}</span>
-            <div className="disp ttl">
-              {step === 'pick'
-                ? 'What was it?'
-                : step === 'item'
-                  ? tile!.name
-                  : `${lines.length} ${lines.length === 1 ? 'item' : 'items'}`}
-            </div>
+            <span className="eyebrow">
+              {ed ? 'Correct a purchase' : step === 'trip' ? `Shopping trip · ${short(day)}` : 'Add what you bought'}
+            </span>
+            <div className="disp ttl">{title}</div>
           </div>
           <button className="mn-x" onClick={p.close} aria-label="Close">
             ×
           </button>
         </div>
 
-        {step === 'pick' && !fresh && (
+        {step === 'pick' && !draft && (
           <div className="mn-body">
-            <input
-              className="in mn-find"
-              placeholder="Search or add an item"
-              value={find}
-              onChange={(e) => setFind(e.target.value)}
-              aria-label="Search items"
-              data-testid="mn-find"
-            />
+            {arranging ? (
+              <div className="was">
+                Tap an item to rename it or take it off the list. Past purchases keep their name.
+              </div>
+            ) : (
+              <input
+                className="in mn-find"
+                placeholder="Search or add an item"
+                value={find}
+                onChange={(e) => setFind(e.target.value)}
+                aria-label="Search items"
+                data-testid="mn-find"
+              />
+            )}
             <div className="mn-kinds">
               <button className={!kind ? 'on' : ''} onClick={() => setKind(null)}>
                 All
@@ -180,117 +222,77 @@ export function MoneyAdd(
                 </button>
               ))}
             </div>
-            <div className="mn-tiles">
+            <div className={`mn-tiles ${arranging ? 'arranging' : ''}`}>
               {shown.map((t) => (
-                <button key={t.id} className="mn-tile" onClick={() => open(t)} data-testid={`mn-tile-${t.id}`}>
+                <button
+                  key={t.id}
+                  className="mn-tile"
+                  onClick={() =>
+                    arranging ? setDraft({ id: t.id, name: t.name, kind: t.kind, unit: t.unit }) : open(t)
+                  }
+                  data-testid={`mn-tile-${t.id}`}
+                >
                   <b>{t.name}</b>
                   <small>
-                    {t.last
-                      ? `${t.last.per ? `${inr(t.last.per.price)} a ${t.last.per.unit}` : `${inr(t.last.amount)} last time`} · ${short(t.last.day)}`
-                      : 'Not bought yet'}
+                    {arranging
+                      ? `${KIND_NAME[t.kind]} · ${t.unit ?? 'an amount'}`
+                      : t.last
+                        ? `${t.last.per ? `${inr(t.last.per.price)} a ${t.last.per.unit}` : `${inr(t.last.amount)} last time`} · ${short(t.last.day)}`
+                        : 'Not bought yet'}
                   </small>
                 </button>
               ))}
-              <button
-                className="mn-tile new"
-                onClick={() => setFresh({ name: find.trim(), kind: kind, unit: undefined })}
-                data-testid="mn-something-else"
-              >
-                <b>+ {find.trim() ? `Add “${find.trim()}”` : 'Something else'}</b>
-              </button>
+              {!arranging && (
+                <button
+                  className="mn-tile new"
+                  onClick={() => setDraft({ name: find.trim(), kind, unit: undefined })}
+                  data-testid="mn-something-else"
+                >
+                  <b>+ {find.trim() ? `Add “${find.trim()}”` : 'Something else'}</b>
+                </button>
+              )}
             </div>
+            {arranging && hidden.length > 0 && (
+              <div className="mn-off" data-testid="mn-hidden">
+                <div className="mn-grp">Taken off the list</div>
+                {hidden.map((h) => (
+                  <div key={h.id}>
+                    <span>{h.name}</span>
+                    <button className="link" disabled={busy} onClick={() => hide(h.id, false)}>
+                      Put back
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {!find.trim() && (
+              <button className="mn-arrange" onClick={() => setArranging(!arranging)} data-testid="mn-arrange">
+                {arranging ? 'Done changing the list' : 'Rename or remove items'}
+              </button>
+            )}
           </div>
         )}
 
-        {step === 'pick' && fresh && (
+        {step === 'pick' && draft && (
           <div className="mn-body">
-            <div className="field">
-              <label htmlFor="mn-new-name">What is it called?</label>
-              <input
-                id="mn-new-name"
-                className="in"
-                maxLength={32}
-                value={fresh.name}
-                onChange={(e) => setFresh({ ...fresh, name: e.target.value })}
-                data-testid="mn-new-name"
-              />
-            </div>
-            <div className="field">
-              <label>What kind</label>
-              <div className="mn-chips wrap">
-                {SPEND_KINDS.map((k) => (
-                  <button
-                    key={k}
-                    className={fresh.kind === k ? 'on' : ''}
-                    onClick={() => setFresh({ ...fresh, kind: k })}
-                  >
-                    {KIND_NAME[k]}
-                  </button>
-                ))}
+            <ItemForm d={draft} set={setDraft} />
+            {draft.id && (
+              <div className="mn-danger">
+                <Bin
+                  label="Take off the list"
+                  sure={`Yes, take ${draft.name || 'it'} off`}
+                  disabled={busy}
+                  onConfirm={() => hide(draft.id!, true)}
+                  testid="mn-item-hide"
+                />
               </div>
-            </div>
-            <div className="field">
-              <label>Counted in</label>
-              <div className="mn-chips wrap">
-                {(['kg', 'litre', 'piece', 'packet', null] as const).map((u) => (
-                  <button
-                    key={String(u)}
-                    className={fresh.unit === u ? 'on' : ''}
-                    onClick={() => setFresh({ ...fresh, unit: u })}
-                    data-testid={`mn-new-unit-${u ?? 'none'}`}
-                  >
-                    {u === null ? 'Just an amount' : u}
-                  </button>
-                ))}
-              </div>
-            </div>
+            )}
           </div>
         )}
 
         {step === 'item' && tile && (
           <div className="mn-body">
-            {unit && (
-              <div className="field">
-                <label>How much</label>
-                <div className="mn-qty">
-                  <div className="mn-step">
-                    <button onClick={() => setQty(Math.max(stepOf(unit), qty - stepOf(unit)))} aria-label="Less">
-                      −
-                    </button>
-                    <span data-testid="mn-qty">{qty}</span>
-                    <button onClick={() => setQty(Math.min(100_000, qty + stepOf(unit)))} aria-label="More">
-                      +
-                    </button>
-                  </div>
-                  {unitsFor(tile.unit).length > 1 && (
-                    <div className="mn-chips">
-                      {unitsFor(tile.unit).map((u) => (
-                        <button
-                          key={u}
-                          className={unit === u ? 'on' : ''}
-                          onClick={() => {
-                            setUnit(u);
-                            setQty(u === 'g' || u === 'ml' ? 500 : 1);
-                          }}
-                        >
-                          {u}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {unitsFor(tile.unit).length === 1 && (
-                    <span className="mn-unit">{qtyLabel(qty, unit).split(' ')[1]}</span>
-                  )}
-                </div>
-                <div className="mn-quick">
-                  {(QUICK[unit] ?? []).map((n) => (
-                    <button key={n} className={qty === n ? 'on' : ''} onClick={() => setQty(n)}>
-                      {n}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            {unit && <HowMuch tile={tile} unit={unit} setUnit={setUnit} qty={qty} setQty={setQty} />}
             <div className="field">
               <label htmlFor="mn-amount">Paid</label>
               <div className="mn-amt">
@@ -301,7 +303,7 @@ export function MoneyAdd(
                   inputMode="numeric"
                   autoComplete="off"
                   placeholder="0"
-                  value={amount}
+                  value={amount ? Number(amount).toLocaleString('en-IN') : ''}
                   onChange={(e) => setAmount(e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 7))}
                   data-testid="mn-amount"
                 />
@@ -356,22 +358,22 @@ export function MoneyAdd(
           </div>
         )}
         <div className="mn-foot">
-          {step === 'pick' && fresh && (
+          {step === 'pick' && draft && (
             <>
-              <button className="btn o" onClick={() => setFresh(null)}>
+              <button className="btn o" onClick={() => setDraft(null)}>
                 Back
               </button>
               <button
                 className="btn y"
-                disabled={busy || !fresh.name.trim() || !fresh.kind || fresh.unit === undefined}
-                onClick={addItem}
+                disabled={busy || !draft.name.trim() || !draft.kind || draft.unit === undefined}
+                onClick={saveItem}
                 data-testid="mn-new-save"
               >
-                Add {fresh.name.trim() || 'it'}
+                {draft.id ? 'Save' : `Add ${draft.name.trim() || 'it'}`}
               </button>
             </>
           )}
-          {step === 'pick' && !fresh && lines.length > 0 && (
+          {step === 'pick' && !draft && lines.length > 0 && (
             <button className="btn y" onClick={() => setStep('trip')} data-testid="mn-review">
               {lines.length} {lines.length === 1 ? 'item' : 'items'} · {inr(total)} · Review and save
             </button>
@@ -401,7 +403,7 @@ export function MoneyAdd(
           )}
           {step === 'trip' && (
             <button className="btn y" disabled={busy} onClick={() => save(lines)} data-testid="mn-save-trip">
-              Save trip · {inr(total)}
+              {ed ? 'Save the correction' : 'Save trip'} · {inr(total)}
             </button>
           )}
         </div>

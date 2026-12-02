@@ -195,6 +195,7 @@ export interface MoneyReport {
   today: string;
   summary: MoneySummary;
   tiles: Tile[];
+  hiddenItems?: SpendItem[]; // taken off the list (missing from an older server)
   buyers: string[];
   costs: MonthlyCost[];
   trips: Trip[];
@@ -208,9 +209,11 @@ export type MoneyChange =
         buyer: string | null;
         lines: { itemId: string; qty: number | null; unit: Unit | null; amount: number }[];
       };
+      replaces?: string; // a saved purchase this one corrects
     }
   | { removeTrip: string }
-  | { item: { name: string; kind: SpendKind; unit: Unit | null } }
+  | { item: { id?: string; name: string; kind: SpendKind; unit: Unit | null } }
+  | { hideItem: string; on?: boolean }
   | { cost: Omit<MonthlyCost, 'id'> & { id?: string } }
   | { removeCost: string }
   | { quiet: string; on?: boolean };

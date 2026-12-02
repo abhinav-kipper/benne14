@@ -3407,7 +3407,13 @@
   font-size: 24px;
   color: var(--cream);
 }
+.adm .mn-step input,
 .adm .mn-step span {
+  width: 80px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--cream);
   min-width: 72px;
   text-align: center;
   font-family: var(--display);
@@ -3619,4 +3625,117 @@
   font-size: 14px;
   line-height: 1.4;
   color: var(--chalk-3);
+}
+
+/* Money: delete in two taps (a bin, then the same button in red), edit, groups of monthly costs,
+   the list editor and the undo line */
+.adm .mn-bin {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1.5px solid #e7b7a8;
+  background: none;
+  color: var(--chilli);
+  font: 700 15px var(--body);
+  transition:
+    background var(--fast),
+    color var(--fast);
+}
+.adm .mn-bin svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.adm .mn-bin.sure {
+  background: var(--chilli);
+  border-color: var(--chilli);
+  color: #fff;
+}
+.adm .mn-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: none;
+  color: var(--cream);
+  font: 700 15px var(--body);
+}
+.adm .mn-edit svg {
+  width: 18px;
+  height: 18px;
+}
+.adm .mn-acts {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+.adm .mn-danger {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.adm .mn-arrange {
+  display: block;
+  margin: 16px auto 0;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid var(--benne);
+  padding: 0;
+  font: 700 15px var(--body);
+  color: var(--cream);
+}
+.adm .mn-tiles.arranging .mn-tile {
+  border-style: dashed;
+}
+.adm .mn-off {
+  margin-top: 14px;
+}
+.adm .mn-off > div:not(.mn-grp) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+  color: var(--cream-2);
+}
+.adm .mn-cgroup {
+  margin-top: 18px;
+}
+.adm .mn-ch {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: 6px;
+  border-bottom: 1.5px solid var(--cream);
+}
+.adm .mn-ch b {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 22px;
+  text-transform: uppercase;
+}
+.adm .mn-ch span {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--cream-2);
+}
+.adm .mn-addin {
+  min-height: 44px;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: 700 14.5px var(--body);
+  color: var(--benne-fg);
+}
+.adm .mn-ask.done > i {
+  background: var(--leaf);
 }

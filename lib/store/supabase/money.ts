@@ -91,14 +91,22 @@ export async function removeTrip(db: Db, trip: string) {
 }
 
 export async function listSpendItems(db: Db): Promise<SpendItem[]> {
-  const { data, error } = await db.from('spend_items').select('id,name,kind,unit').order('created_at');
-  if (missing(error)) return [];
-  if (error) throw new StoreError(error.message, 500);
-  return data as SpendItem[];
+  const read = (cols: string) => db.from('spend_items').select(cols).order('created_at');
+  let r = await read('id,name,kind,unit,hidden');
+  if (r.error?.code === '42703') r = await read('id,name,kind,unit'); // before 0022
+  if (missing(r.error)) return [];
+  if (r.error) throw new StoreError(r.error.message, 500);
+  return (r.data as unknown as (SpendItem & { hidden?: boolean })[]).map(({ hidden, ...i }) =>
+    hidden ? { ...i, hidden: true } : i,
+  );
 }
 
 export async function saveSpendItem(db: Db, i: SpendItem) {
-  const { error } = await db.from('spend_items').upsert({ id: i.id, name: i.name, kind: i.kind, unit: i.unit });
+  const { error } = await db
+    .from('spend_items')
+    .upsert({ id: i.id, name: i.name, kind: i.kind, unit: i.unit, hidden: !!i.hidden });
+  if (error?.code === '42703' || error?.code === '23514' || error?.code === 'PGRST204')
+    throw new StoreError('Changing this needs database update 0022_money_items. Run it in Supabase first.', 503);
   check(error);
 }
 

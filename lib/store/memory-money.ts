@@ -29,7 +29,13 @@ export class MemoryMoney extends MemorySystem {
     return [...this.spendItems.values()].map((i) => ({ ...i }));
   }
   async saveSpendItem(i: SpendItem) {
-    this.spendItems.set(i.id, { id: i.id, name: i.name, kind: i.kind, unit: i.unit });
+    this.spendItems.set(i.id, {
+      id: i.id,
+      name: i.name,
+      kind: i.kind,
+      unit: i.unit,
+      ...(i.hidden ? { hidden: true } : {}),
+    });
   }
   async listMonthlyCosts() {
     return [...this.costs.values()].map((c) => ({ ...c }));

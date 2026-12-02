@@ -6,10 +6,10 @@ import {
   cleanCost,
   cleanItem,
   cleanTrip,
+  isBaseItem,
   summarize,
   tilesFor,
   tripsOf,
-  type SpendItem,
 } from '@/lib/money';
 import { addDays, daysBetween, isDay, istDay } from '@/lib/orders';
 import { getStore } from '@/lib/store';
@@ -44,6 +44,7 @@ export async function GET(req: Request) {
       store.appliedMigrations(),
     ]);
     const items = allItems(own);
+    const hiddenItems = allItems(own, true).filter((i) => i.hidden);
     const recent = spends.filter((s) => s.day >= addDays(today, -LOOK_BACK));
     return json({
       ready: store.kind === 'memory' || applied.includes('0021_money'),
@@ -58,6 +59,7 @@ export async function GET(req: Request) {
         today,
       ),
       tiles: tilesFor(items, recent),
+      hiddenItems,
       buyers: buyersOf(recent),
       costs: costs.sort((a, b) => Number(a.varies) - Number(b.varies) || b.amount - a.amount),
       trips: tripsOf(spends.filter((s) => s.day >= from && s.day <= to)).slice(0, 40),
@@ -69,7 +71,8 @@ export async function GET(req: Request) {
 
 // { trip: { key, day, paidWith, buyer?, lines: [{ itemId, qty?, unit?, amount }] } }  a purchase (one or more items)
 // { removeTrip: key }                    takes a purchase out, every item of it
-// { item: { name, kind, unit? } }        a new thing to buy; answers { item }
+// { trip, replaces: key }               a purchase corrected
+// { item: { id?, name, kind, unit? } }   a new thing to buy, or a change to one; { hideItem: id, on? }
 // { cost: { id?, name, kind, amount, varies } } / { removeCost: id }   a monthly cost
 // { quiet: day, on? }                    "nothing bought" that day (on: false takes it back)
 export async function POST(req: Request) {
@@ -81,10 +84,19 @@ export async function POST(req: Request) {
     const today = istDay();
 
     if (b.trip !== undefined) {
-      const items = allItems(await store.listSpendItems());
+      // (any item, those taken off the list too: a correction may carry one bought before it was)
+      const items = allItems(await store.listSpendItems(), true);
       const r = cleanTrip(b.trip, items, today, new Date().toISOString());
       if ('error' in r) return json({ error: r.error }, 400);
+      // { trip, replaces: key }: a purchase corrected. The new one is saved first, then the old one
+      // taken out, so a failure in between leaves both to see (and delete), never neither.
+      if (b.replaces !== undefined && (typeof b.replaces !== 'string' || !/^[a-z0-9-]{8,40}$/.test(b.replaces)))
+        return json({ error: 'Bad purchase' }, 400);
       await store.addTrip(r.spends);
+      if (typeof b.replaces === 'string' && b.replaces !== r.spends[0].trip)
+        await store.removeTrip(b.replaces).catch((e: { status?: number }) => {
+          if (e?.status !== 404) throw e; // already gone: a retry of the same correction
+        });
       return json({ saved: r.spends.length, total: r.spends.reduce((a, s) => a + s.amount, 0) });
     }
     if (b.removeTrip !== undefined) {
@@ -93,12 +105,33 @@ export async function POST(req: Request) {
       await store.removeTrip(b.removeTrip);
       return json({ removed: b.removeTrip });
     }
+    // { item: { id?, name, kind, unit? } }  a new item, or a change to one (the usual ones too)
     if (b.item !== undefined) {
-      const items: SpendItem[] = allItems(await store.listSpendItems());
-      const r = cleanItem(b.item, newId('i'), items);
+      const stored = await store.listSpendItems();
+      const every = allItems(stored, true);
+      const raw = (b.item ?? {}) as Record<string, unknown>;
+      if (raw.id !== undefined && !every.some((i) => i.id === raw.id)) return json({ error: 'No such item' }, 404);
+      if (raw.id === undefined && stored.length >= 200) return json({ error: 'At most 200 items' }, 400);
+      const id = (raw.id as string | undefined) ?? newId('i');
+      const r = cleanItem(raw, id, every);
       if ('error' in r) return json({ error: r.error }, 400);
       await store.saveSpendItem(r);
-      return json({ item: { ...r, custom: true } });
+      return json({ item: { ...r, ...(isBaseItem(id) ? {} : { custom: true }) } });
+    }
+    // { hideItem: id, on? }  takes an item off the list (on: false puts it back)
+    if (b.hideItem !== undefined) {
+      const it = allItems(await store.listSpendItems(), true).find((i) => i.id === b.hideItem);
+      if (!it) return json({ error: 'No such item' }, 404);
+      if (b.on !== undefined && typeof b.on !== 'boolean') return json({ error: 'on must be true or false' }, 400);
+      const hide = b.on !== false;
+      await store.saveSpendItem({
+        id: it.id,
+        name: it.name,
+        kind: it.kind,
+        unit: it.unit,
+        ...(hide ? { hidden: true } : {}),
+      });
+      return json({ hidden: hide });
     }
     if (b.cost !== undefined) {
       const raw = (b.cost ?? {}) as Record<string, unknown>;

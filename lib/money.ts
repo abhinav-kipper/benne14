@@ -31,6 +31,7 @@ export interface SpendItem {
   kind: SpendKind;
   unit: Unit | null; // how it is counted; null = just an amount (a bag of vegetables)
   custom?: boolean;
+  hidden?: boolean; // taken off the list (migration 0022); past purchases keep it
 }
 export const DEFAULT_ITEMS: SpendItem[] = [
   { id: 'butter', name: 'Butter', kind: 'food', unit: 'kg' },
@@ -50,7 +51,26 @@ export const DEFAULT_ITEMS: SpendItem[] = [
   { id: 'cups', name: 'Cups', kind: 'packaging', unit: 'piece' },
   { id: 'cleaning', name: 'Cleaning supplies', kind: 'cleaning', unit: null },
 ];
-export const allItems = (custom: SpendItem[]) => [...DEFAULT_ITEMS, ...custom.map((i) => ({ ...i, custom: true }))];
+// Every item: the usual ones as the owner changed them, then the owner's own. A stored row with a
+// usual item's id is the owner's change to it (name, kind, unit, taken off the list). `all`: with
+// those taken off too (to check a name is free); otherwise only what is on the list.
+export function allItems(stored: SpendItem[], all = false): SpendItem[] {
+  const own = new Map(stored.map((i) => [i.id, i]));
+  const base = new Set(DEFAULT_ITEMS.map((i) => i.id));
+  const out: SpendItem[] = [
+    ...DEFAULT_ITEMS.map((d) => (own.has(d.id) ? { ...d, ...pick(own.get(d.id)!) } : d)),
+    ...stored.filter((i) => !base.has(i.id)).map((i) => ({ ...pick(i), custom: true })),
+  ];
+  return all ? out : out.filter((i) => !i.hidden);
+}
+const pick = (i: SpendItem): SpendItem => ({
+  id: i.id,
+  name: i.name,
+  kind: i.kind,
+  unit: i.unit,
+  ...(i.hidden ? { hidden: true } : {}),
+});
+export const isBaseItem = (id: string) => DEFAULT_ITEMS.some((i) => i.id === id);
 
 // One line of a purchase. A trip to the market is one or more lines under one key, paid one way.
 export interface Spend {
@@ -152,12 +172,15 @@ export function cleanTrip(
   return { spends };
 }
 
-// { name, kind, unit } → a new item; `id` is made by the caller.
+// { name, kind, unit } → an item: a new one (`id` made by the caller) or a change to one already
+// there (its own `id`). `existing`: every item, those taken off the list included.
 export function cleanItem(b: unknown, id: string, existing: SpendItem[]): SpendItem | { error: string } {
   const i = (b ?? {}) as Record<string, unknown>;
   const name = text(i.name, 32);
   if (!name) return { error: 'Give it a name, up to 32 letters' };
-  if (existing.some((x) => x.name.toLowerCase() === name.toLowerCase())) return { error: `${name} is already there` };
+  const same = existing.find((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase());
+  if (same)
+    return { error: same.hidden ? `${name} was taken off the list. Pick another name.` : `${name} is already there` };
   if (!oneOf(SPEND_KINDS, i.kind)) return { error: 'Pick what kind of thing it is' };
   if (i.unit != null && !(oneOf(UNITS, i.unit) && ['kg', 'litre', 'piece', 'packet'].includes(i.unit)))
     return { error: 'Pick how it is counted' };
