@@ -2405,13 +2405,13 @@
   letter-spacing: 0.04em;
   margin-top: 3px;
 }
-.ot-won .ot-coupon {
+.ot-applied .ot-coupon {
   background: #1c1a15;
   color: var(--benne);
   border-style: solid;
   transform: rotate(-4deg) scale(1.06);
 }
-.ot-fresh.ot-won .ot-coupon {
+.ot-fresh.ot-applied .ot-coupon {
   animation: ot-stamp 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both;
 }
 .ot-won .ot-dash {
@@ -2419,6 +2419,51 @@
 }
 .ot-won .ot-done {
   background: #fff;
+}
+/* reached, not yet applied: the coupon nods and a big button asks for the tap that applies it */
+.ot-won:not(.ot-applied) .ot-coupon {
+  animation: ot-nod 1.6s ease-in-out infinite;
+}
+.ot-claim {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  min-height: 92px;
+  border-radius: 20px;
+  background: #fff;
+  color: #1c1a15;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 40px;
+  line-height: 1;
+  text-transform: uppercase;
+  box-shadow: 0 6px 0 #1c1a15;
+  margin-bottom: 6px;
+  animation: ot-call 1.6s ease-in-out infinite;
+  transition: transform var(--fast);
+}
+.ot-claim:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #1c1a15;
+  animation: none;
+}
+@keyframes ot-nod {
+  0%,
+  100% {
+    transform: rotate(5deg) scale(1);
+  }
+  50% {
+    transform: rotate(-3deg) scale(1.1);
+  }
+}
+@keyframes ot-call {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: scale(1.03);
+  }
 }
 /* dishes that would get there */
 .ot-gets {
@@ -2614,7 +2659,9 @@
     transition: none;
   }
   .ot-walker .ot-step,
-  .ot-fresh.ot-won .ot-coupon,
+  .ot-fresh.ot-applied .ot-coupon,
+  .ot-won:not(.ot-applied) .ot-coupon,
+  .ot-claim,
   .ot-tick {
     animation: none;
   }

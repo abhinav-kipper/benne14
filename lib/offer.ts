@@ -84,6 +84,8 @@ export function offerWords(gross: number, offer: DiscountRule) {
     amt: won ? `₹${amount} off` : `₹${short} more`,
     txt: won ? 'is off your bill. Nicely done.' : `and ${gives} comes off your bill`,
     bar: won ? '' : `₹${short} more and ${gives} comes off`, // the menu's cart bar, in one short line
+    // the bar once reached but not yet tapped on in the order (screens/OfferTrail.tsx)
+    waiting: won ? `${gives} off is ready: apply it in your order` : '',
     // how far along the road the host stands: a little in from the start, and short of the coupon until it is reached
     at: won ? 1 : Math.max(0.08, Math.min(0.86, offer.minOrder ? gross / offer.minOrder : 0)),
   };

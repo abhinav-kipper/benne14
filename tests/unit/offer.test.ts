@@ -145,12 +145,15 @@ describe('the words on the offer’s card', () => {
     expect(w).toMatchObject({ short: 41, off: 0, won: false, coupon: '₹30', amt: '₹41 more' });
     expect(w.txt).toBe('and ₹30 comes off your bill');
     expect(w.bar).toBe('₹41 more and ₹30 comes off');
+    expect(w.waiting).toBe('');
     expect(w.at).toBeGreaterThan(0.5);
     expect(w.at).toBeLessThan(1);
   });
   it('a flat offer, reached', () => {
     expect(offerWords(258, OPEN)).toMatchObject({ short: 0, off: 30, won: true, amt: '₹30 off', at: 1, bar: '' });
     expect(offerWords(258, OPEN).txt).toBe('is off your bill. Nicely done.');
+    // until it is tapped on in the order, the menu's bar says it is waiting there
+    expect(offerWords(258, OPEN).waiting).toBe('₹30 off is ready: apply it in your order');
   });
   it('a percentage offer: the coupon says the percent, the headline the real rupees', () => {
     const pct = rule({ kind: 'percent', value: 10, minOrder: 300, maxDiscount: 40 });

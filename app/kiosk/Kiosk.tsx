@@ -145,7 +145,20 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
     () => (lines.length ? priceWithOffers(lines, catalog, code, offer, type) : null),
     [lines, catalog, code, offer, type],
   );
+  // The open offer is shown on the bill once the customer taps "Tap to apply" (screens/OfferTrail.tsx);
+  // until then the screens show the order without it. The server applies it either way, and going on
+  // to pay applies it on screen too, so nobody pays more than they were shown.
+  const [claimed, setClaimed] = useState(false);
+  const reached = deal?.from === 'open';
+  useEffect(() => {
+    if (!reached) setClaimed(false);
+  }, [reached]);
   const priced = deal?.priced ?? null;
+  const unclaimed = useMemo(
+    () => (reached && !claimed ? priceWithOffers(lines, catalog, null, null, type).priced : null),
+    [reached, claimed, lines, catalog, type],
+  );
+  const shown = unclaimed ?? priced;
   const count = priced?.itemCount ?? 0;
   // The stamp card (only while the owner has it on): this number's card, and the free dish the
   // order will carry if the card has earned it. The server decides; this is what it will do.
@@ -223,9 +236,15 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
             lines={lines}
             setQty={setQty}
             count={count}
-            total={priced?.total ?? 0}
+            total={shown?.total ?? 0}
             // (an order with a combo in it gets no offer)
-            nudge={deal && offer && deal.from !== 'typed' && !deal.combos ? offerWords(deal.gross, offer).bar : ''}
+            nudge={
+              deal && offer && deal.from !== 'typed' && !deal.combos
+                ? reached && !claimed
+                  ? offerWords(deal.gross, offer).waiting
+                  : offerWords(deal.gross, offer).bar
+                : ''
+            }
             onCart={() => setScreen('cart')}
             onStartOver={startOver}
           />
@@ -255,7 +274,9 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
               setCode(r.rule);
             }}
             onCodeRemove={() => setCode(null)}
-            priced={priced}
+            priced={shown!}
+            claimed={claimed}
+            onClaim={() => setClaimed(true)}
             offer={offer}
             from={deal!.from}
             gross={deal!.gross}
@@ -271,6 +292,7 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
             onStartOver={startOver}
             note={cartNote}
             onPay={() => {
+              setClaimed(true);
               setCartNote(null);
               setScreen('pay');
             }}

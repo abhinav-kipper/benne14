@@ -36,6 +36,8 @@ export function Cart(p: {
   priced: ReturnType<typeof priceOrder>;
   // The open offer, if there is one today; which rule gave this order's discount; the item total before it.
   offer: DiscountRule | null;
+  claimed: boolean; // the open offer has been tapped on (until then `priced` is the order without it)
+  onClaim: () => void;
   from: 'typed' | 'open' | null;
   gross: number;
   combos: boolean; // the order has a combo or deal in it: no code and no offer on it
@@ -170,6 +172,8 @@ export function Cart(p: {
             })}
             qtyOf={p.qtyOf}
             onAdd={p.onAdd}
+            claimed={p.claimed}
+            onClaim={p.onClaim}
           />
         )}
         {/* a combo is the deal: say once why the offer or a typed code is not on this order */}
