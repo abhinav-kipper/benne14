@@ -167,7 +167,7 @@ describe('the words on the offer’s card', () => {
   it('the popup on reaching the offer says it is on the bill, and why', () => {
     expect(cheerWords(OPEN, 30)).toEqual({
       head: '₹30 off',
-      sub: 'applied to your order',
+      sub: 'applied to your dishes',
       why: 'Your order is over ₹250, so it is already on your bill.',
     });
     const pct = rule({ kind: 'percent', value: 10, minOrder: null });

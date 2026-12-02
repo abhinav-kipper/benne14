@@ -19,7 +19,7 @@ const SHOW_MS = 7000;
 
 // Watches the order: when it goes from not having the open offer to having it, there is news.
 // `applied` is "the open offer is what came off this order" (not a typed code, no combo).
-export function useOfferCheer(applied: boolean, make: () => Cheer | null) {
+export function useOfferCheer(applied: boolean, make: () => Cheer | null, interrupted = false) {
   const [cheer, setCheer] = useState<Cheer | null>(null);
   const was = useRef(applied);
   const build = useRef(make);
@@ -30,6 +30,9 @@ export function useOfferCheer(applied: boolean, make: () => Cheer | null) {
     if (applied && !before) setCheer(build.current());
     if (!applied) setCheer(null);
   }, [applied]);
+  useEffect(() => {
+    if (interrupted) setCheer(null);
+  }, [interrupted]);
   return [cheer, () => setCheer(null)] as const;
 }
 

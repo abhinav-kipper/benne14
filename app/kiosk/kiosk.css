@@ -2783,4 +2783,7 @@
   .oc-coupon {
     animation: none;
   }
+  .oc-ok i {
+    display: none;
+  }
 }

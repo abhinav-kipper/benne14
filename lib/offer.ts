@@ -75,7 +75,7 @@ export function priceWithOffers(
 export function cheerWords(offer: DiscountRule, off: number) {
   return {
     head: `₹${off} off`,
-    sub: 'applied to your order',
+    sub: 'applied to your dishes', // before GST: the bill drops a little more, as GST is on less
     why: offer.minOrder
       ? `Your order is over ₹${offer.minOrder}, so it is already on your bill.`
       : 'Today’s offer is already on your bill.',
