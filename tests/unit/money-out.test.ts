@@ -8,6 +8,8 @@ import {
   cleanTrip,
   monthlyFor,
   per100,
+  periodFor,
+  rangeFor,
   summarize,
   tilesFor,
   tripsOf,
@@ -275,5 +277,26 @@ describe('what the shop kept', () => {
       ['trip-2', 70, [0]],
       ['trip-1', 150, [0, 1]],
     ]);
+  });
+});
+
+describe('which days the tab shows', () => {
+  const today = '2027-01-06'; // a Wednesday, early in a new year
+  it('this week from Monday, this month so far, and whole months before it, across a new year', () => {
+    expect(rangeFor({ week: true }, today)).toEqual({ from: '2027-01-04', to: today });
+    expect(rangeFor({ back: 0 }, today)).toEqual({ from: '2027-01-01', to: today });
+    expect(rangeFor({ back: 1 }, today)).toEqual({ from: '2026-12-01', to: '2026-12-31' });
+    expect(rangeFor({ back: 2 }, today)).toEqual({ from: '2026-11-01', to: '2026-11-30' });
+    expect(rangeFor({ back: 12 }, today)).toEqual({ from: '2026-01-01', to: '2026-01-31' });
+    expect(rangeFor({ back: 11 }, '2027-03-10')).toEqual({ from: '2026-04-01', to: '2026-04-30' });
+    expect(rangeFor({ back: 1 }, '2028-03-10')).toEqual({ from: '2028-02-01', to: '2028-02-29' }); // a leap year
+  });
+  it('a purchase just saved is shown in its own month; the view stays when it already has it', () => {
+    expect(periodFor('2026-11-06', { back: 0 }, '2026-12-02')).toEqual({ back: 1 });
+    expect(periodFor('2026-10-20', { back: 0 }, '2026-12-02')).toEqual({ back: 2 });
+    expect(periodFor('2026-12-01', { back: 0 }, '2026-12-02')).toEqual({ back: 0 });
+    expect(periodFor('2026-12-01', { week: true }, '2026-12-02')).toEqual({ week: true }); // Tue 1 Dec is in this week
+    expect(periodFor('2026-11-28', { week: true }, '2026-12-02')).toEqual({ back: 1 });
+    expect(periodFor('2025-01-01', { back: 0 }, '2026-12-02')).toEqual({ back: 12 }); // no further than a year
   });
 });

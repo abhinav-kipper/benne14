@@ -318,3 +318,39 @@ test('"Pick a day" opens the calendar wherever it is tapped, and the day picked 
   expect(t).toMatchObject({ day, total: 310 });
   expect((await change(request, { removeTrip: t.key })).ok()).toBe(true);
 });
+
+test('a purchase dated in an earlier month shows straight away, in its month, and older months can be opened', async ({
+  page,
+  request,
+}) => {
+  const t = today();
+  const lastMonth = new Date(Date.UTC(Number(t.slice(0, 4)), Number(t.slice(5, 7)) - 2, 15)).toISOString().slice(0, 10);
+  const twoBack = new Date(Date.UTC(Number(t.slice(0, 4)), Number(t.slice(5, 7)) - 3, 10)).toISOString().slice(0, 10);
+  await owner(page);
+  for (const [day, amount] of [
+    [lastMonth, 444],
+    [twoBack, 333],
+  ] as const) {
+    await page.getByTestId('money-month').click();
+    await page.getByTestId('money-add').click();
+    await page.getByTestId('mn-tile-ghee').click();
+    await page.getByTestId('mn-pickday').fill(day);
+    await page.getByTestId('mn-amount').fill(String(amount));
+    await page.getByTestId('mn-save').click();
+    await expect(page.getByTestId('money-saved')).toContainText(`Ghee ₹${amount}`);
+    // the tab moved to that month, and the purchase is in its list
+    await expect(page.getByTestId('money-trips')).toContainText(`₹${amount}`);
+    await expect(page.getByTestId('money-month-name')).toBeVisible();
+  }
+  // and the months can be stepped through
+  await page.getByTestId('money-later').click();
+  await expect(page.getByTestId('money-trips')).toContainText('₹444');
+  await page.getByTestId('money-earlier').click();
+  await expect(page.getByTestId('money-trips')).toContainText('₹333');
+  await page.getByTestId('money-month').click();
+  await expect(page.getByTestId('money-month-name')).toHaveCount(0);
+  for (const day of [lastMonth, twoBack]) {
+    const r = await (await request.get(`/api/admin/money?from=${day}&to=${day}`, { headers: H })).json();
+    for (const x of r.trips) expect((await change(request, { removeTrip: x.key })).ok()).toBe(true);
+  }
+});

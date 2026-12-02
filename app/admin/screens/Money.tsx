@@ -4,34 +4,19 @@
 // in admin.css.
 import { useCallback, useEffect, useState } from 'react';
 import { admin, ApiError, type MoneyReport } from '@/lib/client';
-import { qtyLabel, type MoneySummary, type Trip } from '@/lib/money';
-import { addDays, istDay } from '@/lib/orders';
+import { MAX_BACK, periodFor, qtyLabel, rangeFor, type MoneySummary, type Period, type Trip } from '@/lib/money';
+import { istDay } from '@/lib/orders';
 import { MoneyAdd } from './MoneyAdd';
 import { Days, Hundred, TripRow } from './MoneySections';
 import { MoneyCosts } from './MoneyCosts';
 import { Bar, dayLabel, inr, type Ctx } from './shared';
 
-type Period = 'week' | 'month' | 'last';
-const PERIODS: [Period, string][] = [
-  ['week', 'This week'],
-  ['month', 'This month'],
-  ['last', 'Last month'],
-];
-export function rangeFor(p: Period, today: string) {
-  if (p === 'week') {
-    const dow = new Date(today + 'T00:00:00Z').getUTCDay();
-    return { from: addDays(today, -((dow + 6) % 7)), to: today };
-  }
-  const first = `${today.slice(0, 8)}01`;
-  if (p === 'month') return { from: first, to: today };
-  const end = addDays(first, -1);
-  return { from: `${end.slice(0, 8)}01`, to: end };
-}
 const short = (d: string) => dayLabel(d, { day: 'numeric', month: 'short' });
 
 export function Money(p: Ctx) {
   const today = istDay();
-  const [period, setPeriod] = useState<Period>('month');
+  const [period, setPeriod] = useState<Period>({ back: 0 });
+  const [saved, setSaved] = useState<string | null>(null); // what was just saved, and where it shows
   const { from, to } = rangeFor(period, today);
   const [d, setD] = useState<MoneyReport | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -69,7 +54,21 @@ export function Money(p: Ctx) {
   };
 
   const s = d?.summary;
-  const name = PERIODS.find(([k]) => k === period)![1].toLowerCase();
+  const back = 'back' in period ? period.back : -1;
+  const name =
+    back === -1
+      ? 'this week'
+      : back === 0
+        ? 'this month'
+        : back === 1
+          ? 'last month'
+          : `in ${dayLabel(from, { month: 'long' })}`;
+  const tabs: [string, string, Period][] = [
+    ['week', 'This week', { week: true }],
+    ['month', 'This month', { back: 0 }],
+    ['last', back > 1 ? dayLabel(from, { month: 'long' }) : 'Last month', { back: back > 1 ? back : 1 }],
+  ];
+  const isOn = (t: Period) => ('week' in t ? back === -1 : back > 0 ? t.back > 0 : t.back === 0);
   return (
     <section className="screen-money">
       <div className="counter">
@@ -82,13 +81,16 @@ export function Money(p: Ctx) {
           }
         />
         <div className="mn-periods" role="tablist">
-          {PERIODS.map(([k, label]) => (
+          {tabs.map(([k, label, t]) => (
             <button
               key={k}
               role="tab"
-              aria-selected={period === k}
-              className={period === k ? 'on' : ''}
-              onClick={() => setPeriod(k)}
+              aria-selected={isOn(t)}
+              className={isOn(t) ? 'on' : ''}
+              onClick={() => {
+                setPeriod(t);
+                setSaved(null);
+              }}
               data-testid={`money-${k}`}
             >
               {label}
@@ -97,6 +99,22 @@ export function Money(p: Ctx) {
         </div>
       </div>
       <div className="slip mn-slip" data-testid="money-slip">
+        {back > 0 && (
+          <div className="mn-months">
+            <button
+              onClick={() => setPeriod({ back: back + 1 })}
+              disabled={back >= MAX_BACK}
+              aria-label="Earlier month"
+              data-testid="money-earlier"
+            >
+              ‹ Earlier
+            </button>
+            <b data-testid="money-month-name">{dayLabel(from, { month: 'long', year: 'numeric' })}</b>
+            <button onClick={() => setPeriod({ back: back - 1 })} aria-label="Later month" data-testid="money-later">
+              Later ›
+            </button>
+          </div>
+        )}
         <div className="mn-top">
           <span className="eyebrow">Kept {name}</span>
           {s?.per100 && s.spent + s.out.staff + s.out.rent > 0 && (
@@ -115,6 +133,15 @@ export function Money(p: Ctx) {
         {s && <Rows s={s} setUp={() => setCosts(true)} />}
       </div>
 
+      {saved && (
+        <div className="mn-ask done" data-testid="money-saved">
+          <i />
+          <div>{saved}</div>
+          <button onClick={() => setSaved(null)} aria-label="Close">
+            OK
+          </button>
+        </div>
+      )}
       {d && !d.ready && (
         <div className="mn-ask" data-testid="money-not-ready">
           <i />
@@ -263,9 +290,19 @@ export function Money(p: Ctx) {
           today={today}
           day={adding.day}
           close={() => setAdding(null)}
-          saved={() => {
+          saved={(what) => {
             setAdding(null);
-            load();
+            // show the month the purchase is in, and say where it went
+            const to = periodFor(what.day, period, today);
+            const same = JSON.stringify(to) === JSON.stringify(period);
+            setSaved(
+              `Saved: ${what.label} ${inr(what.total)} for ${dayLabel(what.day, { weekday: 'short', day: 'numeric', month: 'short' })}` +
+                (same
+                  ? '.'
+                  : `. Showing ${'back' in to && to.back === 0 ? 'this month' : dayLabel(what.day, { month: 'long' })}.`),
+            );
+            if (same) load();
+            else setPeriod(to);
           }}
         />
       )}

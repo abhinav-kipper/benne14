@@ -39,7 +39,7 @@ export function MoneyAdd(
     day: string;
     editing?: Trip | null; // a saved purchase to correct
     close: () => void;
-    saved: () => void;
+    saved: (what: { day: string; total: number; label: string }) => void;
   },
 ) {
   const ed = p.editing ?? null;
@@ -135,7 +135,11 @@ export function MoneyAdd(
     } catch {
       // a remembered name is only a convenience
     }
-    p.saved();
+    p.saved({
+      day,
+      total: all.reduce((a, l) => a + l.amount, 0),
+      label: all.length === 1 ? all[0].tile.name : `${all.length} items`,
+    });
   };
   const saveItem = async () => {
     if (!draft || busy) return;

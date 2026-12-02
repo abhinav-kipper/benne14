@@ -405,3 +405,28 @@ export function tripsOf(spends: Spend[]) {
     .sort((a, b) => b.day.localeCompare(a.day) || b.at.localeCompare(a.at));
 }
 export type Trip = ReturnType<typeof tripsOf>[number];
+
+// ---- which days the Money tab shows ------------------------------------------------------------
+
+// This week, or a month: `back` 0 is this month so far, 1 last month, 2 the one before, and so on.
+export type Period = { week: true } | { back: number };
+export const MAX_BACK = 12; // a year of months, as far as purchases are kept to be entered
+const monthOf = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
+export function rangeFor(p: Period, today: string) {
+  if ('week' in p) {
+    const dow = new Date(today + 'T00:00:00Z').getUTCDay();
+    return { from: addDays(today, -((dow + 6) % 7)), to: today };
+  }
+  const m = monthOf(today) - p.back;
+  const from = `${Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, '0')}-01`;
+  if (p.back === 0) return { from, to: today };
+  const next = m + 1;
+  const to = addDays(`${Math.floor(next / 12)}-${String((next % 12) + 1).padStart(2, '0')}-01`, -1);
+  return { from, to };
+}
+// The period a day falls in, for showing a purchase just saved: this week's view stays if it has it.
+export function periodFor(day: string, now: Period, today: string): Period {
+  const r = rangeFor(now, today);
+  if (day >= r.from && day <= r.to) return now;
+  return { back: Math.min(MAX_BACK, Math.max(0, monthOf(today) - monthOf(day))) };
+}
