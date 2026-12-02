@@ -259,7 +259,7 @@ function Rows({ s, setUp }: { s: MoneySummary; setUp: () => void }) {
   );
   return (
     <div className="mn-rows">
-      {row('Takings', s.takings, 'money-takings', false)}
+      {row('Takings, less GST', s.takings, 'money-takings', false)}
       {row('Food & gas', s.out.food, 'money-food')}
       {s.costsSet ? (
         <>
