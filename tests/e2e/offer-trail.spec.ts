@@ -416,7 +416,8 @@ test('a percentage offer with no minimum is simply applied: the card shows only 
   await saveCode(request, { code: 'TENPC', kind: 'percent', value: 10, maxDiscount: 40, auto: true });
   expect((await codes(request)).filter((c) => c.auto).map((c) => c.code)).toEqual(['TENPC']);
   await toCart(page);
-  await expect(page.getByTestId('cartbar-offer')).toHaveCount(0); // nothing more to add
+  // nothing more to add: the bar says it is waiting in the order
+  await expect(page.getByTestId('cartbar-offer')).toHaveText('10% off is ready: apply it in your order');
   await page.getByTestId('cartbar').click();
   const trail = page.getByTestId('offer-trail');
   await expect(trail).toHaveAttribute('data-won', 'true');
