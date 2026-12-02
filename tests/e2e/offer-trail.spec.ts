@@ -207,7 +207,7 @@ test('kiosk: the card says how much more, a tapped dish unlocks it, and the orde
   await expect(cheer).toBeVisible();
   await expect(page.getByTestId('offer-cheer-head')).toContainText('₹30 off');
   await expect(page.getByTestId('offer-cheer-why')).toHaveText(
-    'Your order is over ₹250, so it is already on your bill. No code needed.',
+    'Your order is over ₹250, so it is already on your bill.',
   );
   await expect(page.getByTestId('offer-cheer-slip')).toContainText(`₹${total(DOSA + prices[0])}`);
   await expect(page.getByTestId('offer-cheer-slip')).toContainText(`₹${total(DOSA + prices[0] - 30)}`);
@@ -407,7 +407,10 @@ test('a percentage offer with no minimum is simply applied: the card shows only 
   await saveCode(request, { code: 'TENPC', kind: 'percent', value: 10, maxDiscount: 40, auto: true });
   expect((await codes(request)).filter((c) => c.auto).map((c) => c.code)).toEqual(['TENPC']);
   await toCart(page);
-  await expect(page.getByTestId('cartbar-offer')).toHaveCount(0); // nothing more to add
+  // nothing more to add: the first dish gets it, the popup says so on the menu, and so does the bar
+  await expect(page.getByTestId('offer-cheer-why')).toHaveText('Today’s offer is already on your bill.');
+  await page.getByTestId('offer-cheer-ok').click();
+  await expect(page.getByTestId('cartbar-offer')).toHaveText('₹21 off is on your bill');
   await page.getByTestId('cartbar').click();
   const trail = page.getByTestId('offer-trail');
   await expect(trail).toHaveAttribute('data-won', 'true');

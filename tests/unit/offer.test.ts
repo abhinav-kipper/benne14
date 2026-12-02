@@ -168,11 +168,11 @@ describe('the words on the offer’s card', () => {
     expect(cheerWords(OPEN, 30)).toEqual({
       head: '₹30 off',
       sub: 'applied to your order',
-      why: 'Your order is over ₹250, so it is already on your bill. No code needed.',
+      why: 'Your order is over ₹250, so it is already on your bill.',
     });
     const pct = rule({ kind: 'percent', value: 10, minOrder: null });
     expect(cheerWords(pct, 21).head).toBe('₹21 off'); // the rupees, not the percent
-    expect(cheerWords(pct, 21).why).toBe('Today’s offer is already on your bill. No code needed.');
+    expect(cheerWords(pct, 21).why).toBe('Today’s offer is already on your bill.');
   });
   it('an offer with no minimum is simply reached', () => {
     const always = rule({ kind: 'percent', value: 10, minOrder: null });

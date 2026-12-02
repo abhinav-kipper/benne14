@@ -77,8 +77,8 @@ export function cheerWords(offer: DiscountRule, off: number) {
     head: `₹${off} off`,
     sub: 'applied to your order',
     why: offer.minOrder
-      ? `Your order is over ₹${offer.minOrder}, so it is already on your bill. No code needed.`
-      : 'Today’s offer is already on your bill. No code needed.',
+      ? `Your order is over ₹${offer.minOrder}, so it is already on your bill.`
+      : 'Today’s offer is already on your bill.',
   };
 }
 
