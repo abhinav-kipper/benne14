@@ -1063,11 +1063,6 @@
 .adm .sheet.i-sheet .share-b .btn {
   height: 44px;
   font-size: 15px;
-  background: rgba(120, 100, 60, 0.13);
-}
-.adm .sheet.i-sheet .share-b .btn.on {
-  background: var(--i-ink);
-  color: #fff;
 }
 .adm .sheet.i-sheet .share-qr {
   font-size: 15px;
@@ -2186,7 +2181,7 @@
   color: var(--i-ink);
 }
 .adm .sheet.i-sheet .range.inset button.on {
-  background: var(--i-card);
+  background: #fffdf9;
   color: var(--i-ink);
   font-weight: 600;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
@@ -2256,12 +2251,19 @@
 }
 /* buttons that sit on a card (give the bill): filled, so they read as buttons */
 .adm .sheet.i-sheet .share-b .btn {
-  background: var(--i-fill);
-  color: var(--i-tint);
-}
-.adm .sheet.i-sheet .share-b .btn.on {
   background: var(--i-ink);
   color: #fff;
+  transition:
+    background-color 120ms ease-out,
+    transform 100ms ease-out;
+}
+.adm .sheet.i-sheet .share-b .btn:active {
+  background: #4a463d; /* lighter under the finger */
+}
+/* while the QR is showing, its button is the yellow one */
+.adm .sheet.i-sheet .share-b .btn.on {
+  background: var(--benne);
+  color: #1c1a15;
 }
 .adm .sheet.i-sheet .btn.y:disabled {
   opacity: 0.45;
