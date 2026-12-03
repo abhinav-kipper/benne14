@@ -16,6 +16,7 @@ import { Reports } from './screens/Reports';
 import type { Tab } from './screens/shared';
 import { Today } from './screens/Today';
 import { Update } from './Update';
+import { onBack } from './back';
 
 export default function Admin() {
   const [pin, setPin] = useState<string | null>(null);
@@ -63,6 +64,16 @@ export default function Admin() {
   useEffect(() => {
     reload();
   }, [reload, tab]);
+  // Android's Back on a page that opened from another goes to that page, not out of the app.
+  // Technical sits on top of System, so each has its own step: Back never has to add one.
+  const under = tab === 'system' || tab === 'tech' ? 'today' : tab === 'history' ? 'menu' : null;
+  useEffect(() => {
+    if (under) return onBack(() => setTab(under));
+  }, [under]);
+  const onTech = tab === 'tech';
+  useEffect(() => {
+    if (onTech) return onBack(() => setTab('system'));
+  }, [onTech]);
   const toConfirm = (live.orders ?? []).filter((o) => o.status === 'awaiting_cash').length;
 
   if (!ready) return null;

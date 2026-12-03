@@ -7,6 +7,7 @@ import { COMES_WITH, TEST_CAT, extrasOf, photoFor, placeholderFor, type Catalog,
 import { DishExtras, extrasChanged, rowsOf } from './DishExtras';
 import { PhotoField } from './PhotoField';
 import type { Ctx } from './shared';
+import { Grab } from './Grab';
 
 const say = (e: unknown, what: string) => (e instanceof ApiError ? e.message : `${what}: no internet.`);
 
@@ -137,7 +138,7 @@ export function DishSheet(
     <>
       <div className="scrim" onClick={p.close} />
       <div className="sheet i-sheet" data-testid="dish-sheet">
-        <div className="grab" />
+        <Grab close={p.close} />
         <div className="hd">
           <div>
             <span className="eyebrow">{item ? (live ? 'Edit dish' : 'Draft') : 'New dish'}</span>

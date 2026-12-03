@@ -2849,3 +2849,11 @@
 .adm .ios .i-day::after {
   content: none;
 }
+
+/* a sheet that can be pulled down: the page behind never scrolls or refreshes with it */
+.adm .sheet.i-sheet {
+  overscroll-behavior: contain;
+}
+.adm .sheet.i-sheet .grab {
+  touch-action: none;
+}
