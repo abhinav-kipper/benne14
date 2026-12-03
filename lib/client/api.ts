@@ -48,6 +48,23 @@ export const api = {
     offers?: boolean; // the stamp card's tick box: offers on WhatsApp too
     reward?: boolean; // the kiosk showed the stamp card's free dish; the server refuses if it cannot add it
   }) => callOrder<Order>('/api/orders', { method: 'POST', body: JSON.stringify(b), headers: kioskHeader() }),
+  // A test run's checkout: the same cart, with the staff PIN typed at the pay step. No payment follows.
+  placeTestOrder: (
+    b: {
+      key: string;
+      type: OrderType;
+      name: string | null;
+      lines: CartLine[];
+      code?: string | null;
+      expectTotal?: number;
+    },
+    pin: string,
+  ) =>
+    callOrder<Order>('/api/test-orders', {
+      method: 'POST',
+      body: JSON.stringify(b),
+      headers: { ...kioskHeader(), 'x-staff-pin': pin },
+    }),
   // What the cart asks for (the owner's switches), and whether a code works for this cart.
   // enrolled: is this tablet set up as the shop's kiosk (see lib/kioskkey.ts)?
   kiosk: () => call<KioskSays & { enrolled: boolean }>('/api/kiosk', { headers: kioskHeader() }),

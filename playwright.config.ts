@@ -64,6 +64,14 @@ export default defineConfig({
       dependencies: ['stamps'],
       use: { baseURL: 'http://localhost:3109' },
     },
+    // The test run: while one is on, every kiosk on its server places test orders. So it too waits
+    // its turn on the stamp card's server (which has an owner PIN of its own, apart from the staff PIN).
+    {
+      name: 'testrun',
+      testMatch: 'test-run.spec.ts',
+      dependencies: ['offer'],
+      use: { baseURL: 'http://localhost:3109' },
+    },
     // One whole day, checked from every screen: a server to itself, so the day's totals are exactly its own.
     { name: 'day', testMatch: 'shop-day.spec.ts', use: { baseURL: 'http://localhost:3105' } },
     // A lunch rush and a long shift: hundreds of orders, so again a server of its own.

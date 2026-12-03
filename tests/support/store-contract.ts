@@ -694,5 +694,49 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       await s.setQuietDay('2026-11-27', false);
       expect(await s.listQuietDays('2026-11-01', '2026-11-30')).toEqual(['2026-11-26']);
     });
+
+    it('a test run: its orders reach the kitchen list and are counted nowhere else', async () => {
+      const real = await s.placeOrder(input());
+      await s.setStatus(real.id, 'new');
+      // no run on: nothing is placed, and the kiosk is told so
+      expect(await s.testRunOn()).toBe(false);
+      await expect(s.placeTestOrder(input())).rejects.toMatchObject({ status: 409 });
+      await s.setTestRun(new Date(Date.now() + 60_000).toISOString());
+      expect((await s.testRun()).until).not.toBeNull();
+      const first = input();
+      const t = await s.placeTestOrder(first);
+      expect((await s.placeTestOrder(first)).id).toBe(t.id); // once per checkout key
+      const t2 = await s.placeTestOrder(input());
+      // born paid, with a number of its own and no invoice number
+      expect(t).toMatchObject({ token: 'T1', status: 'new', test: true, total: priced.total });
+      expect(t.invoiceNo ?? null).toBeNull();
+      expect(t2.token).toBe('T2');
+      expect((await s.testRun()).orders).toBe(2);
+      // the kitchen and the TV see it; the day's orders, reports and customers never do
+      expect((await s.listLive()).map((o) => o.id).sort()).toEqual([real.id, t.id, t2.id].sort());
+      expect((await s.listToday()).map((o) => o.id)).toEqual([real.id]);
+      expect((await s.listRange(real.tokenDay, real.tokenDay)).map((o) => o.id)).toEqual([real.id]);
+      expect(await s.findByCheckout(first.key)).toBeNull();
+      expect(await s.getOrder(t.id)).toMatchObject({ id: t.id, test: true });
+      // the kitchen works it like any order
+      expect(await s.setGiven(t.id, 0, 1, 0)).toMatchObject({ status: 'cooking', given: [1] });
+      await expect(s.setGiven(t.id, 0, 2, 0)).rejects.toMatchObject({ status: 409 });
+      expect(await s.setStatus(t.id, 'ready', 'cooking')).toMatchObject({ status: 'ready', test: true });
+      await expect(s.setStatus(t.id, 'new')).rejects.toMatchObject({ status: 409 });
+      expect((await s.setStatus(t.id, 'handed_over')).status).toBe('handed_over');
+      expect((await s.listCollected(8)).map((o) => o.id)).not.toContain(t.id);
+      // the real orders carry on untouched: the next number, the next invoice number
+      const next = await s.placeOrder(input());
+      expect(Number(next.token)).toBe(Number(real.token) + 1);
+      const paid = await s.setStatus(next.id, 'new');
+      expect(paid.invoiceNo).toBe(
+        invoiceNumber(financialYear(paid.paidAt!), Number((await s.getOrder(real.id))!.invoiceNo!.slice(-6)) + 1),
+      );
+      // stopped: no more test orders, and the ones on the rail stay until they are done
+      await s.setTestRun(null);
+      expect((await s.testRun()).until).toBeNull();
+      await expect(s.placeTestOrder(input())).rejects.toMatchObject({ status: 409 });
+      expect((await s.listLive()).map((o) => o.id)).toContain(t2.id);
+    });
   });
 }

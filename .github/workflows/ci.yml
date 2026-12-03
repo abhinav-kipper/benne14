@@ -98,7 +98,7 @@ jobs:
       matrix:
         include:
           - name: kiosk and kitchen flow
-            projects: flow test-mode stamps offer
+            projects: flow test-mode stamps offer testrun
           - name: failures, clock, API
             projects: robustness
           - name: owner app and phones

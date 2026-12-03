@@ -30,6 +30,11 @@ export interface SystemReport {
   alerts: Alert[]; // what was announced to the owner's phone: open ones first
   phones: number; // phones with notifications on
 }
+// until: when the run switches itself off (null: none is on). orders: today's test orders.
+export interface TestRun {
+  until: string | null;
+  orders: number;
+}
 export const admin = {
   report: (pin: string, from: string, to: string) =>
     call<Report>(`/api/admin/report?from=${from}&to=${to}`, { headers: pinHeader(pin) }),
@@ -107,6 +112,14 @@ export const admin = {
     b: { shop: string } | { notShop: string } | { forget: string } | { forgetOthers: true },
   ) => call<{ ok: boolean }>('/api/admin/system', { method: 'POST', body: JSON.stringify(b), headers: pinHeader(pin) }),
   tech: (pin: string) => call<TechReport>('/api/admin/tech', { headers: pinHeader(pin) }),
+  // The test run (Technical detail): is one on, and start or stop it. Starting takes the staff PIN too.
+  testRun: (pin: string) => call<TestRun>('/api/admin/testrun', { headers: pinHeader(pin) }),
+  setTestRun: (pin: string, on: boolean, staffPin?: string) =>
+    call<TestRun>('/api/admin/testrun', {
+      method: 'POST',
+      body: JSON.stringify({ on, pin: staffPin }),
+      headers: pinHeader(pin),
+    }),
   // Try the real InstaCollect with the server's keys: a look-up, a ₹1 QR, cancel it.
   instaCollectCheck: (pin: string) =>
     call<{ steps: { step: string; ok: boolean; detail: string }[] }>('/api/admin/instacollect', {
