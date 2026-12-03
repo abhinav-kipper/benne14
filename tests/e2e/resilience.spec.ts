@@ -642,7 +642,7 @@ test('owner app Money: no internet says so, keeps what was typed, and saves when
 
 // The cook gives plates one at a time, faster than the shop's Wi-Fi answers. Every tap must count
 // once, in order, and the chit must never show a count the server does not hold.
-const dosas = async (page: Page, qty: number) => {
+const dosas = async (page: Page, qty: number, coffee = 0) => {
   const o = await (
     await page.request.post('/api/orders', {
       data: {
@@ -650,7 +650,10 @@ const dosas = async (page: Page, qty: number) => {
         type: 'dine_in',
         name: null,
         payMethod: 'cash',
-        lines: [{ itemId: 'plain-dosa', qty, choices: {}, notes: [] }],
+        lines: [
+          { itemId: 'plain-dosa', qty, choices: {}, notes: [] },
+          ...(coffee ? [{ itemId: 'filter-coffee', qty: coffee, choices: {}, notes: [] }] : []),
+        ],
       },
     })
   ).json();
@@ -724,4 +727,90 @@ test('kitchen: a tablet that is behind another one is refused, and shows the rea
   expect(await givenNow(page, o.id)).toEqual([3]); // the three plates stand
   await page.unroute('**/api/orders');
   await expect(line.locator('.qty')).toHaveText('2', { timeout: 5000 });
+});
+
+test('kitchen: when one tap of several fails, nothing after it is sent and the chit shows what was saved', async ({
+  page,
+}) => {
+  const o = await dosas(page, 5);
+  const line = page.getByTestId(`ln-${o.token}-0`);
+  await expect(line.locator('.qty')).toHaveText('5', { timeout: 5000 });
+  let n = 0;
+  await page.route('**/given', async (r) => {
+    n++;
+    if (n === 1) {
+      await new Promise((done) => setTimeout(done, 400)); // slow enough for the next two taps to queue behind it
+      return r.continue();
+    }
+    if (n === 2) return r.abort('internetdisconnected');
+    return r.continue(); // a third request would be a plate counted on top of one that never was
+  });
+  await line.click();
+  await line.click();
+  await line.click();
+  await expect(page.locator('.toast.err')).toContainText('No internet');
+  await expect(line.locator('.qty')).toHaveText('4');
+  await page.waitForTimeout(1500);
+  expect(n).toBe(2);
+  expect(await givenNow(page, o.id)).toEqual([1]);
+  await expect(line.locator('.qty')).toHaveText('4');
+});
+
+test('kitchen: a tap that was saved but whose answer was lost is not counted again', async ({ page }) => {
+  const o = await dosas(page, 5);
+  const line = page.getByTestId(`ln-${o.token}-0`);
+  await expect(line.locator('.qty')).toHaveText('5', { timeout: 5000 });
+  let lost = false;
+  await page.route('**/given', async (r) => {
+    if (lost) return r.continue();
+    lost = true;
+    await r.fetch(); // the server saves it
+    await r.abort('internetdisconnected'); // the tablet never hears
+  });
+  await line.click();
+  await expect(page.locator('.toast.err')).toContainText('No internet');
+  expect(await givenNow(page, o.id)).toEqual([1]);
+  await expect(line.locator('.qty')).toHaveText('4', { timeout: 5000 }); // the next look at the server shows the plate
+  await line.click(); // "tap again", as the message said: one more plate, not the same one twice
+  await expect(line.locator('.qty')).toHaveText('3');
+  await expect.poll(() => givenNow(page, o.id)).toEqual([2]);
+});
+
+test('kitchen: one tap too many on a line just finished does not take the line back', async ({ page }) => {
+  const o = await dosas(page, 2, 1);
+  const line = page.getByTestId(`ln-${o.token}-0`);
+  await expect(line.locator('.qty')).toHaveText('2', { timeout: 5000 });
+  await line.click();
+  await line.click();
+  await line.click(); // counted one too many
+  await expect(line).toHaveClass(/given/);
+  await expect.poll(() => givenNow(page, o.id)).toEqual([2, 0]);
+  await page.waitForTimeout(1700);
+  expect(await givenNow(page, o.id)).toEqual([2, 0]);
+  await line.click(); // a tap on its own, later: the cook means it
+  await expect(line.locator('.qty')).toHaveText('2');
+  await expect.poll(() => givenNow(page, o.id)).toEqual([0, 0]);
+});
+
+test('kitchen: Ready pressed while taps are still on their way makes the order ready, with no error', async ({
+  page,
+}) => {
+  const o = await dosas(page, 5); // a new order: the first tap is what starts it
+  const line = page.getByTestId(`ln-${o.token}-0`);
+  await expect(line.locator('.qty')).toHaveText('5', { timeout: 5000 });
+  await page.route('**/given', async (r) => {
+    await new Promise((done) => setTimeout(done, 700));
+    await r.continue();
+  });
+  await line.click();
+  await line.click();
+  await page.getByTestId(`go-${o.token}`).click(); // it says Ready as soon as a plate is given
+  await expect
+    .poll(async () => (await (await page.request.get(`/api/orders/${o.id}`)).json()).status, { timeout: 8000 })
+    .toBe('ready');
+  await expect(page.locator('.toast', { hasText: `Order ${o.token} ready` })).toBeVisible();
+  await expect(page.locator('.toast.err')).toHaveCount(0);
+  await expect(page.getByTestId(`ready-${o.token}`)).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect((await (await page.request.get(`/api/orders/${o.id}`)).json()).status).toBe('ready');
 });

@@ -1059,7 +1059,7 @@ test('TV: one key press switches sound on, then every newly ready dish and order
   ).json();
   await request.post(`/api/orders/${o.id}/status`, { data: { to: 'new' }, headers: staffPin });
   const tv = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-  // count the notes the page plays (a chime is two)
+  // count the notes the page plays (a ding-dong is two bells of four notes each)
   await tv.addInitScript(() => {
     const w = window as unknown as { notes: number };
     w.notes = 0;
@@ -1091,7 +1091,7 @@ test('TV: one key press switches sound on, then every newly ready dish and order
   // the next dish, which also makes the order ready
   await tick(1, 1);
   await request.post(`/api/orders/${o.id}/status`, { data: { to: 'ready' }, headers: staffPin });
-  await expect.poll(notes, { timeout: 5000 }).toBeGreaterThanOrEqual(quiet + 2);
+  await expect.poll(notes, { timeout: 5000 }).toBeGreaterThanOrEqual(quiet + 8);
   await tv.close();
 });
 

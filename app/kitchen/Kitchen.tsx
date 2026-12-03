@@ -84,11 +84,11 @@ export default function Kitchen() {
 
   const move = async (o: Order, to: OrderStatus, undoable = true) => {
     if (!pin) return;
-    const from = o.status;
     // Ready (or any move off the rail) while taps on this order are still on their way: the order is
-    // going where the cook sent it, so the taps not yet sent are dropped, quietly.
+    // going where the cook sent it, so the taps not yet sent are dropped, quietly, and the move waits
+    // for the one already out, so the two never reach the server the wrong way round.
     const q = taps.current.get(o.id);
-    if (q && to !== 'cooking') q.stop = true;
+    if (q && to !== 'cooking') q.stop = q.quiet = true;
     noteLocalChange();
     setOrders(
       (cur) =>
@@ -96,7 +96,12 @@ export default function Kitchen() {
           x.id === o.id ? { ...x, status: to, readyAt: to === 'ready' ? new Date().toISOString() : x.readyAt } : x,
         ) ?? cur,
     );
+    let from = o.status;
     try {
+      if (q) {
+        await q.tail; // never rejects
+        from = q.was; // what the server holds once the taps are in: a first tap had made it "cooking", or not
+      }
       await api.setStatus(o.id, to, pin, from);
       noteLocalChange();
       setToast(
@@ -136,26 +141,33 @@ export default function Kitchen() {
     last: Order | null;
     err: unknown;
     stop: boolean;
+    quiet: boolean;
   };
+  // The cook counts taps, and one tap too many on a line just finished would take the whole line
+  // back: a tap on a finished line counts only when the line has been left alone for this long.
+  const TAKE_BACK_AFTER_MS = 1500;
+  const lastTap = useRef(new Map<string, number>());
   const taps = useRef(new Map<string, Taps>());
   const tick = (o: Order, line: number) => {
     if (!pin) return;
-    let q = taps.current.get(o.id);
-    if (!q) {
-      q = {
-        given: givenOf(o),
-        base: givenOf(o),
-        was: o.status,
-        tail: Promise.resolve(),
-        last: null,
-        err: null,
-        stop: false,
-      };
-      taps.current.set(o.id, q);
-    }
-    if (q.stop) return; // a tap of this queue failed: the chit is about to go back to the server's count
-    const t = q;
-    const from = t.given[line];
+    const open = taps.current.get(o.id);
+    if (open?.stop) return; // a tap of this queue failed: the chit is about to go back to the server's count
+    const from = (open?.given ?? givenOf(o))[line];
+    const key = `${o.id}:${line}`;
+    const at = Date.now();
+    if (from >= o.lines[line].qty && at - (lastTap.current.get(key) ?? 0) < TAKE_BACK_AFTER_MS) return;
+    lastTap.current.set(key, at);
+    const t: Taps = open ?? {
+      given: givenOf(o),
+      base: givenOf(o),
+      was: o.status,
+      tail: Promise.resolve(),
+      last: null,
+      err: null,
+      stop: false,
+      quiet: false,
+    };
+    taps.current.set(o.id, t);
     const count = nextGiven(from, o.lines[line].qty);
     const given = t.given.map((g, i) => (i === line ? count : g));
     t.given = given;
@@ -176,12 +188,13 @@ export default function Kitchen() {
       if (t.tail !== run) return; // a later tap on this order is still to be sent, or skipped
       taps.current.delete(o.id);
       noteLocalChange();
+      if (t.quiet) return; // the order was moved meanwhile (Ready): move() takes it from here
       if (t.stop) {
-        // back to what the server confirmed; `err` is empty when the order was moved meanwhile (Ready)
+        // back to what the server confirmed
         const { base, was } = t;
         const onRail = (x: Order) => x.id === o.id && (x.status === 'new' || x.status === 'cooking');
         setOrders((cur) => cur?.map((x) => (onRail(x) ? { ...x, given: base, status: was } : x)) ?? cur);
-        if (t.err) failed(t.err);
+        failed(t.err);
         refresh();
         return;
       }
