@@ -57,7 +57,7 @@ export function MoneyCosts(
   return (
     <>
       <div className="scrim" onClick={p.close} />
-      <div className="sheet mn-sheet" data-testid="money-costs-sheet">
+      <div className="sheet i-sheet mn-sheet" data-testid="money-costs-sheet">
         <div className="grab" />
         <div className="hd">
           <div>

@@ -1996,3 +1996,757 @@
   align-self: start;
   margin-top: 6px;
 }
+
+/* Forms inside a sheet (dish, sections, discount code, purchases, monthly costs): Apple's title,
+   labels, fields and buttons over the old markup. Every field, step and test id is unchanged. */
+.adm .sheet.i-sheet {
+  --i-tint: #9c6a00;
+  --i-green: #2f9e56;
+  --i-switch: #34c759;
+  --i-red: #e0392f;
+  --i-orange: #ff9f0a;
+  --i-card: #f8f4ea;
+  --i-fill: rgba(120, 100, 60, 0.13);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+  color: var(--i-ink);
+}
+.adm .sheet.i-sheet :is(button, input, textarea, select) {
+  font-family: inherit;
+  letter-spacing: inherit;
+}
+.adm .sheet.i-sheet .hd .eyebrow {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--i-ink2);
+}
+.adm .sheet.i-sheet .hd .ttl {
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-transform: none;
+  margin-top: 2px;
+}
+.adm .sheet.i-sheet .field {
+  margin-top: 20px;
+}
+.adm .sheet.i-sheet .field > label,
+.adm .sheet.i-sheet .field > .lbl {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--i-ink2);
+  margin: 0 16px 7px;
+}
+.adm .sheet.i-sheet .in {
+  background: var(--i-card);
+  border: 0;
+  border-radius: 12px;
+  min-height: 48px;
+  padding: 0 16px;
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--i-ink);
+  box-shadow: none;
+}
+.adm .sheet.i-sheet .in:focus {
+  outline: 2px solid var(--benne);
+  outline-offset: 0;
+}
+.adm .sheet.i-sheet .in.ta {
+  padding: 12px 16px;
+  min-height: 92px;
+  line-height: 1.35;
+}
+.adm .sheet.i-sheet .in::placeholder {
+  color: rgba(70, 60, 40, 0.4);
+}
+.adm .sheet.i-sheet .money {
+  gap: 10px;
+  align-items: center;
+}
+.adm .sheet.i-sheet .money > span {
+  font: 800 28px/1 var(--display);
+  width: 22px;
+  text-align: center;
+  flex: none;
+}
+.adm .sheet.i-sheet .money .in {
+  font: 800 28px/1 var(--display);
+  letter-spacing: 0;
+  height: 52px;
+}
+.adm .sheet.i-sheet .was {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--i-ink2);
+  margin: 7px 16px 0;
+  padding: 0;
+}
+.adm .sheet.i-sheet > .was {
+  margin: 10px 16px 0;
+}
+.adm .sheet.i-sheet .err {
+  font-size: 15px;
+  color: var(--i-red);
+  margin: 12px 16px 0;
+}
+/* a list to pick one from, and the two-way "Add or change" menu */
+.adm .sheet.i-sheet .pick {
+  background: var(--i-card);
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.adm .sheet.i-sheet .pick button {
+  min-height: 44px;
+  padding: 11px 16px;
+  border: 0;
+  background: none;
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--i-ink);
+  position: relative;
+}
+.adm .sheet.i-sheet .pick button:active {
+  background: #e4dccb;
+}
+.adm .sheet.i-sheet .pick button + button::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  border-top: 0.5px solid var(--i-sep);
+}
+.adm .sheet.i-sheet .pick button small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--i-ink2);
+  margin-top: 1px;
+}
+.adm .sheet.i-sheet .pick .go {
+  font-style: normal;
+  font-size: 22px;
+  color: var(--i-ink);
+  opacity: 0.3;
+}
+.adm .sheet.i-sheet .pick .r {
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid rgba(70, 60, 40, 0.3);
+}
+.adm .sheet.i-sheet .pick .on .r {
+  border-color: var(--i-switch);
+  background: var(--i-switch);
+  box-shadow: inset 0 0 0 4px var(--i-card);
+}
+/* a choice of two or three: one switch */
+.adm .sheet.i-sheet .range.inset {
+  background: var(--i-fill);
+  border: 0;
+  border-radius: 10px;
+  padding: 2px;
+  gap: 0;
+}
+.adm .sheet.i-sheet .range.inset button {
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--i-ink);
+}
+.adm .sheet.i-sheet .range.inset button.on {
+  background: var(--i-card);
+  color: var(--i-ink);
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+/* switches */
+.adm .sheet.i-sheet .sw {
+  width: 51px;
+  height: 31px;
+  border-radius: 99px;
+  background: var(--i-switch);
+  margin: 0;
+  flex: none;
+  transition: background 200ms ease;
+}
+.adm .sheet.i-sheet .sw::after {
+  top: 2px;
+  right: 2px;
+  left: auto;
+  width: 27px;
+  height: 27px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22);
+}
+.adm .sheet.i-sheet .sw.off {
+  background: #d9d1bf;
+}
+.adm .sheet.i-sheet .sw.off::after {
+  right: 22px;
+}
+.adm .sheet.i-sheet .swlbl {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.adm .sheet.i-sheet .orow {
+  background: var(--i-card);
+  border: 0;
+  border-radius: 12px;
+  padding: 11px 16px;
+  margin-top: 20px;
+  align-items: center;
+  gap: 12px;
+}
+.adm .sheet.i-sheet .orow b {
+  font-size: 17px;
+  font-weight: 400;
+}
+.adm .sheet.i-sheet .orow small {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--i-ink2);
+}
+.adm .sheet.i-sheet .link {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--i-tint);
+  text-decoration: none;
+  border: 0;
+  background: none;
+}
+.adm .sheet.i-sheet .link.rm {
+  color: var(--i-red);
+}
+.adm .sheet.i-sheet .btn.o {
+  background: var(--i-card);
+}
+.adm .sheet.i-sheet .btn.y:disabled {
+  opacity: 0.45;
+}
+/* Sections: rows in one card, moved by their dots */
+.adm .sheet.i-sheet .secs {
+  margin-top: 16px;
+  border-radius: 12px;
+  background: var(--i-card);
+}
+.adm .sheet.i-sheet .secs .sec {
+  background: none;
+  border: 0;
+  margin: 0;
+  padding: 10px 16px 10px 12px;
+  min-height: 56px;
+  position: relative;
+}
+.adm .sheet.i-sheet .secs .sec + .sec::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 46px;
+  border-top: 0.5px solid var(--i-sep);
+}
+.adm .sheet.i-sheet .secs .sec.held {
+  background: var(--i-card);
+  border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(40, 30, 15, 0.22);
+}
+.adm .sheet.i-sheet .secs .sec.held::before,
+.adm .sheet.i-sheet .secs .sec.held + .sec::before {
+  display: none;
+}
+.adm .sheet.i-sheet .secs .nm {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+}
+.adm .sheet.i-sheet .secs .nm b {
+  font-size: 17px;
+  font-weight: 400;
+}
+.adm .sheet.i-sheet .secs .nm small {
+  font-size: 13px;
+  color: var(--i-ink2);
+}
+.adm .sheet.i-sheet .secs .in {
+  background: var(--i-fill);
+  min-height: 40px;
+}
+.adm .sheet.i-sheet .newsec .in {
+  flex: 1;
+}
+.adm .sheet.i-sheet .newsec .btn {
+  height: 48px;
+  border-radius: 12px;
+  padding: 0 20px;
+}
+/* extras on a dish: name, price, remove, on one line */
+.adm .sheet.i-sheet .xrow2 .in {
+  font-size: 15px;
+  padding: 0 12px;
+  min-height: 44px;
+  height: 44px;
+}
+.adm .sheet.i-sheet .xrow2 .money > span {
+  font-size: 20px;
+  width: 14px;
+}
+.adm .sheet.i-sheet .xrow2 .money .in {
+  font: 800 22px/1 var(--display);
+  height: 44px;
+}
+.adm .sheet.i-sheet .xrow2 > button {
+  border: 0;
+  background: var(--i-card);
+  border-radius: 12px;
+  height: 44px;
+}
+
+/* Money's sheets: what was bought, and the monthly costs */
+.adm .sheet.i-sheet .mn-x {
+  border: 0;
+  background: var(--i-fill);
+  color: var(--i-ink2);
+}
+.adm .sheet.i-sheet :is(.mn-kinds, .mn-chips) button,
+.adm .sheet.i-sheet .mn-pickday {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--i-ink);
+  background: var(--i-card);
+  border: 0;
+  border-radius: 10px;
+}
+.adm .sheet.i-sheet .mn-kinds button {
+  border-radius: 99px;
+  min-height: 36px;
+}
+.adm .sheet.i-sheet :is(.mn-kinds, .mn-chips) button.on,
+.adm .sheet.i-sheet .mn-pickday.on {
+  background: var(--i-ink);
+  color: #fff;
+  font-weight: 600;
+}
+.adm .sheet.i-sheet .mn-find {
+  background: var(--i-card);
+  border: 0;
+  border-radius: 12px;
+  font-size: 17px;
+}
+.adm .sheet.i-sheet .mn-tile {
+  border: 0;
+  border-radius: 14px;
+  background: var(--i-card);
+  padding: 12px 14px;
+  transition: transform 100ms ease-out;
+}
+.adm .sheet.i-sheet .mn-tile:active {
+  box-shadow: none;
+  background: #e4dccb;
+  transform: scale(0.97);
+}
+.adm .sheet.i-sheet .mn-tile b {
+  font-size: 17px;
+  font-weight: 600;
+}
+.adm .sheet.i-sheet .mn-tile small {
+  font-size: 13px;
+  color: var(--i-ink2);
+}
+.adm .sheet.i-sheet .mn-tile.new {
+  background: none;
+  border: 1.5px dashed rgba(70, 60, 40, 0.3);
+  color: var(--i-tint);
+}
+.adm .sheet.i-sheet .mn-arrange {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--i-tint);
+  border: 0;
+  text-decoration: none;
+}
+.adm .sheet.i-sheet .mn-step {
+  border: 0;
+  background: var(--i-card);
+}
+.adm .sheet.i-sheet .mn-step button {
+  background: none;
+  color: var(--i-tint);
+}
+.adm .sheet.i-sheet .mn-quick button {
+  border: 0;
+  background: var(--i-card);
+  font-size: 15px;
+  font-weight: 500;
+}
+.adm .sheet.i-sheet .mn-quick button.on {
+  background: var(--benne);
+}
+.adm .sheet.i-sheet .mn-amt {
+  border: 0;
+  background: var(--i-card);
+  border-radius: 14px;
+}
+.adm .sheet.i-sheet .mn-amt:focus-within {
+  outline: 2px solid var(--benne);
+}
+.adm .sheet.i-sheet .mn-per {
+  font-size: 13px;
+  margin: 7px 16px 0;
+}
+.adm .sheet.i-sheet .mn-tripslip {
+  background: var(--i-card);
+  border: 0;
+  padding: 2px 16px;
+}
+.adm .sheet.i-sheet .mn-tl {
+  border-bottom: 0.5px solid var(--i-sep);
+  font-size: 17px;
+}
+.adm .sheet.i-sheet .mn-tl small {
+  font-size: 13px;
+  color: var(--i-ink2);
+}
+.adm .sheet.i-sheet .mn-tot {
+  border-top: 0;
+  font-weight: 600;
+}
+.adm .sheet.i-sheet .mn-more {
+  border: 0;
+  background: var(--i-card);
+  border-radius: 14px;
+  min-height: 50px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--i-tint);
+}
+.adm .sheet.i-sheet .mn-foot {
+  background: #e9e3d6;
+  border-top: 0.5px solid var(--i-sep);
+}
+.adm .sheet.i-sheet .mn-foot .btn {
+  min-height: 50px;
+}
+.adm .sheet.i-sheet .mn-grp {
+  font-size: 13px;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--i-ink2);
+  margin: 20px 16px 7px;
+}
+/* monthly costs: each group a card, its total in the heading */
+.adm .sheet.i-sheet .mn-cgroup {
+  margin-top: 22px;
+  background: var(--i-card);
+  border-radius: 12px;
+  padding: 0 16px;
+}
+.adm .sheet.i-sheet .mn-ch {
+  border-bottom: 0;
+  padding: 12px 0 4px;
+}
+.adm .sheet.i-sheet .mn-ch b {
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--i-ink2);
+}
+.adm .sheet.i-sheet .mn-ch span {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--i-ink2);
+}
+.adm .sheet.i-sheet .mn-cost {
+  padding: 11px 0;
+  border-bottom: 0.5px solid var(--i-sep);
+}
+.adm .sheet.i-sheet .mn-cost b {
+  font-size: 17px;
+  font-weight: 400;
+}
+.adm .sheet.i-sheet .mn-cost small {
+  font-size: 13px;
+  color: var(--i-ink2);
+}
+.adm .sheet.i-sheet .mn-cost strong {
+  font: inherit;
+  font-weight: 600;
+}
+.adm .sheet.i-sheet .mn-addin {
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--i-tint);
+}
+.adm .sheet.i-sheet .mn-cover {
+  background: #1c1a15;
+  color: #f4ecdd;
+  border-radius: 14px;
+  margin-top: 22px;
+}
+.adm .sheet.i-sheet .mn-cover :is(.k, p) {
+  font-size: 13px;
+  line-height: 1.35;
+  color: rgba(244, 236, 221, 0.62);
+}
+.adm .sheet.i-sheet .mn-danger {
+  border-top: 0;
+}
+.adm .sheet.i-sheet :is(.mn-edit, .mn-bin) {
+  font-size: 15px;
+  font-weight: 600;
+  border: 0;
+  border-radius: 10px;
+  background: var(--i-fill);
+}
+.adm .sheet.i-sheet .mn-bin.sure {
+  background: var(--i-red);
+  color: #fff;
+}
+.adm .sheet.i-sheet .mn-off > div:not(.mn-grp) {
+  border-bottom: 0.5px solid var(--i-sep);
+}
+
+/* Reports: takings on the dark board, as before the new look. Yellow figure, ruled chart, the best
+   day in yellow, a dashed line above the day that was tapped. */
+.adm .ios .i-board {
+  --chalk: #f4ecdd;
+  --chalk-2: #b8ae9a;
+  --chalk-3: #948a77;
+  background: #1c1a15;
+  color: var(--chalk);
+}
+.adm .ios .i-board .i-lbl {
+  color: var(--chalk-3);
+}
+.adm .ios .i-board .i-big {
+  color: var(--benne);
+  font-size: 80px;
+  line-height: 0.92;
+}
+.adm .ios .i-board .i-line {
+  margin-top: 10px;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--chalk-2);
+}
+.adm .ios .i-board .i-line b {
+  color: var(--chalk);
+}
+.adm .ios .i-board .i-line .up {
+  color: #9fd3ae;
+}
+.adm .ios .i-board .i-line .down {
+  color: #f0a48d;
+}
+.adm .ios .i-board .days {
+  margin-top: 30px;
+}
+.adm .ios .i-board .days .bars {
+  height: 112px;
+  padding-top: 0;
+  background: repeating-linear-gradient(to top, transparent 0 27px, rgba(244, 236, 221, 0.09) 27px 28px);
+  border-bottom: 1.5px solid var(--chalk);
+}
+.adm .ios .i-board .days .bars i {
+  border-radius: 0;
+  background: rgba(244, 236, 221, 0.22);
+}
+.adm .ios .i-board .days .bars i.hi {
+  background: var(--benne);
+}
+.adm .ios .i-board .days .bars i.on {
+  background: var(--chalk);
+}
+.adm .ios .i-board .days .bars i b {
+  color: var(--chalk-2);
+}
+.adm .ios .i-board .days .bars i.hi b {
+  font-weight: 700;
+  color: var(--benne);
+}
+.adm .ios .i-board .days .bars i.on b {
+  color: var(--chalk);
+}
+.adm .ios .i-board .days :is(.axis span, .note) {
+  color: var(--chalk-3);
+}
+.adm .ios .i-board .days .hour {
+  border-top: 1.5px dashed #4a453b;
+}
+.adm .ios .i-board .days .hour-h b {
+  color: var(--chalk);
+}
+.adm .ios .i-board .days .hour.best .hour-h b {
+  color: var(--benne);
+}
+.adm .ios .i-board .days :is(.hour-h span, .hour .none) {
+  color: var(--chalk-2);
+}
+.adm .ios .i-board .days .hour .tbl {
+  color: var(--chalk);
+}
+.adm .ios .i-board .i-three {
+  border-top-color: rgba(244, 236, 221, 0.14);
+  color: var(--chalk-3);
+}
+.adm .ios .i-board .i-three div + div {
+  border-left-color: rgba(244, 236, 221, 0.14);
+}
+.adm .ios .i-board .i-three b {
+  color: var(--chalk);
+}
+
+/* Dishes that sold: ranked. The winner gets the yellow medal, a "Top seller" tag and a yellow bar;
+   second and third get a dark medal; every dish keeps its bar so the gap between them shows. */
+.adm .ios .i-dishes {
+  counter-reset: rank;
+}
+.adm .ios .i-dishes .dish {
+  counter-increment: rank;
+}
+.adm .ios .i-dishes .dish:nth-child(-n + 3)::after {
+  content: counter(rank);
+  position: absolute;
+  left: 8px;
+  top: 5px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 800 13px/1 var(--display);
+  background: #1c1a15;
+  color: #f4ecdd;
+  box-shadow: 0 0 0 2px #f8f4ea;
+}
+.adm .ios .i-dishes .dish:first-child::after {
+  background: var(--benne);
+  color: #1c1a15;
+  width: 22px;
+  height: 22px;
+  left: 7px;
+  top: 4px;
+}
+.adm .ios .i-dishes .dish:first-child {
+  background: linear-gradient(90deg, rgba(245, 197, 66, 0.2), rgba(245, 197, 66, 0.04));
+}
+.adm .ios .i-dishes .dish:first-child > div:nth-child(2) > b {
+  font-weight: 600;
+}
+.adm .ios .i-dishes .dish:first-child > div:nth-child(2) > b::after {
+  content: 'Top seller';
+  display: inline-block;
+  vertical-align: 2px;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--benne);
+  color: #1c1a15;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.adm .ios .i-dishes .dish .meter {
+  display: block;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(120, 100, 60, 0.13);
+  margin-top: 6px;
+}
+.adm .ios .i-dishes .dish .meter i {
+  border-radius: 99px;
+  background: #1c1a15;
+}
+.adm .ios .i-dishes .dish:first-child .meter i {
+  background: var(--benne);
+}
+.adm .ios .i-dishes .dish:first-child .r b {
+  font: 800 26px/1 var(--display);
+}
+
+/* A draft dish, checked before it is published: the kiosk's own card, then the facts as a list */
+.adm .ios .i-title {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin: 18px 16px 0;
+}
+.adm .ios.i-check .kprev {
+  margin: 14px 0 0;
+  background: #f8f4ea;
+  border: 0;
+  border-radius: 20px;
+  padding: 14px 16px 16px;
+}
+.adm .ios.i-check .kprev .lbl {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--i-ink2);
+  margin-bottom: 10px;
+}
+.adm .ios.i-check .facts {
+  margin: 12px 0 0;
+  background: #f8f4ea;
+  border-radius: 14px;
+  padding: 0;
+}
+.adm .ios.i-check .facts div {
+  padding: 11px 16px;
+  min-height: 44px;
+  border: 0;
+  position: relative;
+  gap: 16px;
+  font-size: 17px;
+}
+.adm .ios.i-check .facts div + div::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  border-top: 0.5px solid var(--i-sep);
+}
+.adm .ios.i-check .facts span {
+  font-size: 17px;
+  color: var(--i-ink);
+}
+.adm .ios.i-check .facts b {
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--i-ink2);
+  text-align: right;
+}
+.adm .ios.i-check :is(.actions, .was, .err).pad {
+  padding: 0;
+}
+.adm .ios.i-check .actions {
+  margin-top: 16px;
+}
+.adm .ios.i-check .err {
+  color: var(--i-red);
+  font-size: 15px;
+  margin: 12px 16px 0;
+}
+.adm .ios.i-check .btn.r {
+  background: #f8f4ea;
+  color: var(--i-red);
+}

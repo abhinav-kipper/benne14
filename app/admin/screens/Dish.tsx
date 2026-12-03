@@ -136,7 +136,7 @@ export function DishSheet(
   return (
     <>
       <div className="scrim" onClick={p.close} />
-      <div className="sheet" data-testid="dish-sheet">
+      <div className="sheet i-sheet" data-testid="dish-sheet">
         <div className="grab" />
         <div className="hd">
           <div>
@@ -271,12 +271,7 @@ export function Check(p: Ctx & { item: MenuItem; cat: Catalog; back: () => void;
   ];
   return (
     <div data-testid="dish-check">
-      <div className="h1">
-        <button className="hback" onClick={p.back} aria-label="Back to menu">
-          ←
-        </button>
-        {item.name}
-      </div>
+      <h2 className="i-title">{item.name}</h2>
       <div className="kprev">
         <div className="lbl">How customers will see it</div>
         <div className={`kcard ${src ? '' : 'bare'}`}>

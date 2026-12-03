@@ -149,7 +149,7 @@ export function Reports(p: Ctx) {
       {err && <p className="i-foot i-bad">{err}</p>}
       {!s && !err && <p className="i-foot">Loading…</p>}
       {s && line && (
-        <div className="i-card i-hero">
+        <div className="i-card i-hero i-board">
           <div className="i-in">
             <div className="i-lbl">Takings</div>
             <div className="i-big" data-testid="report-takings">

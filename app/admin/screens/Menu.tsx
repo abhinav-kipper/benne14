@@ -7,7 +7,7 @@ import { SectionsSheet } from './Sections';
 import { Check, DishSheet, HideButton } from './Dish';
 import { DishExtras, extrasChanged, rowsOf } from './DishExtras';
 import { PhotoField } from './PhotoField';
-import { Bar, Chevron, Top, type Ctx } from './shared';
+import { Chevron, Top, type Ctx } from './shared';
 
 export function Menu(p: Ctx & { openHistory: () => void }) {
   const [items, setItems] = useState<MenuItem[] | null>(null); // the owner's whole menu, in order
@@ -127,14 +127,10 @@ export function Menu(p: Ctx & { openHistory: () => void }) {
   };
   if (checking && cat)
     return (
-      <section>
-        <Bar
-          right={
-            <>
-              <b>Draft</b>Not on the kiosk yet
-            </>
-          }
-        />
+      <section className="ios i-sys i-check">
+        <Top title="Draft" back={done} backLabel="Back to menu">
+          <span className="i-topnote">Not on the kiosk yet</span>
+        </Top>
         <Check {...p} item={checking} cat={cat} back={done} edit={() => setView({ edit: checking.id })} />
       </section>
     );
@@ -267,7 +263,7 @@ export function Menu(p: Ctx & { openHistory: () => void }) {
       {view && 'choose' in view && (
         <>
           <div className="scrim" onClick={() => setView(null)} />
-          <div className="sheet" data-testid="add-sheet">
+          <div className="sheet i-sheet" data-testid="add-sheet">
             <div className="grab" />
             <div className="hd">
               <div>
@@ -382,7 +378,7 @@ function EditSheet(p: Ctx & { item: MenuItem; cat: Catalog; close: () => void; s
   return (
     <>
       <div className="scrim" onClick={p.close} />
-      <div className="sheet" data-testid="edit-sheet">
+      <div className="sheet i-sheet" data-testid="edit-sheet">
         <div className="grab" />
         <div className="hd">
           <div>
