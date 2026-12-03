@@ -29,6 +29,8 @@ export function Grab({ close }: { close: () => void }) {
     let last = { y: 0, t: 0 };
     let speed = 0; // px per ms, downwards
     let gone = false;
+    let late: ReturnType<typeof setTimeout> | undefined; // the close that follows the slide away
+    let unmounted = false;
 
     const place = (dy: number) => {
       y = dy;
@@ -98,7 +100,7 @@ export function Grab({ close }: { close: () => void }) {
       if (scrim) scrim.style.opacity = '0';
       let closed = false;
       const done = () => {
-        if (closed) return;
+        if (closed || unmounted) return; // closed another way while it slid: that close stands
         closed = true;
         clearTimeout(late);
         sheet.removeEventListener('transitionend', slid);
@@ -109,13 +111,15 @@ export function Grab({ close }: { close: () => void }) {
         if (e.target === sheet && e.propertyName === 'transform') done();
       };
       sheet.addEventListener('transitionend', slid);
-      const late = setTimeout(done, 320); // if the transition never reports
+      late = setTimeout(done, 320); // if the transition never reports
     }
     sheet.addEventListener('touchstart', start, { passive: true });
     sheet.addEventListener('touchmove', move, { passive: false });
     sheet.addEventListener('touchend', end);
     sheet.addEventListener('touchcancel', end);
     return () => {
+      unmounted = true;
+      clearTimeout(late);
       sheet.removeEventListener('touchstart', start);
       sheet.removeEventListener('touchmove', move);
       sheet.removeEventListener('touchend', end);
