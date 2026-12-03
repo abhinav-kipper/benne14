@@ -80,6 +80,16 @@ export function Top({
   );
 }
 
+// A date field that lies unseen over a button: a tap anywhere on it opens the phone's calendar.
+// Chrome opens it by itself only from the small calendar mark at the field's end.
+export const openPicker = (e: React.MouseEvent<HTMLInputElement>) => {
+  try {
+    (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+  } catch {
+    // already open, or not allowed here: the tap itself opens it
+  }
+};
+
 export const Chevron = () => (
   <svg width="7" height="12" viewBox="0 0 7 12" aria-hidden="true">
     <path

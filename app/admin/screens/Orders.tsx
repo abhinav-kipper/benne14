@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { admin, api, ApiError, useTodayOrders } from '@/lib/client';
 import { billShare, counts, isPaid, istDay, type Order, type OrderEvent } from '@/lib/orders';
 import { packagingOf } from '@/lib/pricing';
-import { Chevron, PAY, STATUS, Top, inr, inr2, time, type Ctx } from './shared';
+import { Chevron, PAY, STATUS, Top, inr, inr2, time, type Ctx, openPicker } from './shared';
 
 export function Orders(p: Ctx & { refreshLive: () => void }) {
   const today = istDay();
@@ -58,6 +58,7 @@ export function Orders(p: Ctx & { refreshLive: () => void }) {
                 setOpen(null);
                 setDay(e.target.value && e.target.value <= today ? e.target.value : today);
               }}
+              onClick={openPicker}
               aria-label="Day"
               data-testid="orders-day"
             />
