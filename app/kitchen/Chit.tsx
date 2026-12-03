@@ -1,6 +1,7 @@
 'use client';
-// One order on the rail: a paper chit with a line per dish. A tap ticks a dish as ready (all of it,
-// whatever the quantity); a second tap takes the tick back.
+// One order on the rail: a paper chit with a line per dish. Each tap on a line gives one plate of it:
+// the number counts down what is still to make (5, 4, 3 …) and the last tap ticks the line. A tap on
+// a ticked line takes the whole line back.
 import { isDishSet, noteTone, optionTone, type Catalog, type Tone } from '@/lib/menu';
 import { allGiven, givenOf, minutesSince, type Order } from '@/lib/orders';
 import { Bag, Check, Dine, Flame } from './icons';
@@ -61,12 +62,15 @@ export function Chit({
               role="button"
               tabIndex={0}
               aria-pressed={given[i] === l.qty}
-              aria-label={`${l.qty} ${l.name}: ${given[i] === l.qty ? 'ready' : 'not ready yet'}`}
+              aria-label={`${l.qty} ${l.name}: ${given[i] === l.qty ? 'ready' : given[i] > 0 ? `${given[i]} given, ${l.qty - given[i]} to make` : 'not ready yet'}`}
+              data-left={l.qty - given[i]}
               data-testid={`ln-${o.token}-${i}`}
               onClick={() => onTick(i)}
               onKeyDown={(e) => e.key === 'Enter' && onTick(i)}
             >
-              <span className={`qty ${l.qty === 1 ? 'one' : ''}`}>{given[i] === l.qty ? <Check /> : l.qty}</span>
+              <span className={`qty ${l.qty === 1 ? 'one' : ''}`}>
+                {given[i] === l.qty ? <Check /> : l.qty - given[i]}
+              </span>
               <div>
                 <div className="nm">{l.name}</div>
                 {given[i] === l.qty && (

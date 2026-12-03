@@ -1,6 +1,6 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { allGiven, givenOf, type Order, type OrderStatus } from '@/lib/orders';
+import { useEffect, useRef, useState } from 'react';
+import { allGiven, givenOf, nextGiven, type Order, type OrderStatus } from '@/lib/orders';
 import { PinGate } from '@/components/PinGate';
 import {
   api,
@@ -84,7 +84,11 @@ export default function Kitchen() {
 
   const move = async (o: Order, to: OrderStatus, undoable = true) => {
     if (!pin) return;
-    const from = o.status;
+    // Ready (or any move off the rail) while taps on this order are still on their way: the order is
+    // going where the cook sent it, so the taps not yet sent are dropped, quietly, and the move waits
+    // for the one already out, so the two never reach the server the wrong way round.
+    const q = taps.current.get(o.id);
+    if (q && to !== 'cooking') q.stop = q.quiet = true;
     noteLocalChange();
     setOrders(
       (cur) =>
@@ -92,7 +96,12 @@ export default function Kitchen() {
           x.id === o.id ? { ...x, status: to, readyAt: to === 'ready' ? new Date().toISOString() : x.readyAt } : x,
         ) ?? cur,
     );
+    let from = o.status;
     try {
+      if (q) {
+        await q.tail; // never rejects
+        from = q.was; // what the server holds once the taps are in: a first tap had made it "cooking", or not
+      }
       await api.setStatus(o.id, to, pin, from);
       noteLocalChange();
       setToast(
@@ -113,31 +122,98 @@ export default function Kitchen() {
     setToast({ text: e instanceof ApiError ? e.message : 'No internet. Tap again.', err: true });
   };
 
-  // A long order goes out in parts: a tap on a line says all of that dish is ready (the TV shows the
-  // order as part ready, with what can be collected), and a second tap takes it back. The last line
-  // ticked makes the whole order ready. Kept on the server so every screen agrees.
-  const tick = async (o: Order, line: number) => {
+  // A long order goes out in parts, a plate at a time: each tap on a line says one more of that dish
+  // is given (the TV shows the order as part ready, "2 of 5"), and a tap on a finished line takes the
+  // line back. The last plate makes the whole order ready. Kept on the server so every screen agrees.
+  //
+  // Taps come faster than answers, so each order being tapped has a queue: `given` is what this
+  // tablet has tapped it up to (the next tap counts on from there, not from an answer that is a tap
+  // behind), `base` what the server last confirmed, and `tail` sends the taps one after another, so
+  // two can never reach the server the wrong way round. Each tap says the count it started from, and
+  // the server refuses it if the line holds something else. After a tap that fails nothing more of
+  // that queue is sent, and the chit goes back to what the server confirmed: what the cook sees is
+  // what the TV says.
+  type Taps = {
+    given: number[];
+    base: number[];
+    was: OrderStatus;
+    tail: Promise<void>;
+    last: Order | null;
+    err: unknown;
+    stop: boolean;
+    quiet: boolean;
+  };
+  // The cook counts taps, and one tap too many on a line just finished would take the whole line
+  // back: a tap on a finished line counts only when the line has been left alone for this long.
+  const TAKE_BACK_AFTER_MS = 1500;
+  const lastTap = useRef(new Map<string, number>());
+  const taps = useRef(new Map<string, Taps>());
+  const tick = (o: Order, line: number) => {
     if (!pin) return;
-    const given = givenOf(o);
-    given[line] = given[line] === o.lines[line].qty ? 0 : o.lines[line].qty;
-    const next: Order = { ...o, given, status: 'cooking' };
+    const open = taps.current.get(o.id);
+    if (open?.stop) return; // a tap of this queue failed: the chit is about to go back to the server's count
+    const from = (open?.given ?? givenOf(o))[line];
+    const key = `${o.id}:${line}`;
+    const at = Date.now();
+    if (from >= o.lines[line].qty && at - (lastTap.current.get(key) ?? 0) < TAKE_BACK_AFTER_MS) return;
+    lastTap.current.set(key, at);
+    const t: Taps = open ?? {
+      given: givenOf(o),
+      base: givenOf(o),
+      was: o.status,
+      tail: Promise.resolve(),
+      last: null,
+      err: null,
+      stop: false,
+      quiet: false,
+    };
+    taps.current.set(o.id, t);
+    const count = nextGiven(from, o.lines[line].qty);
+    const given = t.given.map((g, i) => (i === line ? count : g));
+    t.given = given;
     noteLocalChange();
-    setOrders((cur) => cur?.map((x) => (x.id === o.id ? next : x)) ?? cur);
-    let saved: Order;
-    try {
-      saved = await api.setGiven(o.id, line, given[line], pin);
+    setOrders((cur) => cur?.map((x) => (x.id === o.id ? { ...x, given, status: 'cooking' } : x)) ?? cur);
+    const run: Promise<void> = t.tail.then(async () => {
+      if (!t.stop) {
+        try {
+          t.last = await api.setGiven(o.id, line, count, pin, from);
+          t.base = givenOf(t.last);
+          t.was = t.last.status;
+          noteLocalChange();
+        } catch (e) {
+          t.err = e;
+          t.stop = true;
+        }
+      }
+      if (t.tail !== run) return; // a later tap on this order is still to be sent, or skipped
+      taps.current.delete(o.id);
       noteLocalChange();
-    } catch (e) {
-      failed(e);
-      refresh();
-      return;
-    }
-    // By the server's ticks, not this tablet's: another tablet may have ticked or unticked a line.
-    if (allGiven(saved)) await move(saved, 'ready');
-    else refresh();
+      if (t.quiet) return; // the order was moved meanwhile (Ready): move() takes it from here
+      if (t.stop) {
+        // back to what the server confirmed
+        const { base, was } = t;
+        const onRail = (x: Order) => x.id === o.id && (x.status === 'new' || x.status === 'cooking');
+        setOrders((cur) => cur?.map((x) => (onRail(x) ? { ...x, given: base, status: was } : x)) ?? cur);
+        failed(t.err);
+        refresh();
+        return;
+      }
+      const saved = t.last!;
+      // By the server's ticks, not this tablet's: another tablet may have ticked or unticked a line.
+      if (allGiven(saved)) await move(saved, 'ready');
+      else {
+        setOrders((cur) => cur?.map((x) => (x.id === o.id ? saved : x)) ?? cur);
+        refresh();
+      }
+    });
+    t.tail = run;
   };
 
-  const list = orders ?? [];
+  // What this tablet has tapped shows at once and stays, whatever an answer that is a tap behind says.
+  const list = (orders ?? []).map((o) => {
+    const q = taps.current.get(o.id);
+    return q && !q.stop && (o.status === 'new' || o.status === 'cooking') ? { ...o, given: q.given } : o;
+  });
   const rail = list.filter((o) => o.status === 'new' || o.status === 'cooking');
   const ready = list
     .filter((o) => o.status === 'ready')

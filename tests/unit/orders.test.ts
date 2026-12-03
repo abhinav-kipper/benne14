@@ -5,6 +5,9 @@ import {
   formatToken,
   givenOf,
   isPartReady,
+  nextGiven,
+  partLabel,
+  tickAgainst,
   istDay,
   parts,
   billShare,
@@ -89,15 +92,37 @@ describe('kitchen ticks', () => {
         updatedAt: '2026-11-28T10:07:00Z',
       }) as unknown as Order;
     expect(parts(o([5, 0]))).toEqual({
-      ready: [{ qty: 5, name: 'Masala Dosa' }],
-      coming: [{ qty: 2, name: 'Medu Vada' }],
+      ready: [{ qty: 5, name: 'Masala Dosa', given: 5 }],
+      coming: [{ qty: 2, name: 'Medu Vada', given: 0 }],
+      given: 5,
+      total: 7,
     });
-    // a dish counts only when all of it is ticked (older orders may hold a part count)
-    expect(parts(o([4, 0])).ready).toEqual([]);
+    // plates go out one at a time: 2 of 5 dosas given can be collected, and are counted exactly
+    expect(parts(o([2, 0]))).toEqual({
+      ready: [{ qty: 5, name: 'Masala Dosa', given: 2 }],
+      coming: [{ qty: 2, name: 'Medu Vada', given: 0 }],
+      given: 2,
+      total: 7,
+    });
+    expect(parts(o([2, 1])).given).toBe(3);
+    expect(parts(o([9, -1, 4]))).toMatchObject({ given: 5, total: 7 }); // never more than ordered, never less than none
+    expect(parts(o(null))).toMatchObject({ ready: [], given: 0, total: 7 });
+    expect(partLabel({ qty: 5, name: 'Masala Dosa', given: 2 })).toBe('2 of 5 Masala Dosa');
+    expect(partLabel({ qty: 5, name: 'Masala Dosa', given: 5 })).toBe('5 × Masala Dosa');
+    expect(partLabel({ qty: 5, name: 'Masala Dosa', given: 0 })).toBe('5 × Masala Dosa');
+    // a tap gives one more plate; a tap on a finished line takes the whole line back
+    expect([0, 1, 4, 5, 7].map((g) => nextGiven(g, 5))).toEqual([1, 2, 5, 0, 0]);
+    expect(nextGiven(0, 1)).toBe(1);
+    // a tap says what it started from: behind another screen is refused, a repeat changes nothing
+    expect(tickAgainst(o([2, 0]), 0, 3, 2)).toBe('go');
+    expect(tickAgainst(o([3, 0]), 0, 3, 2)).toBe('same');
+    expect(tickAgainst(o([4, 0]), 0, 3, 2)).toBe('stale');
+    expect(tickAgainst(o([4, 0]), 0, 3)).toBe('go'); // a screen that says nothing is taken at its word
     expect(isPartReady(o([5, 0]))).toBe(true);
     expect(isPartReady(o([5, 0], 'new'))).toBe(true);
     expect(isPartReady(o([0, 0]))).toBe(false);
-    expect(isPartReady(o([4, 1]))).toBe(false);
+    expect(isPartReady(o([4, 1]))).toBe(true);
+    expect(isPartReady(o([1, 0]))).toBe(true);
     expect(isPartReady(o([5, 2], 'ready'))).toBe(false); // ready is ready, not part ready
     expect(isPartReady(o([5, 0], 'handed_over'))).toBe(false);
     // what the TV sorts by: when it became ready, or for a part-ready order its last tick
