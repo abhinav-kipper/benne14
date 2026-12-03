@@ -51,6 +51,9 @@ const Speaker = ({ on }: { on: boolean }) => (
     {on ? <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}
   </svg>
 );
+// The stamp on a test run's ticket.
+const TestStamp = () => <div className="teststamp">Test order</div>;
+
 const Flame = () => (
   <svg viewBox="0 0 24 24">
     <path fill="currentColor" d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z" />
@@ -185,6 +188,7 @@ export default function Board() {
               data-testid="board-hero"
             >
               {heroParts && <div className="tag">Part ready</div>}
+              {hero.test && <TestStamp />}
               <div className="num">{hero.token}</div>
               <div className="perf" />
               <div className="nm">{hero.customerName ?? (hero.type === 'dine_in' ? 'Table order' : 'Takeaway')}</div>
@@ -253,6 +257,7 @@ export default function Board() {
                 data-testid={`board-ready-${o.token}`}
                 data-part={pr ? '1' : undefined}
               >
+                {o.test && <TestStamp />}
                 {pr ? (
                   // Part ready: the number, tear line and name keep to the left like a stub, and what
                   // can be collected has the full height of the ticket beside them.
@@ -360,6 +365,12 @@ export default function Board() {
               <i key={x.id} className={x.id === p.id ? 'on' : ''} />
             ))}
           </div>
+        </div>
+      )}
+      {/* a test run's orders are on screen (owner app → Technical detail) */}
+      {live?.some((o) => o.test) && (
+        <div className="testbar" data-testid="board-testbar">
+          Test run<small>Orders marked T are tests, not customer orders.</small>
         </div>
       )}
     </div>

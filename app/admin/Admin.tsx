@@ -87,7 +87,13 @@ export default function Admin() {
     <CatalogProvider value={catalog}>
       <div className="adm">
         {tab === 'today' && (
-          <Today {...ctx} live={live.orders ?? []} refreshLive={live.refresh} go={setTab} sys={sys} />
+          <Today
+            {...ctx}
+            live={(live.orders ?? []).filter((o) => !o.test)}
+            refreshLive={live.refresh}
+            go={setTab}
+            sys={sys}
+          />
         )}
         {tab === 'system' && (
           <System {...ctx} sys={sys} reload={loadSys} back={() => setTab('today')} openTech={() => setTab('tech')} />

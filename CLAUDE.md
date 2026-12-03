@@ -19,6 +19,7 @@ lib/client/                          every browser API call and hook, one file p
 lib/gateway.ts  easebuzz.ts          payments; lib/kioskkey.ts the kiosk's signed key
 lib/system.ts  watch.ts  push.ts     System page rules, the check that runs them, notifications
 lib/tech.ts                          technical page: step timings, grouped errors, the report to paste
+lib/store/testrun.ts                 the owner's test run: test orders kept apart from the real ones (docs/payments.md)
 scripts/                             serve-local.sh, stop-server.sh
 lib/store/memory.ts  supabase/       storage behind one interface (supabase/ has one file per area); both pass tests/support/store-contract.ts
 supabase/migrations/                 SQL, run by hand in Supabase in order; listed in lib/migrations.ts

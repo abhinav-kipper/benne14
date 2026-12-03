@@ -3773,3 +3773,31 @@
 .adm .mn-months button:disabled {
   color: var(--cream-3);
 }
+
+/* Technical → Test run: the staff PIN pad over the page, with a way out */
+.adm .trpin .pin {
+  z-index: 30;
+}
+.adm .trpin .pin h2 {
+  font-size: 44px;
+}
+.adm .trpin .pin p {
+  font-size: 18px;
+  max-width: 320px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.adm .trcancel {
+  position: fixed;
+  z-index: 31;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  padding: 12px 24px;
+  font-weight: 600;
+  font-size: 17px;
+  text-decoration: underline;
+}
+.adm .was.bad {
+  color: var(--chilli);
+}

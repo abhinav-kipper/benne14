@@ -111,6 +111,13 @@ export interface Store {
   // answers with what is stored, so every server ends up with the same value.
   getKey(name: string): Promise<string | null>;
   setKeyOnce(name: string, value: string): Promise<string>;
+  // A test run (lib/store/testrun.ts, migration 0023): for half an hour the kiosk places test orders.
+  // They are kept apart from the real orders: of everything above, only getOrder, listLive, setStatus
+  // and setGiven know them. Before 0023 is run there is no run, and starting one refuses (503).
+  testRun(): Promise<{ until: string | null; orders: number }>; // until: when it switches itself off (null: no run on); orders: today's test orders
+  testRunOn(): Promise<boolean>; // as the kiosk is told: may be a few seconds old, and "no" if it cannot be read
+  setTestRun(until: string | null): Promise<void>;
+  placeTestOrder(input: PlaceOrderInput): Promise<Order>; // idempotent on input.key; 409 once the run is over
   appliedMigrations(): Promise<string[]>; // names recorded in schema_migrations ([] before 0004 is run)
 }
 

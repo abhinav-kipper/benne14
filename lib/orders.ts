@@ -45,14 +45,17 @@ export interface Order {
   refundedAt?: string | null;
   refundReason?: string | null;
   refundAmount?: number | null;
+  // A test run's order (lib/store/testrun.ts): no money was taken, it is kept apart from the real
+  // orders and counted nowhere. The kitchen and the TV show it marked TEST.
+  test?: boolean;
 }
 
 // Paid and not cancelled: the orders that count as takings (unless refunded).
 export const PAID: OrderStatus[] = ['new', 'cooking', 'ready', 'handed_over'];
 export const isPaid = (o: Pick<Order, 'status'>) => PAID.includes(o.status);
 // THE rule for takings, used by every screen and report: paid (or confirmed at the counter) and not
-// refunded. Cancelled orders and unpaid UPI QRs never count; refunds are reported separately.
-export const counts = (o: Pick<Order, 'status' | 'refundedAt'>) => isPaid(o) && !o.refundedAt;
+// refunded. Cancelled orders, unpaid UPI QRs and a test run's orders never count; refunds are reported separately.
+export const counts = (o: Pick<Order, 'status' | 'refundedAt' | 'test'>) => isPaid(o) && !o.refundedAt && !o.test;
 
 // One line of an order's own history: placed, each change of state, a refund. Written by the database
 // in the same transaction as the change (migration 0006), so it can't disagree with the order.
@@ -289,3 +292,11 @@ export function financialYear(iso: string): string {
 }
 // B14/26-27/000123: sixteen characters, the most a GST invoice number may have (CGST Rule 46(b)).
 export const invoiceNumber = (fy: string, n: number) => `B14/${fy}/${String(n).padStart(6, '0')}`;
+
+// A test run (owner app → System → Technical detail): for half an hour the kiosk places test orders
+// in place of real ones. `until` is when it switches itself off.
+export const TEST_RUN_MIN = 30;
+export const testRunOn = (until: string | null, now = Date.now()) => !!until && Date.parse(until) > now;
+// A test order's id says what it is, so the store knows where to look without asking twice.
+export const TEST_ID = '7e570000-';
+export const isTestId = (id: string) => id.toLowerCase().startsWith(TEST_ID);

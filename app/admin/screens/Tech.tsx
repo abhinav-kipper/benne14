@@ -8,6 +8,7 @@ import { admin, usePoll } from '@/lib/client';
 import { ago } from '@/lib/system';
 import { dbSize, reportText, SLOW_MS, type TechReport } from '@/lib/tech';
 import { Bar, time, type Ctx } from './shared';
+import { TestRunBox } from './TestRun';
 
 const secs = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
 
@@ -195,6 +196,8 @@ export function Tech({ pin, onAuthError, back }: Ctx & { back: () => void }) {
                 </div>
               ))}
           </div>
+
+          <TestRunBox pin={pin} onAuthError={onAuthError} />
 
           <div className="mcat" data-testid="tech-db">
             <h3>Database</h3>

@@ -42,6 +42,10 @@ export function Done({
         <div className="paid due">
           <i>₹</i>Pay ₹{o.total} at the counter · {o.payMethod === 'card' ? 'card machine' : 'cash'}
         </div>
+      ) : o.test ? (
+        <div className="paid" data-testid="done-test">
+          <i>✓</i>Test order · no payment taken
+        </div>
       ) : (
         <div className="paid">
           <i>✓</i>Payment received · ₹{o.total} via {o.payMethod === 'upi' ? 'UPI' : o.payMethod}
@@ -79,7 +83,9 @@ export function Done({
               ? o.payMethod === 'upi'
                 ? `₹${o.total} · UPI`
                 : `₹${o.total} to pay`
-              : `Paid ₹${o.total} · ${o.payMethod === 'upi' ? 'UPI' : o.payMethod === 'card' ? 'Card' : 'Cash'}`}
+              : o.test
+                ? `Test · ₹${o.total}`
+                : `Paid ₹${o.total} · ${o.payMethod === 'upi' ? 'UPI' : o.payMethod === 'card' ? 'Card' : 'Cash'}`}
           </span>
         </div>
       </div>

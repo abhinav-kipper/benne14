@@ -19,7 +19,7 @@ export async function GET(req: Request) {
       systemReport(store),
       store.listTimings(),
       store.listErrors(500),
-      store.listLive(),
+      store.listLive().then((l) => l.filter((o) => !o.test)), // a test run's orders are no measure of the kitchen
       store.listToday(),
       store.dbStats(),
       store.appliedMigrations(),

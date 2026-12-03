@@ -20,7 +20,7 @@ export async function GET() {
   try {
     const store = getStore();
     out.store = store.kind;
-    out.liveOrders = (await store.listLive()).length;
+    out.liveOrders = (await store.listLive()).filter((o) => !o.test).length; // customers' orders, not a test run's
     out.database = 'ok';
     // Informational: which SQL files still need running in Supabase (see lib/migrations.ts).
     const applied = await store.appliedMigrations();
