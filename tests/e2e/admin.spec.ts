@@ -2189,8 +2189,8 @@ test('reports: the dishes that did not sell open from one line, and a dish that 
   const list = page.getByTestId('not-selling');
   await expect(list).toBeVisible();
   const n = Number((await head.innerText()).match(/^\d+/)![0]);
-  await expect(list.locator('.row')).toHaveCount(n);
-  expect(await list.locator('.row span').allInnerTexts()).not.toContain(sold);
+  await expect(list.locator('.i-row')).toHaveCount(n);
+  expect(await list.locator('.i-row .i-t').allInnerTexts()).not.toContain(sold);
   await head.click();
   await expect(page.getByTestId('not-selling')).toHaveCount(0);
 });

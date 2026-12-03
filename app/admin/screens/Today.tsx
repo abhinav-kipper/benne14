@@ -5,7 +5,7 @@ import { api, type SystemReport } from '@/lib/client';
 import { SystemLine, SystemNote } from './System';
 import { istDay, istHour, type Order, type OrderStatus } from '@/lib/orders';
 import { hoursLine, weekAgoLine } from '@/lib/reports';
-import { DishRow, Hours, Say, Split, Top, dayLabel, inr, time, useReport, type Ctx, type Tab } from './shared';
+import { DishRow, Hours, Say, Split, Top, dayLabel, inr, tied, time, useReport, type Ctx, type Tab } from './shared';
 
 export function Today(
   p: Ctx & { live: Order[]; refreshLive: () => void; go: (t: Tab) => void; sys: SystemReport | null },
@@ -150,7 +150,7 @@ export function Today(
         Selling today
         <button onClick={() => p.go('reports')}>All dishes</button>
       </h2>
-      <div className="i-card i-list i-dishes" data-testid="today-dishes">
+      <div className={`i-card i-list i-dishes ${s && tied(s.dishes) ? 'tied' : ''}`} data-testid="today-dishes">
         {s && s.dishes.length === 0 && <div className="i-row i-none">No orders yet today.</div>}
         {s?.dishes.slice(0, 5).map((d) => (
           <DishRow key={d.itemId} d={d} max={s.dishes[0].qty} />

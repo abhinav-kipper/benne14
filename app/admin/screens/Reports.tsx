@@ -18,6 +18,7 @@ import {
   inr,
   inr2,
   openPicker,
+  tied,
   Top,
   useReport,
   type Ctx,
@@ -207,7 +208,7 @@ export function Reports(p: Ctx) {
             {s.dishes.length === 0 ? (
               <div className="none">No orders in this period.</div>
             ) : (
-              <div className="dishes i-dishes" data-testid="dishes">
+              <div className={`dishes i-dishes ${tied(s.dishes) ? 'tied' : ''}`} data-testid="dishes">
                 {(allDishes ? s.dishes : s.dishes.slice(0, 5)).map((d) => (
                   <DishRow key={d.itemId} d={d} max={s.dishes[0].qty} />
                 ))}

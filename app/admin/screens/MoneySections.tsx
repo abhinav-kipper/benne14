@@ -20,7 +20,7 @@ export function Hundred({ s }: { s: MoneySummary }) {
   return (
     <>
       <h2 className="i-h">Where each ₹100 goes</h2>
-      <div className="i-card i-pad" data-testid="money-hundred">
+      <div className="i-card i-box" data-testid="money-hundred">
         <p className="i-lead">
           Food is <b>₹{h.food}</b> of every ₹100
         </p>
@@ -48,7 +48,7 @@ export function Days({ s }: { s: MoneySummary }) {
   return (
     <>
       <h2 className="i-h">Each day</h2>
-      <div className="i-card i-pad" data-testid="money-days">
+      <div className="i-card i-box" data-testid="money-days">
         {s.needPerDay ? (
           <p className="i-lead">
             A day needs <b>{inr(s.needPerDay)}</b> to cover its costs

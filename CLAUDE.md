@@ -31,6 +31,7 @@ Commands: `npm run dev` · `npm run check` (typecheck, lint, format check, unit 
 ## Design source of truth
 
 - **The running app is the design reference.** Of the pre-build HTML screens only `prototype/admin.html` is kept (it matches the owner app as built); the rest are in git history.
+- The owner app's look is `app/admin/ios.css` (Apple's layout and type, Benne 14 for the header, the main figures and the yellow): a screen opts in with the class `ios` on its root, a sheet with `i-sheet`; new owner-app UI uses its `i-` pieces (`Top`, `i-card`, `i-list`, `i-row`, `i-h`, `i-foot`), not new one-off styles.
 - Tokens in `app/globals.css` (light theme). Fonts: Big Shoulders (display, prices; Google renamed it from Big Shoulders Display), Familjen Grotesk (body). Both are self-hosted in `public/fonts` (latin + latin-ext, which carries ₹) and declared in `app/globals.css`: no `next/font/google`, so builds never depend on Google.
 - Yellow (`--benne`) is for fills and buttons; text/outlines in yellow use `--benne-fg`.
 - Avoid generic "AI-looking" UI: no pill-chip clutter for information, no gradients-on-everything, no emoji as icons. Use real objects (tokens, chits, paper slips), short human wording. **English only** (owner's call): no Hindi in the app.

@@ -30,17 +30,6 @@ export interface Ctx {
   onAuthError: (e: unknown) => void;
 }
 
-export function Bar({ right }: { right?: React.ReactNode }) {
-  return (
-    <div className="bar">
-      <div className="logo">
-        Benne <i>14</i>
-      </div>
-      {right && <div className="when">{right}</div>}
-    </div>
-  );
-}
-
 // The new look's header: one short black line with the brand, the screen's name and, on the right,
 // whatever that screen needs (a status, a day picker, its main action).
 export function Top({
@@ -168,6 +157,9 @@ export function Split({ s }: { s: Summary }) {
     </div>
   );
 }
+
+// Two dishes level at the top: there is no one winner to mark (the list keeps its bars).
+export const tied = (dishes: Summary['dishes']) => dishes.length > 1 && dishes[0].qty === dishes[1].qty;
 
 export function DishRow({ d, max }: { d: Summary['dishes'][number]; max: number }) {
   const dish = itemById(d.itemId, useCatalog());

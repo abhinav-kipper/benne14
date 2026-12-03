@@ -1259,7 +1259,7 @@
   padding: 0;
   white-space: nowrap;
 }
-.adm .ios .i-pad {
+.adm .ios .i-box {
   padding: 14px 16px 16px;
 }
 .adm .ios .i-lead {
@@ -1270,31 +1270,31 @@
   color: var(--i-ink);
   font-weight: 600;
 }
-.adm .ios .i-pad .mn-split {
+.adm .ios .i-box .mn-split {
   margin-top: 0;
 }
-.adm .ios .i-pad .mn-chart {
+.adm .ios .i-box .mn-chart {
   border-bottom: 0.5px solid var(--i-sep);
   margin-top: 26px;
 }
-.adm .ios .i-pad .mn-b {
+.adm .ios .i-box .mn-b {
   background: #e2dac8;
   border-radius: 4px 4px 0 0;
 }
-.adm .ios .i-pad .mn-b.low {
+.adm .ios .i-box .mn-b.low {
   background: #f0c4b8;
 }
-.adm .ios .i-pad .mn-b.top {
+.adm .ios .i-box .mn-b.top {
   background: var(--benne);
 }
-.adm .ios .i-pad .mn-even {
+.adm .ios .i-box .mn-even {
   border-top: 1.5px dashed var(--i-red);
 }
-.adm .ios .i-pad .mn-even span {
+.adm .ios .i-box .mn-even span {
   color: var(--i-red);
   background: #f8f4ea;
 }
-.adm .ios .i-pad .mn-days span {
+.adm .ios .i-box .mn-days span {
   font-size: 12px;
   color: var(--i-ink2);
 }
@@ -2251,19 +2251,18 @@
 }
 /* buttons that sit on a card (give the bill): filled, so they read as buttons */
 .adm .sheet.i-sheet .share-b .btn {
-  background: var(--i-ink);
-  color: #fff;
-  transition:
-    background-color 120ms ease-out,
-    transform 100ms ease-out;
-}
-.adm .sheet.i-sheet .share-b .btn:active {
-  background: #4a463d; /* lighter under the finger */
-}
-/* while the QR is showing, its button is the yellow one */
-.adm .sheet.i-sheet .share-b .btn.on {
   background: var(--benne);
   color: #1c1a15;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out,
+    transform 100ms ease-out;
+}
+/* black under the finger, and while the QR is showing */
+.adm .sheet.i-sheet .share-b .btn:active,
+.adm .sheet.i-sheet .share-b .btn.on {
+  background: var(--i-ink);
+  color: #fff;
 }
 .adm .sheet.i-sheet .btn.y:disabled {
   opacity: 0.45;
@@ -2780,4 +2779,73 @@
 .adm .ios.i-check .btn.r {
   background: #f8f4ea;
   color: var(--i-red);
+}
+
+/* A tie at the top has no winner: no yellow medal, tag or band; the bars still show the gap below */
+.adm .ios .i-dishes.tied .dish:first-child {
+  background: none;
+}
+.adm .ios .i-dishes.tied .dish:first-child::after {
+  background: #1c1a15;
+  color: #f4ecdd;
+  width: 20px;
+  height: 20px;
+  left: 8px;
+  top: 5px;
+}
+.adm .ios .i-dishes.tied .dish:first-child > div:nth-child(2) > b {
+  font-weight: 400;
+}
+.adm .ios .i-dishes.tied .dish:first-child > div:nth-child(2) > b::after {
+  content: none;
+}
+.adm .ios .i-dishes.tied .dish:first-child .meter i {
+  background: #1c1a15;
+}
+.adm .ios .i-dishes.tied .dish:first-child .r b {
+  font: inherit;
+  font-weight: 600;
+}
+
+/* Every small control takes a full thumb (44px) without looking any bigger: its tap area reaches
+   past its edge. */
+.adm .ios :is(.i-pill, .i-need button, .i-h button, .i-back, .i-link) {
+  position: relative;
+}
+.adm .ios :is(.i-pill, .i-need button, .i-h button, .i-back, .i-link)::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
+.adm .ios .i-back::after {
+  left: -5px;
+  right: -5px;
+}
+.adm .ios .i-seg button {
+  min-height: 40px;
+}
+/* a narrow phone: the brand and the pill give way before the screen's name is cut */
+@media (max-width: 380px) {
+  .adm .ios .i-top {
+    gap: 9px;
+  }
+  .adm .ios .i-wm {
+    font-size: 20px;
+  }
+  .adm .ios .i-top h1 {
+    font-size: 20px;
+    padding-left: 9px;
+  }
+  .adm .ios .i-pill {
+    font-size: 14px;
+    padding: 7px 11px 7px 10px;
+  }
+}
+/* the day button is its date field: no extra layer over it, the field itself is the thumb */
+.adm .ios .i-day::after {
+  content: none;
 }
