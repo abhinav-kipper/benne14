@@ -1102,7 +1102,7 @@ test('TV: one key press switches sound on, then every newly ready dish and order
   await tv.close();
 });
 
-test('a dish ticked by mistake on a one-dish order: Undo takes the order off the TV’s Ready side', async ({
+test('a one-dish order made ready by mistake: undone at once it never reaches the TV, undone later it leaves the TV at once', async ({
   page,
   request,
   browser,
@@ -1130,15 +1130,25 @@ test('a dish ticked by mistake on a one-dish order: Undo takes the order off the
   await page.goto('/kitchen');
   await page.getByTestId(`ln-${o.token}-0`).click();
   await page.getByTestId(`ln-${o.token}-0`).click(); // both plates of its only dish: the order is ready
-  await expect.poll(async () => (await (await request.get(`/api/orders/${o.id}`)).json()).status).toBe('ready');
-  await expect(onTv).toBeVisible({ timeout: TV_WAIT });
+  const state = async () => {
+    const now = await (await request.get(`/api/orders/${o.id}`)).json();
+    return `${now.status}:${(now.given ?? []).join(',')}`;
+  };
+  await expect.poll(state).toBe('ready:2');
+  // Undo at once: the TV was still holding the news, so the customer is never called
   await page.locator('.toast button', { hasText: 'Undo' }).click();
-  await expect
-    .poll(async () => {
-      const now = await (await request.get(`/api/orders/${o.id}`)).json();
-      return `${now.status}:${(now.given ?? []).join(',')}`;
-    })
-    .toBe('cooking:'); // back to being made, with nothing ticked
+  await expect.poll(state).toBe('cooking:'); // back to being made, with nothing ticked
+  await tv.waitForTimeout(9000);
+  await expect(onTv).toHaveCount(0);
+  await expect(tv.getByTestId(`board-prep-${o.token}`)).toBeVisible();
+  // ready again, and this time the TV says so before the cook notices
+  await page.getByTestId(`ln-${o.token}-0`).click();
+  await page.getByTestId(`ln-${o.token}-0`).click();
+  await expect.poll(state).toBe('ready:2');
+  await expect(onTv).toBeVisible({ timeout: TV_WAIT });
+  await page.getByTestId(`not-ready-${o.token}`).click(); // "Marked ready by mistake?"
+  await page.getByTestId(`not-ready-yes-${o.token}`).click();
+  await expect.poll(state).toBe('cooking:');
   await expect(tv.getByTestId(`board-prep-${o.token}`)).toBeVisible({ timeout: 5000 });
   await expect(onTv).toHaveCount(0);
   await expect(page.getByTestId(`ln-${o.token}-0`)).not.toHaveClass(/given/);
