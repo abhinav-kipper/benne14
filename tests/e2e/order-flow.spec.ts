@@ -759,6 +759,7 @@ test('a long order goes out in parts: each tap gives one plate, the TV says 2 of
   request,
   browser,
 }) => {
+  test.setTimeout(120_000); // five waits of the TV's seven seconds
   const o = await (
     await request.post('/api/orders', {
       data: {
