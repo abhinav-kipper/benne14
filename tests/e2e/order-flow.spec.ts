@@ -1015,7 +1015,7 @@ test('the house special is on the menu twice, at the top and in its section, and
   await expect(page.getByTestId('cart-total')).toHaveText('₹418'); // 2 × 199 + GST
 });
 
-test('TV: one key press switches sound on, then every newly ready dish and order chimes', async ({
+test('TV: one key press or click switches sound on; a ready dish gets a soft note, a ready order the ding-dong', async ({
   request,
   browser,
 }) => {
@@ -1056,19 +1056,87 @@ test('TV: one key press switches sound on, then every newly ready dish and order
   // Most browsers play nothing before a key press; some are set up to allow sound from the start
   // (the browser in CI is), and there the TV simply says "Sound on" at once.
   const locked = (await sound.textContent()) !== 'Sound on';
-  if (locked) await expect(sound).toContainText('Press OK on the remote for sound');
+  if (locked) await expect(sound).toContainText('Click or tap once for sound');
 
   await tick(0, 2);
   await expect(tv.getByTestId(`board-prep-${o.token}`)).toHaveCount(0, { timeout: 5000 }); // the TV has seen the tick
   if (locked) expect(await notes()).toBe(0); // sound is off: it shows on the screen but plays nothing
 
-  await tv.keyboard.press('Enter'); // OK on the remote
+  await tv.keyboard.press('Enter'); // a key on a USB keyboard; a mouse click does the same (below)
   await expect(sound).toHaveText('Sound on');
   const quiet = await notes();
-  // the next dish, which also makes the order ready
+  // the next dish, which also makes the order ready: the ding-dong, two bells of four partials
   await tick(1, 1);
   await request.post(`/api/orders/${o.id}/status`, { data: { to: 'ready' }, headers: staffPin });
-  await expect.poll(notes, { timeout: 5000 }).toBeGreaterThanOrEqual(quiet + 2);
+  await expect.poll(notes, { timeout: 5000 }).toBeGreaterThanOrEqual(quiet + 8);
+  await tv.close();
+});
+
+// A tiny silent WAV: what a recorded clip in public/voice would be, for the test's purposes.
+const wav = () => {
+  const n = 800; // 0.1 s at 8 kHz
+  const b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0);
+  b.writeUInt32LE(36 + n * 2, 4);
+  b.write('WAVEfmt ', 8);
+  b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20);
+  b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(8000, 24);
+  b.writeUInt32LE(16000, 28);
+  b.writeUInt16LE(2, 32);
+  b.writeUInt16LE(16, 34);
+  b.write('data', 36);
+  b.writeUInt32LE(n * 2, 40);
+  return b;
+};
+
+test('TV: a click switches sound on, and a ready order is called out twice from the recorded clips', async ({
+  request,
+  browser,
+}) => {
+  const staffPin = { 'x-staff-pin': PIN };
+  const o = await (
+    await request.post('/api/orders', {
+      data: {
+        key: `voice-${Date.now()}`,
+        type: 'dine_in',
+        name: 'Voice',
+        payMethod: 'cash',
+        lines: [{ itemId: 'filter-coffee', qty: 1, choices: {}, notes: [] }],
+      },
+    })
+  ).json();
+  await request.post(`/api/orders/${o.id}/status`, { data: { to: 'new' }, headers: staffPin });
+  const tv = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  // the shop's recordings, numbers up to this order's
+  const asked: string[] = [];
+  await tv.route('**/voice/**', (r) => {
+    const path = new URL(r.request().url()).pathname;
+    asked.push(path);
+    if (path === '/voice/index.json') return r.fulfill({ json: { upTo: Number(o.token) } });
+    return r.fulfill({ body: wav(), contentType: 'audio/wav' });
+  });
+  // count the clips played
+  await tv.addInitScript(() => {
+    const w = window as unknown as { clips: number };
+    w.clips = 0;
+    const make = AudioContext.prototype.createBufferSource;
+    AudioContext.prototype.createBufferSource = function () {
+      w.clips++;
+      return make.call(this);
+    };
+  });
+  const clips = () => tv.evaluate(() => (window as unknown as { clips: number }).clips);
+  await tv.goto('/board');
+  await expect(tv.getByTestId(`board-prep-${o.token}`)).toBeVisible({ timeout: 5000 });
+  await tv.mouse.click(960, 700); // one click anywhere on the board
+  await expect(tv.getByTestId('board-sound')).toHaveText('Sound on');
+  await request.post(`/api/orders/${o.id}/status`, { data: { to: 'cooking' }, headers: staffPin });
+  await request.post(`/api/orders/${o.id}/status`, { data: { to: 'ready' }, headers: staffPin });
+  // "Order", the number, "ready", twice: after the ding-dong and a two-second gap
+  await expect.poll(clips, { timeout: 12_000 }).toBe(6);
+  expect(asked).toEqual(expect.arrayContaining(['/voice/order.mp3', `/voice/n/${o.token}.mp3`, '/voice/ready.mp3']));
   await tv.close();
 });
 

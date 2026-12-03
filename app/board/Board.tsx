@@ -88,14 +88,15 @@ export default function Board() {
     .map((o) => o.id)
     .join();
   const done = useCollected(60_000, liveIds);
-  const sound = useBoardSound(orders);
+  const { on: sound, quietLong } = useBoardSound(orders);
   // Nothing is typed on the TV, so it can reload by itself for a new version: last of the shop's
   // screens, and never while the host is challenging it. A TV's browser may not pass that check (the
   // shop's does not), and a reload would then leave the host's error page on the wall: it keeps
   // showing what it has, says "reconnecting", and waits (no useChallengeHeal here, on purpose).
   useAutoReload(true, [60_000, 180_000], true);
   useNightlyReload(true, 10, true);
-  const health = useBoardAwake(); // stays awake, and says how that is going with each "I'm here"
+  // stays awake, and says how that is going (sound too) with each "I'm here"
+  const health = useBoardAwake(sound ? 'S' : quietLong ? 's' : '');
   useWatch('board', health);
   const holdLogo = useHoldToReload();
   // Promo prices and names follow the owner's menu changes within half a minute, and a dish that is
@@ -159,7 +160,7 @@ export default function Board() {
         {sound !== null && (
           <span className={`snd ${sound ? 'on' : ''}`} data-testid="board-sound">
             <Speaker on={sound} />
-            {sound ? 'Sound on' : 'Press OK on the remote for sound'}
+            {sound ? 'Sound on' : 'Click or tap once for sound'}
           </span>
         )}
         <div className="clock">{clock}</div>
