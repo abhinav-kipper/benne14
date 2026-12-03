@@ -1141,3 +1141,228 @@
 .adm .ios .hours .axis span:not(.now):not(:nth-child(3n + 1)) {
   visibility: hidden;
 }
+
+/* Money: the same hero card as Today, with the sums as rows under it */
+.adm .ios.i-money {
+  padding-bottom: 100px; /* the last purchases clear the yellow button */
+}
+.adm .ios .i-periods {
+  margin: 14px 0 12px;
+}
+.adm .ios :where(.i-months button, .i-ask button, .i-link, .i-go, .mn-it) {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.adm .ios .i-months {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 8px;
+  border-bottom: 0.5px solid var(--i-sep);
+}
+.adm .ios .i-months b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.adm .ios .i-months button {
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 15px;
+  color: var(--i-tint);
+}
+.adm .ios .i-months button:disabled {
+  color: var(--i-ink2);
+  opacity: 0.5;
+}
+.adm .ios .i-share {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--i-green);
+}
+.adm .ios .i-big.loss {
+  color: var(--i-red);
+}
+.adm .ios .i-vs.plain {
+  color: var(--i-ink2);
+}
+.adm .ios .i-sums {
+  border-top: 0.5px solid var(--i-sep);
+}
+.adm .ios .i-sums .i-v {
+  font-weight: 600;
+}
+.adm .ios .i-sums .out .i-v {
+  color: var(--i-ink2);
+}
+.adm .ios .i-link {
+  color: var(--i-tint);
+  font-weight: 500;
+  min-height: 44px;
+  margin: -11px 0;
+  padding: 0;
+}
+.adm .ios .i-v.up {
+  color: var(--i-red);
+}
+.adm .ios .i-v.down {
+  color: var(--i-green);
+}
+/* a question or a confirmation: its own small card */
+.adm .ios .i-ask {
+  background: #f8f4ea;
+  border-radius: 14px;
+  margin-top: 12px;
+  padding: 6px 16px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+}
+.adm .ios .i-ask > i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--i-orange);
+  flex: none;
+}
+.adm .ios .i-ask.done > i {
+  background: var(--i-green);
+}
+.adm .ios .i-ask div {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+}
+.adm .ios .i-ask button {
+  color: var(--i-tint);
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0;
+  white-space: nowrap;
+}
+.adm .ios .i-pad {
+  padding: 14px 16px 16px;
+}
+.adm .ios .i-lead {
+  margin: 0 0 14px;
+  color: var(--i-ink2);
+}
+.adm .ios .i-lead b {
+  color: var(--i-ink);
+  font-weight: 600;
+}
+.adm .ios .i-pad .mn-split {
+  margin-top: 0;
+}
+.adm .ios .i-pad .mn-chart {
+  border-bottom: 0.5px solid var(--i-sep);
+  margin-top: 26px;
+}
+.adm .ios .i-pad .mn-b {
+  background: #e2dac8;
+  border-radius: 4px 4px 0 0;
+}
+.adm .ios .i-pad .mn-b.low {
+  background: #f0c4b8;
+}
+.adm .ios .i-pad .mn-b.top {
+  background: var(--benne);
+}
+.adm .ios .i-pad .mn-even {
+  border-top: 1.5px dashed var(--i-red);
+}
+.adm .ios .i-pad .mn-even span {
+  color: var(--i-red);
+  background: #f8f4ea;
+}
+.adm .ios .i-pad .mn-days span {
+  font-size: 12px;
+  color: var(--i-ink2);
+}
+.adm .ios .i-go {
+  width: 100%;
+  text-align: left;
+}
+.adm .ios .i-go > svg {
+  opacity: 0.3;
+  flex: none;
+}
+/* a purchase: a row that opens to its lines, with Edit and Delete */
+.adm .ios .i-list .mn-trip {
+  position: relative;
+}
+.adm .ios .i-list .mn-trip + .mn-trip::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  border-top: 0.5px solid var(--i-sep);
+}
+.adm .ios .i-list .mn-it {
+  width: 100%;
+  text-align: left;
+  padding: 11px 16px;
+  font-size: 17px;
+}
+.adm .ios .i-list .mn-it small {
+  font-size: 13px;
+  color: var(--i-ink2);
+}
+.adm .ios .i-list .mn-it b {
+  font: inherit;
+  font-weight: 600;
+}
+.adm .ios :is(.i-go, .i-list .mn-it):active {
+  background: #e4dccb;
+}
+.adm .ios .i-list .mn-lines {
+  border: 0;
+  padding: 0 16px 14px 32px;
+}
+.adm .ios .i-list .mn-lines > div {
+  font-size: 15px;
+}
+.adm .ios .i-list .mn-lines small {
+  font-size: 13px;
+  color: var(--i-ink2);
+}
+.adm .ios .i-list :is(.mn-edit, .mn-bin) {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(120, 100, 60, 0.13);
+}
+.adm .ios .i-list .mn-edit {
+  color: var(--i-ink);
+}
+.adm .ios .i-list .mn-bin {
+  color: var(--i-red);
+}
+.adm .ios .i-list .mn-bin.sure {
+  background: var(--i-red);
+  color: #fff;
+}
+.adm .ios .mn-fab {
+  font: inherit;
+  font-weight: 600;
+  height: 50px;
+  border-radius: 14px;
+  bottom: 88px;
+  box-shadow: 0 8px 22px -8px rgba(80, 55, 0, 0.5);
+  transition: transform 100ms ease-out;
+}
+.adm .ios .mn-fab:active {
+  transform: translateX(-50%) scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .adm .ios .mn-fab:active {
+    transform: translateX(-50%);
+  }
+}

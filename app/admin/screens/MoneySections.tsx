@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { KIND_NAME, PAID_NAME, qtyLabel, type MoneySummary, type Trip } from '@/lib/money';
 import { Bin } from './MoneyAddParts';
-import { dayLabel, inr } from './shared';
+import { Chevron, dayLabel, inr } from './shared';
 
 const kInr = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
 
@@ -18,27 +18,27 @@ const PARTS = [
 export function Hundred({ s }: { s: MoneySummary }) {
   const h = s.per100!;
   return (
-    <div className="sec" data-testid="money-hundred">
-      <div className="sec-h">
-        <h2>Where each ₹100 goes</h2>
+    <>
+      <h2 className="i-h">Where each ₹100 goes</h2>
+      <div className="i-card i-pad" data-testid="money-hundred">
+        <p className="i-lead">
+          Food is <b>₹{h.food}</b> of every ₹100
+        </p>
+        <div className="mn-split">
+          {PARTS.map(([k]) => (h[k] ? <i key={k} className={`mn-c-${k}`} style={{ flex: h[k] }} /> : null))}
+        </div>
+        <div className="mn-legend">
+          {PARTS.map(([k, label]) => (
+            <span key={k}>
+              <i className={`mn-c-${k}`} />
+              {label}
+              <b>₹{h[k]}</b>
+            </span>
+          ))}
+        </div>
       </div>
-      <p className="say">
-        Food is <em>₹{h.food} of every ₹100</em>
-      </p>
-      <div className="mn-split">
-        {PARTS.map(([k]) => (h[k] ? <i key={k} className={`mn-c-${k}`} style={{ flex: h[k] }} /> : null))}
-      </div>
-      <div className="mn-legend">
-        {PARTS.map(([k, label]) => (
-          <span key={k}>
-            <i className={`mn-c-${k}`} />
-            {label}
-            <b>₹{h[k]}</b>
-          </span>
-        ))}
-      </div>
-      <div className="was">Many restaurants aim to keep food at ₹28 to ₹35 of every ₹100.</div>
-    </div>
+      <p className="i-foot">Many restaurants aim to keep food at ₹28 to ₹35 of every ₹100.</p>
+    </>
   );
 }
 
@@ -46,39 +46,39 @@ export function Days({ s }: { s: MoneySummary }) {
   const top = Math.max(...s.daily.map((x) => x.takings), s.needPerDay ?? 0, 1);
   const best = Math.max(...s.daily.map((x) => x.takings));
   return (
-    <div className="sec" data-testid="money-days">
-      <div className="sec-h">
-        <h2>Each day</h2>
-      </div>
-      {s.needPerDay ? (
-        <p className="say">
-          A day needs <em>{inr(s.needPerDay)}</em> to cover its costs
-        </p>
-      ) : (
-        <p className="say">Takings each day, after GST</p>
-      )}
-      <div className="mn-chart">
-        {s.needPerDay && (
-          <div className="mn-even" style={{ bottom: `${(s.needPerDay * 100) / top}%` }}>
-            <span>{inr(s.needPerDay)}</span>
-          </div>
+    <>
+      <h2 className="i-h">Each day</h2>
+      <div className="i-card i-pad" data-testid="money-days">
+        {s.needPerDay ? (
+          <p className="i-lead">
+            A day needs <b>{inr(s.needPerDay)}</b> to cover its costs
+          </p>
+        ) : (
+          <p className="i-lead">Takings each day, after GST</p>
         )}
-        {s.daily.map((x) => (
-          <div
-            key={x.day}
-            className={`mn-b ${s.needPerDay && x.takings < s.needPerDay ? 'low' : ''} ${x.takings === best && best > 0 ? 'top' : ''}`}
-            style={{ height: `${Math.max(1, (x.takings * 100) / top)}%` }}
-          >
-            {x.takings > 0 && <small>{kInr(x.takings)}</small>}
-          </div>
-        ))}
+        <div className="mn-chart">
+          {s.needPerDay && (
+            <div className="mn-even" style={{ bottom: `${(s.needPerDay * 100) / top}%` }}>
+              <span>{inr(s.needPerDay)}</span>
+            </div>
+          )}
+          {s.daily.map((x) => (
+            <div
+              key={x.day}
+              className={`mn-b ${s.needPerDay && x.takings < s.needPerDay ? 'low' : ''} ${x.takings === best && best > 0 ? 'top' : ''}`}
+              style={{ height: `${Math.max(1, (x.takings * 100) / top)}%` }}
+            >
+              {x.takings > 0 && <small>{kInr(x.takings)}</small>}
+            </div>
+          ))}
+        </div>
+        <div className="mn-days">
+          {s.daily.map((x) => (
+            <span key={x.day}>{dayLabel(x.day, { weekday: 'short' })}</span>
+          ))}
+        </div>
       </div>
-      <div className="mn-days">
-        {s.daily.map((x) => (
-          <span key={x.day}>{dayLabel(x.day, { weekday: 'short' })}</span>
-        ))}
-      </div>
-    </div>
+    </>
   );
 }
 
@@ -87,15 +87,18 @@ export function TripRow({ t, edit, remove }: { t: Trip; edit: () => void; remove
   const one = t.lines.length === 1;
   return (
     <div className={`mn-trip ${open ? 'open' : ''}`} data-testid="money-trip">
-      <button className="mn-it" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <div>
+      <button className="mn-it i-row" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <div className="i-t">
           {one ? t.lines[0].name : `Shopping trip · ${t.lines.length} items`}
           <small>
             {dayLabel(t.day, { weekday: 'short', day: 'numeric', month: 'short' })}
             {t.buyer ? ` · ${t.buyer}` : ''} · {PAID_NAME[t.paidWith]}
           </small>
         </div>
-        <b>{inr(t.total)}</b>
+        <b className="i-v">{inr(t.total)}</b>
+        <span className={`i-chev ${open ? 'open' : ''}`}>
+          <Chevron />
+        </span>
       </button>
       {open && (
         <div className="mn-lines">
