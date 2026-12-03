@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { counterPaid, ownerPaid } from '../support/kiosk';
 
 const PIN = '2468';
+// The TV says there is more to collect HOLD_MS (7 s) after the kitchen's tap, plus a poll either side.
+const TV_WAIT = 14_000;
 const H = { 'x-staff-pin': PIN };
 
 // Safety first: these tests place orders, so they must only ever run against the in-memory store.
@@ -67,7 +69,7 @@ test('kiosk → kitchen → TV board → phone bill', async ({ browser }) => {
   await expect(board.getByTestId(`board-prep-${token}`)).toBeVisible({ timeout: 5000 });
   await expect(board.getByTestId(`board-prep-name-${token}`)).toHaveText('Rahul'); // the name is there before it is ready too
   await kitchen.getByTestId(`go-${token}`).click(); // Ready
-  await expect(board.getByTestId('board-hero')).toContainText(token, { timeout: 5000 });
+  await expect(board.getByTestId('board-hero')).toContainText(token, { timeout: TV_WAIT }); // the TV says it a few seconds after the kitchen
   await expect(board.getByTestId('board-hero')).toContainText('Rahul');
 
   // Phone bill reflects it.
@@ -794,12 +796,16 @@ test('a long order goes out in parts: each tap gives one plate, the TV says 2 of
   const onTvEarly = tv.locator(`[data-testid="board-hero"], [data-testid="board-ready-${o.token}"]`).filter({
     has: tv.locator('.num', { hasText: new RegExp(`^${o.token}$`) }),
   });
-  await expect(onTvEarly).toBeVisible({ timeout: 5000 });
+  // the TV holds good news for a few seconds (the plate is still on its way to the counter)
+  await tv.waitForTimeout(3500);
+  await expect(tv.getByTestId(`board-prep-${o.token}`)).toBeVisible();
+  await expect(onTvEarly).toHaveCount(0);
+  await expect(onTvEarly).toBeVisible({ timeout: TV_WAIT });
   await expect(tv.locator('.board .ready')).toContainText('1 of 3 Udupi Medu Vada');
   await expect(tv.locator('.board .ready')).toContainText('1 × Bengaluru Filter Coffee · coming');
   await vada.click();
   await expect(left).toHaveText('1');
-  await expect(tv.locator('.board .ready')).toContainText('2 of 3 Udupi Medu Vada', { timeout: 5000 });
+  await expect(tv.locator('.board .ready')).toContainText('2 of 3 Udupi Medu Vada', { timeout: TV_WAIT });
   await page.reload(); // another tablet, or this one after a restart, shows the same count
   await expect(left).toHaveText('1');
   await vada.click();
@@ -811,10 +817,10 @@ test('a long order goes out in parts: each tap gives one plate, the TV says 2 of
   const onTv = tv.locator(`[data-testid="board-hero"], [data-testid="board-ready-${o.token}"]`).filter({
     has: tv.locator('.num', { hasText: new RegExp(`^${o.token}$`) }),
   });
-  await expect(onTv).toBeVisible({ timeout: 5000 });
+  await expect(onTv).toBeVisible({ timeout: TV_WAIT });
   await expect(onTv.locator('.tag')).toContainText('Part'); // the black tag
   await expect(tv.getByTestId(`board-prep-${o.token}`)).toHaveCount(0); // in one place only
-  await expect(tv.locator('.board .ready')).toContainText('3 × Udupi Medu Vada');
+  await expect(tv.locator('.board .ready')).toContainText('3 × Udupi Medu Vada', { timeout: TV_WAIT });
 
   await page.reload(); // another tablet, or this one after a restart, shows the same tick
   await expect(vada).toHaveClass(/given/);
@@ -830,7 +836,7 @@ test('a long order goes out in parts: each tap gives one plate, the TV says 2 of
   await vada.click();
   await expect(left).toHaveText('1');
   await expect.poll(async () => (await (await request.get(`/api/orders/${o.id}`)).json()).given).toEqual([2, 1]);
-  await expect(tv.locator('.board .ready')).toContainText('2 of 3 Udupi Medu Vada', { timeout: 5000 });
+  await expect(tv.locator('.board .ready')).toContainText('2 of 3 Udupi Medu Vada', { timeout: TV_WAIT });
   // the last plate: the order is ready, with no extra tap
   await vada.click();
   await expect(page.getByTestId(`ready-${o.token}`)).toBeVisible({ timeout: 5000 });
@@ -839,7 +845,7 @@ test('a long order goes out in parts: each tap gives one plate, the TV says 2 of
   expect(saved.given).toEqual([3, 1]);
   expect(saved.status).toBe('ready');
   await expect(onTv).toBeVisible();
-  await expect(onTv.locator('.tag')).toHaveCount(0, { timeout: 5000 }); // a plain ready ticket now
+  await expect(onTv.locator('.tag')).toHaveCount(0, { timeout: TV_WAIT }); // a plain ready ticket now
   await tv.close();
 });
 
@@ -1082,7 +1088,7 @@ test('TV: one key press switches sound on, then every newly ready dish and order
   if (locked) await expect(sound).toContainText('Press OK on the remote for sound');
 
   await tick(0, 2);
-  await expect(tv.getByTestId(`board-prep-${o.token}`)).toHaveCount(0, { timeout: 5000 }); // the TV has seen the tick
+  await expect(tv.getByTestId(`board-prep-${o.token}`)).toHaveCount(0, { timeout: TV_WAIT }); // the TV has seen the tick
   if (locked) expect(await notes()).toBe(0); // sound is off: it shows on the screen but plays nothing
 
   await tv.keyboard.press('Enter'); // OK on the remote
@@ -1091,7 +1097,8 @@ test('TV: one key press switches sound on, then every newly ready dish and order
   // the next dish, which also makes the order ready
   await tick(1, 1);
   await request.post(`/api/orders/${o.id}/status`, { data: { to: 'ready' }, headers: staffPin });
-  await expect.poll(notes, { timeout: 5000 }).toBeGreaterThanOrEqual(quiet + 8);
+  // said a few seconds after the kitchen, and a ding-dong keeps its distance from the one before
+  await expect.poll(notes, { timeout: 25_000 }).toBeGreaterThanOrEqual(quiet + 8);
   await tv.close();
 });
 
@@ -1124,7 +1131,7 @@ test('a dish ticked by mistake on a one-dish order: Undo takes the order off the
   await page.getByTestId(`ln-${o.token}-0`).click();
   await page.getByTestId(`ln-${o.token}-0`).click(); // both plates of its only dish: the order is ready
   await expect.poll(async () => (await (await request.get(`/api/orders/${o.id}`)).json()).status).toBe('ready');
-  await expect(onTv).toBeVisible({ timeout: 5000 });
+  await expect(onTv).toBeVisible({ timeout: TV_WAIT });
   await page.locator('.toast button', { hasText: 'Undo' }).click();
   await expect
     .poll(async () => {

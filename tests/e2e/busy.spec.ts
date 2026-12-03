@@ -122,7 +122,7 @@ test('TV board: many part-ready orders at once all fit, each marked, on any size
   for (const n of [3, 7, 14]) {
     while (made.length < n) await part();
     const last = made[made.length - 1];
-    await expect(page.getByTestId('board-hero')).toContainText(last.token, { timeout: 8000 }); // the latest change is the big one
+    await expect(page.getByTestId('board-hero')).toContainText(last.token, { timeout: 16_000 }); // the latest change is the big one, a few seconds after the kitchen's tap
     await expect(page.getByTestId('board-hero')).toContainText('Part ready');
     await expect(page.getByTestId('board-hero-lines')).toContainText('2 × Bengaluru Filter Coffee');
     await expect(page.getByTestId('board-hero-lines')).toContainText('coming');
@@ -161,7 +161,7 @@ test('TV board: many part-ready orders at once all fit, each marked, on any size
   for (let i = 0; i < long.lines.length - 1; i++)
     await request.post(`/api/orders/${long.id}/given`, { data: { line: i, count: 2 }, headers: H });
   made.push(long);
-  await expect(page.getByTestId('board-hero')).toContainText(long.token, { timeout: 8000 });
+  await expect(page.getByTestId('board-hero')).toContainText(long.token, { timeout: 16_000 });
   await expect(page.getByTestId('board-hero-lines')).toContainText(`+${long.lines.length - 3} more`);
   await fits();
   for (const o of made)
