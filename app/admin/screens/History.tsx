@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { admin } from '@/lib/client';
 import { addDays, istDay, type AdminEvent } from '@/lib/orders';
-import { Bar, dayLabel, time, type Ctx } from './shared';
+import { Top, dayLabel, time, type Ctx } from './shared';
 
 export function History(p: Ctx & { back: () => void }) {
   const [ev, setEv] = useState<AdminEvent[] | null>(null);
@@ -69,20 +69,8 @@ export function History(p: Ctx & { back: () => void }) {
     }
   };
   return (
-    <section>
-      <Bar
-        right={
-          <>
-            <b>Change history</b>Menu &amp; refunds
-          </>
-        }
-      />
-      <div className="h1">
-        <button className="hback" onClick={p.back} aria-label="Back to menu">
-          ←
-        </button>
-        History
-      </div>
+    <section className="ios i-hist">
+      <Top title="History" back={p.back} backLabel="Back to menu"></Top>
       <div className="log" data-testid="history">
         {ev && ev.length === 0 && <div className="none">No changes yet.</div>}
         {[...groups.entries()].map(([d, list]) => (

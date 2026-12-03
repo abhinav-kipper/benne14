@@ -43,12 +43,37 @@ export function Bar({ right }: { right?: React.ReactNode }) {
 
 // The new look's header: one short black line with the brand, the screen's name and, on the right,
 // whatever that screen needs (a status, a day picker, its main action).
-export function Top({ title, children }: { title: string; children?: React.ReactNode }) {
+export function Top({
+  title,
+  back,
+  backLabel,
+  children,
+}: {
+  title: string;
+  back?: () => void; // a page opened from a tab: an arrow back in place of the brand
+  backLabel?: string;
+  children?: React.ReactNode;
+}) {
   return (
     <header className="i-top">
-      <div className="i-wm">
-        Benne <i>14</i>
-      </div>
+      {back ? (
+        <button className="i-back" onClick={back} aria-label={backLabel}>
+          <svg width="11" height="19" viewBox="0 0 11 19" aria-hidden="true">
+            <path
+              d="M9.5 1.5l-8 8 8 8"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+      ) : (
+        <div className="i-wm">
+          Benne <i>14</i>
+        </div>
+      )}
       <h1>{title}</h1>
       {children}
     </header>

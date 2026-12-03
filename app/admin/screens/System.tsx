@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { admin, ApiError, type SystemReport } from '@/lib/client';
 import { phonePretty, SHOP } from '@/lib/shop';
 import { ago, isOnline, kindName, type DeviceKind } from '@/lib/system';
-import { Bar, Chevron, time, type Ctx } from './shared';
+import { Top, Chevron, time, type Ctx } from './shared';
 
 const SHOP_SCREENS: DeviceKind[] = ['kiosk', 'kitchen', 'board'];
 const SHOWING: Record<string, string> = {
@@ -71,21 +71,10 @@ export function System({
   const [open, setOpen] = useState<number | null>(null);
   const now = sys ? Date.parse(sys.now) : 0;
   return (
-    <section data-testid="system">
-      <Bar
-        right={
-          <>
-            <b>System</b>
-            {sys ? `Checked ${time(sys.now)}` : 'Checking…'}
-          </>
-        }
-      />
-      <div className="h1">
-        <button className="hback" onClick={back} aria-label="Back to today">
-          ←
-        </button>
-        System
-      </div>
+    <section className="ios i-sys" data-testid="system">
+      <Top title="System" back={back} backLabel="Back to today">
+        <span className="i-topnote">{sys ? `Checked ${time(sys.now)}` : 'Checking…'}</span>
+      </Top>
       {!sys && <div className="none pad">Checking…</div>}
       {sys && (
         <>
@@ -191,7 +180,10 @@ export function System({
             <div className="was">If any of this is wrong or changes, tell whoever looks after the app.</div>
           </div>
           <button className="techlink" onClick={openTech} data-testid="open-tech">
-            Technical detail ›
+            Technical detail
+            <span className="i-chev">
+              <Chevron />
+            </span>
           </button>
         </>
       )}

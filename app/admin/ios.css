@@ -1652,3 +1652,347 @@
 .adm .ios .fold .hours {
   margin-top: 0;
 }
+
+/* Pages opened from a tab (System, Technical, History): an arrow back, then the same cards. Their
+   rows are the old markup; a run of rows is drawn as one card. */
+.adm .ios .i-back {
+  width: 34px;
+  height: 34px;
+  margin: -4px 0 -4px -8px;
+  display: grid;
+  place-items: center;
+  color: var(--benne);
+  background: none;
+  border: 0;
+  padding: 0;
+  flex: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.adm .ios .i-back:active {
+  transform: scale(0.9);
+  transition: transform 100ms ease-out;
+}
+.adm .ios .i-back + h1 {
+  border-left: 0;
+  padding-left: 0;
+}
+.adm .ios .i-topnote {
+  font-size: 13px;
+  color: rgba(244, 236, 221, 0.6);
+  white-space: nowrap;
+}
+.adm .ios.i-sys > .none.pad,
+.adm .ios.i-hist .none {
+  padding: 16px;
+  font-size: 15px;
+  color: var(--i-ink2);
+}
+.adm .ios.i-sys .mcat {
+  margin-top: 26px;
+}
+.adm .ios.i-sys .mcat h3 {
+  margin: 0 16px 7px;
+}
+.adm .ios.i-sys .sysprob {
+  margin: 14px 0 0;
+  padding: 0;
+}
+.adm .ios.i-sys :is(.dev, .errrow, .prob, .mcat > .none) {
+  background: #f8f4ea;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: 11px 16px;
+  min-height: 44px;
+  position: relative;
+  font-size: 17px;
+  color: var(--i-ink);
+}
+.adm .ios.i-sys .mcat > .none {
+  border-radius: 14px;
+  color: var(--i-ink2);
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+}
+.adm .ios.i-sys :is(.dev:not(.dev + .dev), .errrow:not(.errrow + .errrow), .prob:not(.prob + .prob)) {
+  border-top-left-radius: 14px;
+  border-top-right-radius: 14px;
+}
+.adm .ios.i-sys :is(.dev:not(:has(+ .dev)), .errrow:not(:has(+ .errrow)), .prob:not(:has(+ .prob))) {
+  border-bottom-left-radius: 14px;
+  border-bottom-right-radius: 14px;
+}
+.adm .ios.i-sys :is(.dev + .dev, .errrow + .errrow, .prob + .prob)::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  border-top: 0.5px solid var(--i-sep);
+}
+.adm .ios.i-sys .dev + .dev::before {
+  left: 38px;
+}
+.adm .ios.i-sys .dev {
+  grid-template-columns: 10px 1fr;
+  gap: 12px;
+}
+.adm .ios.i-sys .dev:has(.devbtn) {
+  grid-template-columns: 10px 1fr auto;
+}
+.adm .ios.i-sys .dev > i {
+  width: 10px;
+  height: 10px;
+}
+.adm .ios.i-sys .dev b {
+  font-size: 17px;
+  font-weight: 400;
+}
+.adm .ios.i-sys .dev span {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--i-ink2);
+  font-weight: 400;
+  display: block;
+  margin-top: 1px;
+  overflow-wrap: anywhere;
+}
+.adm .ios.i-sys .dev.off span {
+  color: var(--i-red);
+}
+.adm .ios.i-sys .dev:is(.idle, .other) span {
+  color: var(--i-ink2);
+}
+.adm .ios.i-sys .dev.done b {
+  color: var(--i-ink2);
+}
+.adm .ios.i-sys :is(.devbtn, .devacts button) {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--i-tint);
+  background: rgba(120, 100, 60, 0.13);
+  border: 0;
+  border-radius: 99px;
+  padding: 7px 14px;
+  min-height: 34px;
+}
+.adm .ios.i-sys :is(.devbtn, .devacts button):active {
+  background: #d9d1bf;
+}
+.adm .ios.i-sys :is(.devbtn, .devacts button):disabled {
+  opacity: 0.5;
+}
+.adm .ios.i-sys .otherdevs {
+  margin-top: 26px;
+}
+.adm .ios.i-sys .otherdevs h4 {
+  font: inherit;
+  font-size: 13px;
+  color: var(--i-ink2);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  margin: 0 16px 7px;
+}
+.adm .ios.i-sys .otherdevs > .was {
+  margin: 0 16px 10px;
+}
+.adm .ios.i-sys .prob {
+  display: block;
+  padding-left: 38px;
+}
+.adm .ios.i-sys .prob::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  top: 18px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--i-switch);
+}
+.adm .ios.i-sys .prob.warn::after {
+  background: var(--i-orange);
+}
+.adm .ios.i-sys .prob.bad::after {
+  background: var(--i-red);
+}
+.adm .ios.i-sys .prob.info::after {
+  background: #b9b1a0;
+}
+.adm .ios.i-sys .prob b {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--i-ink);
+}
+.adm .ios.i-sys .prob span {
+  display: block;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--i-ink2);
+  margin-top: 2px;
+}
+.adm .ios.i-sys .mcat > .prob {
+  margin-top: 10px;
+}
+.adm .ios.i-sys .was {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--i-ink2);
+  margin: 8px 16px 0;
+  padding: 0;
+}
+.adm .ios.i-sys .was.bad {
+  color: var(--i-red);
+}
+.adm .ios.i-sys .actions {
+  margin: 12px 0 0;
+  gap: 8px;
+}
+.adm .ios.i-sys .mcat > .actions:first-child {
+  margin-top: 0;
+}
+.adm .ios.i-sys .btn {
+  font: inherit;
+  font-weight: 600;
+  height: 50px;
+  border: 0;
+  border-radius: 14px;
+  transition: transform 100ms ease-out;
+}
+.adm .ios.i-sys .btn:active {
+  transform: scale(0.97);
+}
+.adm .ios.i-sys .btn.o {
+  background: #f8f4ea;
+  color: var(--i-tint);
+}
+.adm .ios.i-sys .btn:disabled {
+  opacity: 0.5;
+}
+.adm .ios.i-sys .errrow {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 12px;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: left;
+  width: 100%;
+}
+.adm .ios.i-sys .errrow:active {
+  background: #e4dccb;
+}
+.adm .ios.i-sys .errrow .when {
+  color: var(--i-ink2);
+  font-size: 13px;
+}
+.adm .ios.i-sys .errrow .when small {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--i-ink);
+}
+.adm .ios.i-sys .errrow code {
+  background: rgba(120, 100, 60, 0.13);
+  color: var(--i-ink2);
+  font-size: 12px;
+}
+.adm .ios.i-sys .sysfoot {
+  font-size: 13px;
+  color: var(--i-ink2);
+  margin: 14px 16px 0;
+}
+.adm .ios.i-sys .techlink {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  margin: 26px 0 0;
+  padding: 11px 16px;
+  min-height: 44px;
+  background: #f8f4ea;
+  border: 0;
+  border-radius: 14px;
+  font: inherit;
+  color: var(--i-ink);
+  text-decoration: none;
+  text-align: left;
+}
+.adm .ios.i-sys .techlink:active {
+  background: #e4dccb;
+}
+.adm .ios.i-sys .reporttext {
+  border: 0;
+  border-radius: 14px;
+  background: #f8f4ea;
+  color: var(--i-ink);
+  padding: 12px 16px;
+  margin-top: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .adm .ios .i-back:active,
+  .adm .ios.i-sys .btn:active {
+    transform: none;
+  }
+}
+/* History: each day a card of changes */
+.adm .ios.i-hist .log {
+  margin: 0;
+}
+.adm .ios.i-hist .log .day {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--i-ink2);
+  margin: 26px 16px 7px;
+}
+.adm .ios.i-hist .log .e {
+  background: #f8f4ea;
+  border: 0;
+  grid-template-columns: 48px 1fr;
+  gap: 12px;
+  padding: 11px 16px;
+  font-size: 15px;
+  line-height: 1.35;
+  position: relative;
+}
+.adm .ios.i-hist .log .day + .e {
+  border-radius: 14px 14px 0 0;
+}
+.adm .ios.i-hist .log .e:last-child {
+  border-bottom-left-radius: 14px;
+  border-bottom-right-radius: 14px;
+}
+.adm .ios.i-hist .log .e + .e::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 76px;
+  border-top: 0.5px solid var(--i-sep);
+}
+.adm .ios.i-hist .log .e time {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--i-ink2);
+  padding-top: 2px;
+}
+.adm .ios.i-hist .log .e b {
+  font-weight: 600;
+}
+.adm .ios.i-hist .log .e small {
+  font-size: 13px;
+  color: var(--i-ink2);
+}
+.adm .ios.i-hist .log .e .chg s {
+  color: var(--i-ink2);
+}
+.adm .ios.i-sys div.prob.prob {
+  padding-left: 38px;
+}
+.adm .ios.i-sys .dev > i {
+  align-self: start;
+  margin-top: 6px;
+}
