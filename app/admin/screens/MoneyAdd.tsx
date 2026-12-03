@@ -19,6 +19,7 @@ import {
 } from '@/lib/money';
 import { Bin, HowMuch, ItemForm, PaidBy, Per, qtyOk, type ItemDraft } from './MoneyAddParts';
 import { dayLabel, inr, type Ctx } from './shared';
+import { Grab } from './Grab';
 
 interface Line {
   tile: Tile;
@@ -192,7 +193,7 @@ export function MoneyAdd(
     <>
       <div className="scrim" onClick={p.close} />
       <div className="sheet i-sheet mn-sheet" data-testid="money-sheet">
-        <div className="grab" />
+        <Grab close={p.close} />
         <div className="hd">
           <div>
             <span className="eyebrow">

@@ -161,3 +161,78 @@ test('the owner app’s System and Technical pages on a phone, with or without n
   await tech.getByRole('button', { name: 'Back to System' }).tap();
   await expect(page.getByTestId('system')).toBeVisible();
 });
+
+// A finger on the sheet: down at its top, moved down by `by` pixels over `ms`, lifted.
+const pull = (page: Page, by: number, ms: number) =>
+  page.getByTestId('order-sheet').evaluate(
+    async (el, [by, ms]) => {
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const at = (type: string, y: number, down = true) => {
+        const t = new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+        el.dispatchEvent(
+          new TouchEvent(type, { bubbles: true, cancelable: true, touches: down ? [t] : [], changedTouches: [t] }),
+        );
+      };
+      const y0 = r.top + 30;
+      at('touchstart', y0);
+      const steps = 10;
+      for (let i = 1; i <= steps; i++) {
+        await new Promise((f) => setTimeout(f, ms / steps));
+        at('touchmove', y0 + 12 + (by * i) / steps);
+      }
+      at('touchend', y0 + 12 + by, false);
+    },
+    [by, ms],
+  );
+
+test('owner app gestures: a sheet pulls down to close, and Back closes what is open', async ({ page, request }) => {
+  const o = await order(request, 'Pull');
+  await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), OWNER);
+  await page.goto('/admin');
+  await page.getByTestId('tab-orders').tap();
+  const row = page.getByTestId(`ord-${o.token}`);
+  const sheet = page.getByTestId('order-sheet');
+
+  // a small slow pull is not a goodbye: the sheet comes back
+  await row.tap();
+  await expect(sheet).toBeVisible();
+  await pull(page, 50, 600);
+  await page.waitForTimeout(500);
+  await expect(sheet).toBeVisible();
+  // a long pull closes it
+  await pull(page, 420, 300);
+  await expect(sheet).toHaveCount(0);
+  // and so does a short quick flick
+  await row.tap();
+  await expect(sheet).toBeVisible();
+  await pull(page, 120, 80);
+  await expect(sheet).toHaveCount(0);
+
+  // Back closes the sheet and stays in the app, on the same tab
+  await row.tap();
+  await expect(sheet).toBeVisible();
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await expect(row).toBeVisible();
+  // closed by its own button, Back has nothing left to undo here
+  await row.tap();
+  await sheet.getByRole('button', { name: 'Close' }).tap();
+  await expect(sheet).toHaveCount(0);
+
+  // Back from the technical page is System, and from System is Today; the pages' own back
+  // buttons and Back can be mixed without one undoing the other
+  await page.getByTestId('tab-today').tap();
+  await page.getByTestId('sysline').tap();
+  await expect(page.getByTestId('system')).toBeVisible();
+  await page.getByTestId('open-tech').tap();
+  await expect(page.getByTestId('tech')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId('system')).toBeVisible();
+  await page.getByTestId('open-tech').tap();
+  await page.getByTestId('tech').getByRole('button', { name: 'Back to System' }).tap();
+  await expect(page.getByTestId('system')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId('today-takings')).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe('/admin');
+});

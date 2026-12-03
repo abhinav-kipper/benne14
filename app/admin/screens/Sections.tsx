@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { admin, ApiError } from '@/lib/client';
 import { TEST_CAT, type Catalog, type Category } from '@/lib/menu';
 import type { Ctx } from './shared';
+import { Grab } from './Grab';
 
 export function SectionsSheet(p: Ctx & { cat: Catalog; close: () => void; changed: () => Promise<unknown> }) {
   const [rows, setRows] = useState<Category[]>(() => p.cat.cats.filter((c) => c.id !== TEST_CAT));
@@ -93,7 +94,7 @@ export function SectionsSheet(p: Ctx & { cat: Catalog; close: () => void; change
     <>
       <div className="scrim" onClick={p.close} />
       <div className="sheet i-sheet" data-testid="sections-sheet">
-        <div className="grab" />
+        <Grab close={p.close} />
         <div className="hd">
           <div>
             <span className="eyebrow">Menu</span>

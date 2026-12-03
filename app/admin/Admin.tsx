@@ -16,6 +16,7 @@ import { Reports } from './screens/Reports';
 import type { Tab } from './screens/shared';
 import { Today } from './screens/Today';
 import { Update } from './Update';
+import { onBack } from './back';
 
 export default function Admin() {
   const [pin, setPin] = useState<string | null>(null);
@@ -63,6 +64,11 @@ export default function Admin() {
   useEffect(() => {
     reload();
   }, [reload, tab]);
+  // Android's Back on a page that opened from another goes to that page, not out of the app.
+  useEffect(() => {
+    const parent = tab === 'system' ? 'today' : tab === 'tech' ? 'system' : tab === 'history' ? 'menu' : null;
+    if (parent) return onBack(() => setTab(parent));
+  }, [tab]);
   const toConfirm = (live.orders ?? []).filter((o) => o.status === 'awaiting_cash').length;
 
   if (!ready) return null;

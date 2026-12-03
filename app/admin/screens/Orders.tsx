@@ -6,6 +6,7 @@ import { admin, api, ApiError, useTodayOrders } from '@/lib/client';
 import { billShare, counts, isPaid, istDay, type Order, type OrderEvent } from '@/lib/orders';
 import { packagingOf } from '@/lib/pricing';
 import { Chevron, PAY, STATUS, Top, inr, inr2, time, type Ctx, openPicker } from './shared';
+import { Grab } from './Grab';
 
 export function Orders(p: Ctx & { refreshLive: () => void }) {
   const today = istDay();
@@ -213,7 +214,7 @@ function OrderSheet(p: Ctx & { o: Order; close: () => void; changed: (o: Order) 
     <>
       <div className="scrim" onClick={p.close} />
       <div className="sheet i-sheet" data-testid="order-sheet">
-        <div className="grab" />
+        <Grab close={p.close} />
         <div className="hd">
           <span className="tok">{o.token}</span>
           <div className="meta">

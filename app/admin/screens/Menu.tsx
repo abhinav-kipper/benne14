@@ -8,6 +8,8 @@ import { Check, DishSheet, HideButton } from './Dish';
 import { DishExtras, extrasChanged, rowsOf } from './DishExtras';
 import { PhotoField } from './PhotoField';
 import { Chevron, Top, type Ctx } from './shared';
+import { Grab } from './Grab';
+import { onBack } from '../back';
 
 export function Menu(p: Ctx & { openHistory: () => void }) {
   const [items, setItems] = useState<MenuItem[] | null>(null); // the owner's whole menu, in order
@@ -125,6 +127,15 @@ export function Menu(p: Ctx & { openHistory: () => void }) {
     setView(null);
     load();
   };
+  // Android's Back on the Draft page is the menu, like its own back arrow.
+  const onDraft = !!(checking && cat);
+  useEffect(() => {
+    if (onDraft)
+      return onBack(() => {
+        setView(null);
+        load();
+      });
+  }, [onDraft, load]);
   if (checking && cat)
     return (
       <section className="ios i-sys i-check">
@@ -264,7 +275,7 @@ export function Menu(p: Ctx & { openHistory: () => void }) {
         <>
           <div className="scrim" onClick={() => setView(null)} />
           <div className="sheet i-sheet" data-testid="add-sheet">
-            <div className="grab" />
+            <Grab close={() => setView(null)} />
             <div className="hd">
               <div>
                 <span className="eyebrow">Menu</span>
@@ -379,7 +390,7 @@ function EditSheet(p: Ctx & { item: MenuItem; cat: Catalog; close: () => void; s
     <>
       <div className="scrim" onClick={p.close} />
       <div className="sheet i-sheet" data-testid="edit-sheet">
-        <div className="grab" />
+        <Grab close={p.close} />
         <div className="hd">
           <div>
             <span className="eyebrow">Edit dish</span>
