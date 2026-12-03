@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectable, rose } from '@/app/board/sound';
+import { collectable, ringAt, rose } from '@/app/board/sound';
 import type { Order } from '@/lib/orders';
 
 const o = (id: string, status: Order['status'], given: number[]) =>
@@ -46,5 +46,11 @@ describe('when the TV chimes', () => {
     expect(rose(two, one)).toBe(false); // a line taken back is not
     // the whole order ready always counts for more than any number of plates
     expect(rose(collectable([o('a', 'cooking', [2, 0])]), collectable([o('a', 'ready', [0, 0])]))).toBe(true);
+  });
+  it('rings at once, waits its turn behind one that is ringing, and never queues a third', () => {
+    expect(ringAt(10, 0)).toBe(10); // quiet: now
+    expect(ringAt(10, 11.2)).toBe(11.2); // one ringing: straight after it
+    expect(ringAt(10, 12.9)).toBe(null); // one ringing and one waiting: that is enough
+    expect(ringAt(13, 12.9)).toBe(13); // all faded
   });
 });
