@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { admin, usePoll } from '@/lib/client';
 import { ago } from '@/lib/system';
 import { dbSize, reportText, SLOW_MS, type TechReport } from '@/lib/tech';
-import { Bar, time, type Ctx } from './shared';
+import { Top, time, type Ctx } from './shared';
 import { TestRunBox } from './TestRun';
 
 const secs = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
@@ -58,21 +58,10 @@ export function Tech({ pin, onAuthError, back }: Ctx & { back: () => void }) {
   const stuck = r ? r.money.upiOpen + r.money.counterWaiting : 0;
 
   return (
-    <section data-testid="tech">
-      <Bar
-        right={
-          <>
-            <b>Technical</b>
-            {r ? `Checked ${time(r.now)}` : 'Checking…'}
-          </>
-        }
-      />
-      <div className="h1">
-        <button className="hback" onClick={back} aria-label="Back to System">
-          ←
-        </button>
-        Technical
-      </div>
+    <section className="ios i-sys" data-testid="tech">
+      <Top title="Technical" back={back} backLabel="Back to System">
+        <span className="i-topnote">{r ? `Checked ${time(r.now)}` : 'Checking…'}</span>
+      </Top>
       {!r && <div className="none pad">{failed ? 'Could not load. Trying again…' : 'Checking…'}</div>}
       {r && (
         <>

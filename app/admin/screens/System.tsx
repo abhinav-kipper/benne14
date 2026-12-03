@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { admin, ApiError, type SystemReport } from '@/lib/client';
 import { phonePretty, SHOP } from '@/lib/shop';
 import { ago, isOnline, kindName, type DeviceKind } from '@/lib/system';
-import { Bar, time, type Ctx } from './shared';
+import { Top, Chevron, time, type Ctx } from './shared';
 
 const SHOP_SCREENS: DeviceKind[] = ['kiosk', 'kitchen', 'board'];
 const SHOWING: Record<string, string> = {
@@ -18,9 +18,19 @@ const SHOWING: Record<string, string> = {
 };
 
 // The one line on the Today screen: green when all is well, red with a count when it is not.
-export function SystemLine({ sys, open }: { sys: SystemReport | null; open: () => void }) {
+export function SystemLine({ sys, open, pill }: { sys: SystemReport | null; open: () => void; pill?: boolean }) {
   const bad = sys?.problems.filter((x) => x.level !== 'info') ?? [];
   const worst = bad.some((x) => x.level === 'bad') ? 'bad' : bad.length ? 'warn' : 'ok';
+  // In the new header the line is a short button; what is wrong is spelt out by SystemNote under it.
+  if (pill)
+    return (
+      <button className={`i-pill ${sys ? worst : 'wait'}`} onClick={open} data-testid="sysline">
+        <i />
+        <span>{!sys ? 'Checking…' : bad.length === 0 ? 'All working' : `${bad.length} to check`}</span>
+        <b className="i-vh">Open system</b>
+        <Chevron />
+      </button>
+    );
   return (
     <button className={`sysline ${sys ? worst : 'wait'}`} onClick={open} data-testid="sysline">
       <i />
@@ -38,6 +48,19 @@ export function SystemLine({ sys, open }: { sys: SystemReport | null; open: () =
   );
 }
 
+// What needs a look, in words, under the new header. Nothing when all is well.
+export function SystemNote({ sys, open }: { sys: SystemReport | null; open: () => void }) {
+  const bad = sys?.problems.filter((x) => x.level !== 'info') ?? [];
+  if (bad.length === 0) return null;
+  const worst = bad.some((x) => x.level === 'bad') ? 'bad' : 'warn';
+  return (
+    <button className={`i-note ${worst}`} onClick={open} data-testid="sysnote">
+      <span>{bad.length === 1 ? bad[0].text : `${bad[0].text}, and ${bad.length - 1} more`}</span>
+      <Chevron />
+    </button>
+  );
+}
+
 export function System({
   sys,
   reload,
@@ -48,21 +71,10 @@ export function System({
   const [open, setOpen] = useState<number | null>(null);
   const now = sys ? Date.parse(sys.now) : 0;
   return (
-    <section data-testid="system">
-      <Bar
-        right={
-          <>
-            <b>System</b>
-            {sys ? `Checked ${time(sys.now)}` : 'Checking…'}
-          </>
-        }
-      />
-      <div className="h1">
-        <button className="hback" onClick={back} aria-label="Back to today">
-          ←
-        </button>
-        System
-      </div>
+    <section className="ios i-sys" data-testid="system">
+      <Top title="System" back={back} backLabel="Back to today">
+        <span className="i-topnote">{sys ? `Checked ${time(sys.now)}` : 'Checking…'}</span>
+      </Top>
       {!sys && <div className="none pad">Checking…</div>}
       {sys && (
         <>
@@ -168,7 +180,10 @@ export function System({
             <div className="was">If any of this is wrong or changes, tell whoever looks after the app.</div>
           </div>
           <button className="techlink" onClick={openTech} data-testid="open-tech">
-            Technical detail ›
+            Technical detail
+            <span className="i-chev">
+              <Chevron />
+            </span>
           </button>
         </>
       )}

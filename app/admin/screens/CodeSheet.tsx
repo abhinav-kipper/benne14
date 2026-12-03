@@ -58,7 +58,7 @@ export function CodeSheet(p: Ctx & { code: DiscountCode | null; close: () => voi
   return (
     <>
       <div className="scrim" onClick={p.close} />
-      <div className="sheet" data-testid="code-sheet">
+      <div className="sheet i-sheet" data-testid="code-sheet">
         <div className="grab" />
         <div className="hd">
           <div>

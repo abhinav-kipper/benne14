@@ -92,7 +92,7 @@ export function SectionsSheet(p: Ctx & { cat: Catalog; close: () => void; change
   return (
     <>
       <div className="scrim" onClick={p.close} />
-      <div className="sheet" data-testid="sections-sheet">
+      <div className="sheet i-sheet" data-testid="sections-sheet">
         <div className="grab" />
         <div className="hd">
           <div>
