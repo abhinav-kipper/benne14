@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { admin, ApiError, type SystemReport } from '@/lib/client';
 import { phonePretty, SHOP } from '@/lib/shop';
 import { ago, isOnline, kindName, type DeviceKind } from '@/lib/system';
-import { Bar, time, type Ctx } from './shared';
+import { Bar, Chevron, time, type Ctx } from './shared';
 
 const SHOP_SCREENS: DeviceKind[] = ['kiosk', 'kitchen', 'board'];
 const SHOWING: Record<string, string> = {
@@ -47,19 +47,6 @@ export function SystemLine({ sys, open, pill }: { sys: SystemReport | null; open
     </button>
   );
 }
-
-const Chevron = () => (
-  <svg width="7" height="12" viewBox="0 0 7 12" aria-hidden="true">
-    <path
-      d="M1 1l5 5-5 5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
 
 // What needs a look, in words, under the new header. Nothing when all is well.
 export function SystemNote({ sys, open }: { sys: SystemReport | null; open: () => void }) {

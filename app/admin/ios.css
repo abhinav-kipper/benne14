@@ -20,7 +20,8 @@
   padding: 0 16px 24px;
   font-variant-numeric: tabular-nums;
 }
-.adm .ios button {
+/* our own buttons start plain; the old sheets that open inside a screen keep admin.css's buttons */
+.adm .ios :where(.i-pill, .i-note, .i-h button, .i-need button, .i-seg button, .i-ord) {
   font: inherit;
   color: inherit;
   background: none;
@@ -29,7 +30,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 /* a press is felt the moment the finger lands */
-.adm .ios button:active,
+.adm .ios :is(.i-pill, .i-note, .i-need button, .i-seg button):active,
 .adm .tabs button:active {
   transform: scale(0.97);
   transition: transform 100ms ease-out;
@@ -46,10 +47,9 @@
 .adm .ios .i-top {
   background: #1c1a15;
   margin: 0 -16px;
-  padding: calc(env(safe-area-inset-top, 0px) + 22px) 20px 20px;
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 20px 13px;
   display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
+  align-items: center;
   gap: 12px;
   position: relative;
   margin-bottom: 24px;
@@ -66,30 +66,30 @@
     linear-gradient(225deg, #1c1a15 50%, transparent 50%) 0 0 / 14px 7px;
 }
 .adm .ios .i-wm {
-  font: 800 17px/1 var(--display);
-  letter-spacing: 0.04em;
+  font: 800 24px/1 var(--display);
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   color: #f4ecdd;
-  margin-bottom: 10px;
+  white-space: nowrap;
 }
 .adm .ios .i-wm i {
   font-style: normal;
   color: var(--benne);
 }
-.adm .ios .i-date {
-  font-size: 13px;
-  font-weight: 600;
-  color: #b8ae9c;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
 .adm .ios .i-top h1 {
-  font-size: 34px;
+  flex: 1;
+  min-width: 0;
+  font-size: 22px;
   font-weight: 700;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   line-height: 1.1;
-  margin: 2px 0 0;
+  margin: 0;
+  padding-left: 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
   color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .adm .ios .i-pill {
   display: flex;
@@ -102,7 +102,6 @@
   font-size: 15px;
   font-weight: 500;
   white-space: nowrap;
-  margin-bottom: 2px;
   position: relative;
 }
 .adm .ios .i-pill i {
@@ -458,6 +457,87 @@
   color: var(--i-ink2);
 }
 
+/* orders: the day in the header, a segmented filter, one row an order */
+.adm .ios .i-day input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.adm .ios .i-seg {
+  display: flex;
+  background: rgba(120, 100, 60, 0.13);
+  border-radius: 10px;
+  padding: 2px;
+}
+.adm .ios .i-seg button {
+  flex: 1;
+  padding: 7px 0;
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: 8px;
+}
+.adm .ios .i-seg button.on {
+  background: #fff;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+.adm .ios .i-seg em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--benne);
+  color: var(--benne-ink);
+  border-radius: 99px;
+  padding: 1px 7px;
+  margin-left: 6px;
+}
+.adm .ios .olist {
+  margin: 0;
+  padding: 0;
+}
+.adm .ios .i-ord {
+  width: 100%;
+  text-align: left;
+  align-items: flex-start;
+  padding: 12px 16px;
+}
+.adm .ios .i-ord:active {
+  background: rgba(120, 100, 60, 0.1);
+}
+.adm .ios .i-ord + .i-ord::before {
+  left: 62px;
+}
+.adm .ios .i-ord.void .i-tok,
+.adm .ios .i-ord.void .i-amt b {
+  color: var(--i-ink2);
+  text-decoration: line-through;
+}
+.adm .ios .i-amt {
+  text-align: right;
+  flex: none;
+}
+.adm .ios .i-amt b {
+  display: block;
+  font-weight: 600;
+}
+.adm .ios .i-amt small {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--i-ink2);
+}
+.adm .ios .i-amt small.wait,
+.adm .ios .i-amt small.due {
+  color: #c97700;
+}
+.adm .ios .i-amt small.cooking {
+  color: var(--i-red);
+}
+.adm .ios .i-amt small.ready {
+  color: var(--i-green);
+}
+
 /* the tab bar: a frosted layer the page scrolls under */
 .adm .tabs {
   background: rgba(250, 246, 236, 0.8);
@@ -473,7 +553,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .adm .ios button:active,
+  .adm .ios :is(.i-pill, .i-note, .i-need button, .i-seg button):active,
   .adm .tabs button:active {
     transform: none;
   }

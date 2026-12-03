@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { admin, api, ApiError, useTodayOrders } from '@/lib/client';
 import { billShare, counts, isPaid, istDay, type Order, type OrderEvent } from '@/lib/orders';
 import { packagingOf } from '@/lib/pricing';
-import { Bar, PAY, STATUS, inr, inr2, time, type Ctx } from './shared';
+import { Chevron, PAY, STATUS, Top, inr, inr2, time, type Ctx } from './shared';
 
 export function Orders(p: Ctx & { refreshLive: () => void }) {
   const today = istDay();
@@ -45,86 +45,86 @@ export function Orders(p: Ctx & { refreshLive: () => void }) {
   const sel = list.find((o) => o.id === open) ?? null;
   return (
     <section>
-      <Bar
-        right={
-          <>
-            <b>{past ? dayName(day) : 'Today'}</b>
-            {counted.length} paid orders
-          </>
-        }
-      />
-      <div className="h1">Orders</div>
-      <label className="daypick">
-        <span>{past ? dayName(day) : 'Today'}</span>
-        <input
-          type="date"
-          value={day}
-          max={today}
-          onChange={(e) => {
-            setOpen(null);
-            setDay(e.target.value && e.target.value <= today ? e.target.value : today);
-          }}
-          aria-label="Day"
-          data-testid="orders-day"
-        />
-        {past ? (
-          <button onClick={() => setDay(today)} data-testid="orders-today">
-            Back to today
+      <div className="ios orders">
+        <Top title="Orders">
+          <label className="i-pill i-day">
+            <span>{past ? dayName(day) : 'Today'}</span>
+            <Chevron />
+            <input
+              type="date"
+              value={day}
+              max={today}
+              onChange={(e) => {
+                setOpen(null);
+                setDay(e.target.value && e.target.value <= today ? e.target.value : today);
+              }}
+              aria-label="Day"
+              data-testid="orders-day"
+            />
+          </label>
+        </Top>
+        <div className="i-seg">
+          <button className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>
+            All
           </button>
-        ) : (
-          <em>Earlier day</em>
-        )}
-      </label>
-      <div className="filters">
-        <button className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>
-          All
-        </button>
-        <button
-          className={filter === 'confirm' ? 'on' : ''}
-          onClick={() => setFilter('confirm')}
-          data-testid="filter-confirm"
-        >
-          To confirm{confirmN > 0 && <em>{confirmN}</em>}
-        </button>
-        <button className={filter === 'cancelled' ? 'on' : ''} onClick={() => setFilter('cancelled')}>
-          Cancelled
-        </button>
-      </div>
-      <div className="olist">
-        {shown.length === 0 && (
-          <div className="none">{loading ? 'Loading…' : (past && old.err) || 'Nothing here.'}</div>
-        )}
-        {shown.map((o) => {
-          const [label, cls] = o.refundedAt ? ['Refunded', 'refund'] : STATUS[o.status];
-          return (
-            <button
-              className={`ord ${o.refundedAt || o.status === 'cancelled' ? 'void' : ''}`}
-              key={o.id}
-              onClick={() => setOpen(o.id)}
-              data-testid={`ord-${o.token}`}
-            >
-              <span className="tok">{o.token}</span>
-              <div className="mid">
-                <div className="l1">
-                  <b>{time(o.createdAt)}</b>
+          <button
+            className={filter === 'confirm' ? 'on' : ''}
+            onClick={() => setFilter('confirm')}
+            data-testid="filter-confirm"
+          >
+            To confirm{confirmN > 0 && <em>{confirmN}</em>}
+          </button>
+          <button className={filter === 'cancelled' ? 'on' : ''} onClick={() => setFilter('cancelled')}>
+            Cancelled
+          </button>
+        </div>
+        <h2 className="i-h">
+          <span>
+            {counted.length} paid {counted.length === 1 ? 'order' : 'orders'} ·{' '}
+            {inr(counted.reduce((n, o) => n + o.total, 0))}
+          </span>
+          {past && (
+            <button onClick={() => setDay(today)} data-testid="orders-today">
+              Back to today
+            </button>
+          )}
+        </h2>
+        <div className="i-card i-list olist">
+          {shown.length === 0 && (
+            <div className="i-row i-none">{loading ? 'Loading…' : (past && old.err) || 'Nothing here.'}</div>
+          )}
+          {shown.map((o) => {
+            const [label, cls] = o.refundedAt ? ['Refunded', 'refund'] : STATUS[o.status];
+            // waiting and on the tawa share a class in the old look; here each has its colour
+            const tone = o.status === 'new' && !o.refundedAt ? 'wait' : o.status === 'cancelled' ? 'refund' : cls;
+            return (
+              <button
+                className={`i-row i-ord ${o.refundedAt || o.status === 'cancelled' ? 'void' : ''}`}
+                key={o.id}
+                onClick={() => setOpen(o.id)}
+                data-testid={`ord-${o.token}`}
+              >
+                <span className="i-tok">{o.token}</span>
+                <span className="i-t">
                   {o.type === 'dine_in' ? 'Dine-in' : 'Takeaway'}
                   {o.customerName ? ` · ${o.customerName}` : ''}
-                </div>
-                <div className="l2">
-                  {o.lines.map((l) => `${l.qty} × ${l.name}`).join(', ')}
-                  {o.refundReason ? ` · ${o.refundReason}` : ''}
-                </div>
-              </div>
-              <div className="amt">
-                <b>{inr(o.total)}</b>
-                <span className={`st ${cls}`}>
-                  {label}
-                  {o.status === 'handed_over' && !o.refundedAt ? ` · ${PAY[o.payMethod]}` : ''}
+                  <small className="l2">
+                    {o.lines.map((l) => `${l.qty} × ${l.name}`).join(', ')}
+                    {o.refundReason ? ` · ${o.refundReason}` : ''}
+                  </small>
+                  <small>{time(o.createdAt)}</small>
                 </span>
-              </div>
-            </button>
-          );
-        })}
+                <span className="i-amt">
+                  <b>{inr(o.total)}</b>
+                  <small className={tone}>
+                    {label}
+                    {o.status === 'handed_over' && !o.refundedAt ? ` · ${PAY[o.payMethod]}` : ''}
+                  </small>
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
       {sel && (
         <OrderSheet

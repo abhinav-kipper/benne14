@@ -41,6 +41,33 @@ export function Bar({ right }: { right?: React.ReactNode }) {
   );
 }
 
+// The new look's header: one short black line with the brand, the screen's name and, on the right,
+// whatever that screen needs (a status, a day picker, its main action).
+export function Top({ title, children }: { title: string; children?: React.ReactNode }) {
+  return (
+    <header className="i-top">
+      <div className="i-wm">
+        Benne <i>14</i>
+      </div>
+      <h1>{title}</h1>
+      {children}
+    </header>
+  );
+}
+
+export const Chevron = () => (
+  <svg width="7" height="12" viewBox="0 0 7 12" aria-hidden="true">
+    <path
+      d="M1 1l5 5-5 5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
 // A section's headline: the answer in words, its figure in the brand colour (lib/reports.ts writes them).
 export function Say({ h, id }: { h: Headline | null; id?: string }) {
   if (!h) return null;

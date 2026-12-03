@@ -5,7 +5,7 @@ import { api, type SystemReport } from '@/lib/client';
 import { SystemLine, SystemNote } from './System';
 import { istDay, istHour, type Order, type OrderStatus } from '@/lib/orders';
 import { hoursLine, weekAgoLine } from '@/lib/reports';
-import { DishRow, Hours, Say, Split, dayLabel, inr, time, useReport, type Ctx, type Tab } from './shared';
+import { DishRow, Hours, Say, Split, Top, dayLabel, inr, time, useReport, type Ctx, type Tab } from './shared';
 
 export function Today(
   p: Ctx & { live: Order[]; refreshLive: () => void; go: (t: Tab) => void; sys: SystemReport | null },
@@ -35,22 +35,15 @@ export function Today(
   const week = s && r?.weekAgo ? weekAgoLine(s.takings, r.weekAgo) : null;
   return (
     <section className="ios today">
-      <header className="i-top">
-        <div>
-          <div className="i-wm">
-            Benne <i>14</i>
-          </div>
-          <div className="i-date">{dayLabel(today)}</div>
-          <h1>Today</h1>
-        </div>
+      <Top title="Today">
         <SystemLine pill sys={p.sys} open={() => p.go('system')} />
-      </header>
+      </Top>
       <SystemNote sys={p.sys} open={() => p.go('system')} />
 
       <div className="i-card i-hero" data-testid="today-slip">
         <div className="i-in">
           <div className="i-lbl">
-            Takings
+            Takings · {dayLabel(today)}
             <span className="i-live">
               <i />
               Live
