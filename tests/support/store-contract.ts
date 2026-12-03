@@ -119,6 +119,12 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       expect((await s.setGiven(o.id, 0, 2)).given).toEqual([2]);
       expect((await s.setGiven(o.id, 0, 2)).given).toEqual([2]); // the same tick again changes nothing
       expect((await s.setGiven(o.id, 0, 1)).given).toEqual([1]); // one taken back
+      // a tap says the count it started from: a tablet that is behind is refused, a repeat is harmless
+      expect((await s.setGiven(o.id, 0, 2, 1)).given).toEqual([2]);
+      expect((await s.setGiven(o.id, 0, 2, 1)).given).toEqual([2]); // the same request again (its answer was lost)
+      await expect(s.setGiven(o.id, 0, 1, 0)).rejects.toMatchObject({ status: 409 }); // it showed 0; the line holds 2
+      expect((await s.getOrder(o.id))!.given).toEqual([2]);
+      expect((await s.setGiven(o.id, 0, 1, 2)).given).toEqual([1]);
       await expect(s.setGiven(o.id, 0, 3)).rejects.toMatchObject({ status: 400 }); // more than ordered
       await expect(s.setGiven(o.id, 1, 1)).rejects.toMatchObject({ status: 400 }); // no such line
       await expect(s.setGiven(o.id, 0, -1)).rejects.toMatchObject({ status: 400 });

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import {
   canMove,
   givenOf,
+  tickAgainst,
   tickProblem,
   formatToken,
   HANDED_MIN,
@@ -184,11 +185,14 @@ export class MemoryStore extends MemoryMoney {
     return next;
   }
 
-  async setGiven(id: string, line: number, count: number) {
+  async setGiven(id: string, line: number, count: number, from?: number) {
     const o = this.orders.get(id);
     if (!o) throw new StoreError('Order not found', 404);
     const bad = tickProblem(o, line, count);
     if (bad) throw new StoreError(bad.message, bad.status);
+    const seen = tickAgainst(o, line, count, from);
+    if (seen === 'stale') throw new StoreError(`Order ${o.token} was just changed on another screen`, 409);
+    if (seen === 'same') return o;
     const given = givenOf(o);
     given[line] = count;
     const next: Order = { ...o, given, status: 'cooking', updatedAt: new Date().toISOString() };

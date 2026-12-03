@@ -125,6 +125,9 @@ test('staff actions need the PIN; unknown or malformed ids are 404', async ({ re
     { line: 0, count: 1.5 },
     { line: -1, count: 1 },
     { line: 0, count: 1e9 },
+    { line: 0, count: 1, from: '0' },
+    { line: 0, count: 1, from: -1 },
+    { line: 0, count: 1, from: 0.5 },
   ])
     expect((await given(o.id, bad)).status(), JSON.stringify(bad)).toBe(400);
   expect((await given(o.id, { line: 0, count: 1 })).status()).toBe(409); // not paid yet

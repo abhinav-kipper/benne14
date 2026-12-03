@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectable, rose } from '@/app/board/sound';
+import { collectable, ringAt, rose } from '@/app/board/sound';
 import type { Order } from '@/lib/orders';
 
 const o = (id: string, status: Order['status'], given: number[]) =>
@@ -14,11 +14,11 @@ const o = (id: string, status: Order['status'], given: number[]) =>
   }) as unknown as Order;
 
 describe('when the TV chimes', () => {
-  it('counts what can be collected: ticked dishes, and the whole order once ready', () => {
+  it('counts what can be collected: plates given, and the whole order once ready', () => {
     const m = collectable([o('a', 'cooking', [0, 0]), o('b', 'cooking', [2, 0]), o('c', 'ready', [0, 0])]);
     expect(m.has('a')).toBe(false);
-    expect(m.get('b')).toBe(1);
-    expect(m.get('c')).toBe(3);
+    expect(m.get('b')).toBe(2);
+    expect(m.get('c')).toBe(4);
   });
   it('a dish ticked and the order turning ready are each news', () => {
     const none = collectable([o('a', 'cooking', [0, 0])]);
@@ -38,7 +38,20 @@ describe('when the TV chimes', () => {
     expect(rose(collectable([o('a', 'cooking', [2, 0])]), ticked)).toBe(true);
     expect(rose(ticked, collectable([o('a', 'ready', [2, 1])]))).toBe(false);
   });
-  it('a partly counted dish is not ready yet', () => {
-    expect(rose(new Map(), collectable([o('a', 'cooking', [1, 0])]))).toBe(false);
+  it('each plate given is news: 1 of 2 dosas, then the second', () => {
+    const one = collectable([o('a', 'cooking', [1, 0])]);
+    const two = collectable([o('a', 'cooking', [2, 0])]);
+    expect(rose(new Map(), one)).toBe(true);
+    expect(rose(one, two)).toBe(true);
+    expect(rose(two, one)).toBe(false); // a line taken back is not
+    // the whole order ready always counts for more than any number of plates
+    expect(rose(collectable([o('a', 'cooking', [2, 0])]), collectable([o('a', 'ready', [0, 0])]))).toBe(true);
+  });
+  it('rings at once, then at most once every eight seconds, and never queues a second', () => {
+    expect(ringAt(10, null)).toBe(10); // the first: now
+    expect(ringAt(30, 10)).toBe(30); // long quiet: now
+    expect(ringAt(12, 10)).toBe(18); // one rang two seconds ago: this one waits its turn
+    expect(ringAt(13, 18)).toBe(null); // one is already waiting: it speaks for this news too
+    expect(ringAt(18, 18)).toBe(26);
   });
 });

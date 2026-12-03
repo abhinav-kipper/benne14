@@ -1,6 +1,7 @@
 // Orders: placing, reading, moving through the kitchen, payment, refund.
 import {
   canMove,
+  tickAgainst,
   tickProblem,
   HANDED_MIN,
   isPaid,
@@ -139,11 +140,16 @@ export async function setStatus(db: Db, id: string, to: OrderStatus, from?: Orde
   return toOrder(data as Row);
 }
 
-export async function setGiven(db: Db, id: string, line: number, count: number) {
+export async function setGiven(db: Db, id: string, line: number, count: number, from?: number) {
   const cur = await getOrder(db, id);
   if (!cur) throw new StoreError('Order not found', 404);
   const bad = tickProblem(cur, line, count);
   if (bad) throw new StoreError(bad.message, bad.status);
+  // Checked on the row just read: two tablets tapping the same line within the few milliseconds
+  // between this read and the write below could still both pass (the shop has one kitchen tablet).
+  const seen = tickAgainst(cur, line, count, from);
+  if (seen === 'stale') throw new StoreError(`Order ${cur.token} was just changed on another screen`, 409);
+  if (seen === 'same') return cur;
   // The database does the write under a lock on the order, so ticks from two tablets both count.
   const { data, error } = await db.rpc('set_given', { p_id: id, p_line: line, p_count: count });
   if (missing(error)) {

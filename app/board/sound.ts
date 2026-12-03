@@ -1,22 +1,57 @@
 'use client';
-// The TV's chime: one each time an order has more to collect (a dish ticked, or the whole order ready).
+// The TV's sound: a ding-dong each time an order has more to collect (a plate given, or the whole order ready).
 import { useEffect, useRef, useState } from 'react';
 import { allGiven, isPartReady, parts, type Order } from '@/lib/orders';
-import { chime } from '@/lib/client';
 
-// How much of each order can be collected: its ready lines, and one more once the whole order is ready.
+// How much of each order can be collected: the plates given, and one more once the whole order is ready.
 export function collectable(orders: Order[]): Map<string, number> {
   const m = new Map<string, number>();
   for (const o of orders) {
-    // every dish ticked is about to be "ready": the same news, so the same count (one chime, not two)
-    if (o.status === 'ready' || (isPartReady(o) && allGiven(o))) m.set(o.id, o.lines.length + 1);
-    else if (isPartReady(o)) m.set(o.id, parts(o).ready.length);
+    // every plate given is about to be "ready": the same news, so the same count (one chime, not two)
+    if (o.status === 'ready' || (isPartReady(o) && allGiven(o))) m.set(o.id, parts(o).total + 1);
+    else if (isPartReady(o)) m.set(o.id, parts(o).given);
   }
   return m;
 }
 // Did any order gain something to collect? Taking a tick back, or handing an order over, is not news.
 export const rose = (before: Map<string, number>, now: Map<string, number>) =>
   [...now].some(([id, n]) => n > (before.get(id) ?? 0));
+
+// The ding-dong (owner's pick, 2026-12-03): two bells, the second lower, drawn here so there is
+// nothing to download. A bell is a note with a few higher partials that die away sooner.
+const GAP_S = 8; // from one ding-dong to the next: a busy counter is called now and then, not rung at
+function bell(c: AudioContext, f: number, t: number, len: number, vol: number) {
+  for (const [m, v] of [
+    [1, 1],
+    [2.76, 0.5],
+    [5.4, 0.25],
+    [8.93, 0.12],
+  ]) {
+    const o = c.createOscillator(),
+      g = c.createGain();
+    o.type = 'sine';
+    o.frequency.value = f * m;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol * v, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len / Math.sqrt(m));
+    o.connect(g).connect(c.destination);
+    o.start(t);
+    o.stop(t + len / Math.sqrt(m) + 0.05);
+  }
+}
+// When the next ding-dong may start, in the audio clock's seconds, given when the last one started
+// (`last`, null before the first): now, or GAP_S after the last. If the last one has not started yet
+// it is already waiting for its turn and will speak for this news too (null): however fast orders
+// come ready, the room hears one ding-dong every GAP_S at most.
+export const ringAt = (now: number, last: number | null): number | null =>
+  last === null ? now : last > now ? null : Math.max(now, last + GAP_S);
+function dingDong(c: AudioContext, last: number | null): number | null {
+  const at = ringAt(c.currentTime, last);
+  if (at === null) return last;
+  bell(c, 659, at + 0.05, 1.6, 0.3);
+  bell(c, 523, at + 0.6, 2.0, 0.3);
+  return at;
+}
 
 // A browser plays no sound until someone presses a key or taps the page, so the TV asks for one
 // press of OK on the remote after every (re)start. `on` is null where the browser has no audio.
@@ -51,11 +86,13 @@ export function useBoardSound(orders: Order[] | null): boolean | null {
     };
   }, []);
   const seen = useRef<Map<string, number> | null>(null);
+  const lastRing = useRef<number | null>(null);
   useEffect(() => {
     if (!orders) return;
     const now = collectable(orders);
     // not on the first load: what was already waiting when the TV started is not news
-    if (seen.current && rose(seen.current, now) && audio.current?.state === 'running') chime(audio.current);
+    if (seen.current && rose(seen.current, now) && audio.current?.state === 'running')
+      lastRing.current = dingDong(audio.current, lastRing.current);
     seen.current = now;
   }, [orders]);
   return on;

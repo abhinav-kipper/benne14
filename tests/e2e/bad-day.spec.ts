@@ -60,7 +60,7 @@ const problems = async (r: APIRequestContext) =>
 
 // The cook, who does not give up: looks at the order, does the one next thing on the kitchen screen,
 // and looks again, through whatever the screen is going through. One action per look, because a
-// second tap on a dish that did get ticked would untick it.
+// second tap on a dish that did get ticked would take the tick back.
 const tap = (kitchen: Page, testId: string) =>
   kitchen
     .getByTestId(testId)

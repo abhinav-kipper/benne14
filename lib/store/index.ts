@@ -26,7 +26,9 @@ export interface Store {
   setStatus(id: string, to: OrderStatus, from?: OrderStatus): Promise<Order>;
   // Kitchen ticks (migration 0008): `count` of line number `line` are ready to collect.
   // Only for orders on the kitchen rail (new, cooking), else 409; a tick on a new order starts it.
-  setGiven(id: string, line: number, count: number): Promise<Order>;
+  // `from`: the count the tablet showed before the tap. If the line holds something else by now
+  // (another tablet), the tick is refused with 409; if it already holds `count`, nothing changes.
+  setGiven(id: string, line: number, count: number, from?: number): Promise<Order>;
 
   // A gateway says this order is paid: move it to the kitchen and keep the gateway's reference, in one
   // step. Harmless to repeat (the same payment again returns the order as it is). 409 when the order
