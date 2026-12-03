@@ -138,6 +138,7 @@ export function Reports(p: Ctx) {
               value={anchor}
               max={today}
               onChange={(e) => e.target.value && e.target.value <= today && setAnchor(e.target.value)}
+              onClick={openPicker}
               aria-label="Pick a date"
               data-testid="pick-date"
             />
