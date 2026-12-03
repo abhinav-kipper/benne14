@@ -2258,9 +2258,9 @@ test('today and reports open with the answer in words: the kitchen, the best sel
   const s = await today(request);
 
   await owner(page);
-  await expect(page.getByTestId('say-kitchen')).toContainText(/waiting|tawa|ready|Nothing/);
-  await expect(page.getByTestId('say-dishes')).toContainText(/leads?,/);
-  await expect(page.getByTestId('say-dishes')).toContainText(`${s.dishes[0].qty} sold`);
+  await expect(page.getByTestId('kitchen-now')).toContainText(/Waiting\s*1/);
+  await expect(page.getByTestId('today-dishes')).toContainText(s.dishes[0].name);
+  await expect(page.getByTestId('today-dishes')).toContainText(`${s.dishes[0].qty}sold`);
   await expect(page.getByTestId('say-hours')).toContainText(/^Busiest at |hours equally busy/);
   await expect(page.getByTestId('sysline')).toContainText('Open system');
 

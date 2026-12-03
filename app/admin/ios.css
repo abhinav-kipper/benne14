@@ -1,0 +1,483 @@
+/* The owner app's new look (2026-12): Apple's layout and type, with Benne 14 kept for the header, the
+   main figures and the yellow. A screen opts in with the class "ios" on its root; screens not yet
+   moved keep admin.css as it was. Everything here is scoped to .adm .ios, plus the tab bar. */
+.adm:has(.ios) {
+  background: #f7f1e3;
+}
+.adm .ios {
+  --i-ink: #1c1a15;
+  --i-ink2: rgba(70, 60, 40, 0.68);
+  --i-sep: rgba(70, 55, 25, 0.15);
+  --i-tint: #9c6a00;
+  --i-green: #2f9e56;
+  --i-red: #e0392f;
+  --i-orange: #ff9f0a;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
+  font-size: 17px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--i-ink);
+  padding: 0 16px 24px;
+  font-variant-numeric: tabular-nums;
+}
+.adm .ios button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+/* a press is felt the moment the finger lands */
+.adm .ios button:active,
+.adm .tabs button:active {
+  transform: scale(0.97);
+  transition: transform 100ms ease-out;
+}
+.adm .ios .i-vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* black header with the receipt's zig-zag along its lower edge */
+.adm .ios .i-top {
+  background: #1c1a15;
+  margin: 0 -16px;
+  padding: calc(env(safe-area-inset-top, 0px) + 22px) 20px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  position: relative;
+  margin-bottom: 24px;
+}
+.adm .ios .i-top::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 7px;
+  background:
+    linear-gradient(135deg, #1c1a15 50%, transparent 50%) 0 0 / 14px 7px,
+    linear-gradient(225deg, #1c1a15 50%, transparent 50%) 0 0 / 14px 7px;
+}
+.adm .ios .i-wm {
+  font: 800 17px/1 var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #f4ecdd;
+  margin-bottom: 10px;
+}
+.adm .ios .i-wm i {
+  font-style: normal;
+  color: var(--benne);
+}
+.adm .ios .i-date {
+  font-size: 13px;
+  font-weight: 600;
+  color: #b8ae9c;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.adm .ios .i-top h1 {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  margin: 2px 0 0;
+  color: #fff;
+}
+.adm .ios .i-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(255, 255, 255, 0.13);
+  color: #f4ecdd;
+  border-radius: 99px;
+  padding: 8px 13px 8px 11px;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  margin-bottom: 2px;
+  position: relative;
+}
+.adm .ios .i-pill i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--i-green);
+  box-shadow: 0 0 0 3px rgba(47, 158, 86, 0.25);
+}
+.adm .ios .i-pill.wait i {
+  background: #b8ae9c;
+  box-shadow: none;
+}
+.adm .ios .i-pill.warn i {
+  background: var(--i-orange);
+  box-shadow: 0 0 0 3px rgba(255, 159, 10, 0.25);
+}
+.adm .ios .i-pill.bad i {
+  background: var(--i-red);
+  box-shadow: 0 0 0 3px rgba(224, 57, 47, 0.3);
+}
+.adm .ios .i-pill svg {
+  opacity: 0.6;
+}
+.adm .ios .i-note {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  background: #fff4dc;
+  color: #6b4700;
+  border-radius: 14px;
+  padding: 12px 16px;
+  font-size: 15px;
+  font-weight: 500;
+  margin-bottom: 14px;
+}
+.adm .ios .i-note.bad {
+  background: #fde7e4;
+  color: #a02018;
+}
+.adm .ios .i-note svg {
+  flex: none;
+  opacity: 0.5;
+}
+
+/* cards and grouped lists */
+.adm .ios .i-card {
+  background: #fff;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.adm .ios .i-list {
+  border-radius: 14px;
+}
+.adm .ios .i-h {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--i-ink2);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  margin: 26px 16px 7px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.adm .ios .i-h button {
+  color: var(--i-tint);
+  font-size: 15px;
+  text-transform: none;
+  letter-spacing: -0.01em;
+}
+.adm .ios .i-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  min-height: 44px;
+  position: relative;
+}
+.adm .ios .i-row + .i-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 58px;
+  border-top: 0.5px solid var(--i-sep);
+}
+.adm .ios .i-t {
+  flex: 1;
+  min-width: 0;
+}
+.adm .ios .i-t small {
+  display: block;
+  font-size: 13px;
+  color: var(--i-ink2);
+  margin-top: 1px;
+}
+.adm .ios .i-v {
+  font-weight: 600;
+}
+.adm .ios .i-none {
+  color: var(--i-ink2);
+  font-size: 15px;
+}
+.adm .ios .i-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: #8e8e93;
+}
+.adm .ios .i-ico svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.adm .ios .i-ico.wait {
+  background: var(--i-orange);
+}
+.adm .ios .i-ico.tawa {
+  background: #ff453a;
+}
+.adm .ios .i-ico.ready {
+  background: var(--i-green);
+}
+
+/* the takings card: the one place the Benne numbers stay */
+.adm .ios .i-in {
+  padding: 18px 18px 16px;
+}
+.adm .ios .i-lbl {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--i-ink2);
+  display: flex;
+  justify-content: space-between;
+}
+.adm .ios .i-live {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--i-green);
+  font-weight: 600;
+  font-size: 13px;
+}
+.adm .ios .i-live i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--i-green);
+}
+.adm .ios .i-big {
+  font: 800 88px/0.95 var(--display);
+  letter-spacing: -0.005em;
+  margin-top: 8px;
+}
+.adm .ios .i-vs {
+  color: var(--i-green);
+  font-size: 15px;
+  font-weight: 500;
+  margin-top: 6px;
+}
+.adm .ios .i-vs.wk {
+  color: var(--i-ink2);
+  margin-top: 2px;
+}
+.adm .ios .i-vs.down {
+  color: var(--i-red);
+}
+.adm .ios .i-pad {
+  margin: 0 16px 8px;
+}
+.adm .ios .i-three {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  border-top: 0.5px solid var(--i-sep);
+  font-size: 13px;
+  color: var(--i-ink2);
+}
+.adm .ios .i-three div {
+  padding: 13px 18px 14px;
+  min-width: 0;
+}
+.adm .ios .i-three div + div {
+  border-left: 0.5px solid var(--i-sep);
+}
+.adm .ios .i-three b {
+  display: block;
+  font: 800 30px/1.05 var(--display);
+  color: var(--i-ink);
+}
+/* how people paid, inside the card */
+.adm .ios .split {
+  margin-top: 16px;
+}
+.adm .ios .split .track {
+  height: 10px;
+  border-radius: 99px;
+}
+.adm .ios .split .legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 10px;
+}
+.adm .ios .split .legend div {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--i-ink2);
+}
+.adm .ios .split .legend span {
+  font-weight: 400;
+}
+.adm .ios .split .legend span::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.adm .ios .split .legend b {
+  font: inherit;
+  font-weight: 600;
+  color: var(--i-ink);
+}
+
+/* payments waiting for the owner's word */
+.adm .ios .i-tok {
+  font: 800 30px/1 var(--display);
+  min-width: 34px;
+  text-align: center;
+}
+.adm .ios .i-need .i-t {
+  font-weight: 600;
+}
+.adm .ios .i-need .i-t small {
+  font-weight: 400;
+}
+.adm .ios .i-need button {
+  background: var(--benne);
+  color: var(--benne-ink);
+  font-weight: 600;
+  font-size: 15px;
+  padding: 8px 16px;
+  border-radius: 99px;
+}
+.adm .ios .i-need button:disabled {
+  opacity: 0.5;
+}
+
+/* dishes */
+.adm .ios .i-dishes .dish {
+  grid-template-columns: 44px 1fr auto;
+  padding: 11px 16px;
+  border-bottom: 0;
+  position: relative;
+}
+.adm .ios .i-dishes .dish + .dish::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 72px;
+  border-top: 0.5px solid var(--i-sep);
+}
+.adm .ios .dish b {
+  font-size: 17px;
+  font-weight: 400;
+}
+.adm .ios .dish small {
+  font-size: 13px;
+  color: var(--i-ink2);
+}
+.adm .ios .dish .meter {
+  display: none;
+}
+.adm .ios .dish .r {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.adm .ios .dish .r b {
+  font: inherit;
+  font-weight: 600;
+}
+.adm .ios .dish .r small {
+  font-size: 17px;
+}
+
+/* busy hours */
+.adm .ios .i-hours {
+  border-radius: 14px;
+  padding: 16px 16px 12px;
+}
+.adm .ios .i-hours .say {
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-transform: none;
+  margin: 0;
+}
+.adm .ios .i-hours .say em {
+  color: var(--i-ink2);
+  font-weight: 400;
+}
+.adm .ios .hours {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 26px 0 0;
+}
+.adm .ios .hours .bars {
+  gap: 3px;
+  height: 92px;
+  padding: 0;
+}
+.adm .ios .hours .bars i {
+  background: #ebe3d0;
+  border-radius: 4px 4px 2px 2px;
+}
+.adm .ios .hours .bars i.peak {
+  background: var(--benne);
+}
+.adm .ios .hours .bars i.on {
+  background: var(--i-ink);
+}
+.adm .ios .hours .bars i b {
+  color: var(--i-ink2);
+  font-size: 11px;
+}
+.adm .ios .hours .axis {
+  gap: 3px;
+  padding: 0;
+}
+.adm .ios .hours .axis span {
+  font-size: 11px;
+  color: var(--i-ink2);
+}
+.adm .ios .hours .axis span.now {
+  color: var(--i-ink);
+}
+.adm .ios .hours .note {
+  font-size: 13px;
+  color: var(--i-ink2);
+}
+
+/* the tab bar: a frosted layer the page scrolls under */
+.adm .tabs {
+  background: rgba(250, 246, 236, 0.8);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border-top: 0.5px solid rgba(0, 0, 0, 0.18);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .adm .tabs {
+    background: #faf6ec;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .adm .ios button:active,
+  .adm .tabs button:active {
+    transform: none;
+  }
+}
+.adm .ios .hours .bars i b {
+  font-style: normal;
+}

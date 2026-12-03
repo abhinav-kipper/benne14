@@ -2,10 +2,10 @@
 // Today at a glance: takings vs yesterday, payments waiting, the kitchen right now, what's selling.
 import { useState } from 'react';
 import { api, type SystemReport } from '@/lib/client';
-import { SystemLine } from './System';
+import { SystemLine, SystemNote } from './System';
 import { istDay, istHour, type Order, type OrderStatus } from '@/lib/orders';
-import { dishLine, hoursLine, kitchenLine, weekAgoLine } from '@/lib/reports';
-import { Bar, DishRow, Hours, Say, Split, dayLabel, inr, time, useReport, type Ctx, type Tab } from './shared';
+import { hoursLine, weekAgoLine } from '@/lib/reports';
+import { DishRow, Hours, Say, Split, dayLabel, inr, time, useReport, type Ctx, type Tab } from './shared';
 
 export function Today(
   p: Ctx & { live: Order[]; refreshLive: () => void; go: (t: Tab) => void; sys: SystemReport | null },
@@ -34,39 +34,47 @@ export function Today(
   const diff = s && y ? s.takings - y.takings : 0;
   const week = s && r?.weekAgo ? weekAgoLine(s.takings, r.weekAgo) : null;
   return (
-    <section className="screen-today">
-      <div className="counter">
-        <Bar
-          right={
-            <>
-              <b>{dayLabel(today)}</b>Today
-            </>
-          }
-        />
-      </div>
-      <div className="slip" data-testid="today-slip">
-        <div className="top">
-          <span className="eyebrow">Today&apos;s takings</span>
-          <span className="live">
-            <i />
-            Live
-          </span>
-        </div>
-        <div className="big" data-testid="today-takings">
-          {s ? inr(s.takings) : '…'}
-        </div>
-        {s && y && (
-          <div className={`vs ${diff < 0 ? 'down' : ''}`}>
-            {diff === 0 ? 'Same as yesterday' : `${inr(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than yesterday`}
+    <section className="ios today">
+      <header className="i-top">
+        <div>
+          <div className="i-wm">
+            Benne <i>14</i>
           </div>
-        )}
-        {week && (
-          <div className={`vs wk ${week.down ? 'down' : ''}`} data-testid="today-week">
-            {week.text}
+          <div className="i-date">{dayLabel(today)}</div>
+          <h1>Today</h1>
+        </div>
+        <SystemLine pill sys={p.sys} open={() => p.go('system')} />
+      </header>
+      <SystemNote sys={p.sys} open={() => p.go('system')} />
+
+      <div className="i-card i-hero" data-testid="today-slip">
+        <div className="i-in">
+          <div className="i-lbl">
+            Takings
+            <span className="i-live">
+              <i />
+              Live
+            </span>
           </div>
-        )}
-        {err && <div className="vs down">{err}</div>}
-        <div className="three">
+          <div className="i-big" data-testid="today-takings">
+            {s ? inr(s.takings) : '…'}
+          </div>
+          {s && y && (
+            <div className={`i-vs ${diff < 0 ? 'down' : ''}`}>
+              {diff === 0
+                ? 'Same as yesterday'
+                : `${diff > 0 ? '↑' : '↓'} ${inr(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than yesterday`}
+            </div>
+          )}
+          {week && (
+            <div className={`i-vs wk ${week.down ? 'down' : ''}`} data-testid="today-week">
+              {week.text}
+            </div>
+          )}
+          {err && <div className="i-vs down">{err}</div>}
+          {s && <Split s={s} />}
+        </div>
+        <div className="i-three">
           <div>
             <b data-testid="today-orders">{s?.orders ?? '–'}</b>orders
           </div>
@@ -77,86 +85,93 @@ export function Today(
             <b>{s ? inr(s.refunds.amount) : '–'}</b>refunds
           </div>
         </div>
-        {s && <Split s={s} />}
       </div>
-      <SystemLine sys={p.sys} open={() => p.go('system')} />
 
       {due.length > 0 && (
-        <div className="sec">
-          <div className="sec-h">
-            <h2>Needs you</h2>
-            <button className="link" onClick={() => p.go('orders')}>
-              All orders
-            </button>
-          </div>
+        <>
+          <h2 className="i-h">
+            Needs you
+            <button onClick={() => p.go('orders')}>All orders</button>
+          </h2>
           {paidErr && (
-            <div className="vs down" data-testid="need-error">
+            <div className="i-vs down i-pad" data-testid="need-error">
               {paidErr}
             </div>
           )}
-          {due.map((o) => (
-            <div className="need" key={o.id} data-testid={`need-${o.token}`}>
-              <span className="tok">{o.token}</span>
-              <div className="what">
-                <b>
+          <div className="i-card i-list">
+            {due.map((o) => (
+              <div className="i-row i-need" key={o.id} data-testid={`need-${o.token}`}>
+                <span className="i-tok">{o.token}</span>
+                <div className="i-t">
                   {o.payMethod === 'upi' ? 'UPI' : o.payMethod === 'card' ? 'Card' : 'Cash'} {inr(o.total)} ·{' '}
                   {o.payMethod === 'upi' ? 'says paid' : 'at counter'}
-                </b>
-                {o.payMethod === 'upi'
-                  ? 'Check the soundbox'
-                  : `${o.itemCount} ${o.itemCount === 1 ? 'item' : 'items'}`}
-                {o.customerName ? ` · ${o.customerName}` : ''} · {time(o.createdAt)}
+                  <small>
+                    {o.payMethod === 'upi'
+                      ? 'Check the soundbox'
+                      : `${o.itemCount} ${o.itemCount === 1 ? 'item' : 'items'}`}
+                    {o.customerName ? ` · ${o.customerName}` : ''} · {time(o.createdAt)}
+                  </small>
+                </div>
+                <button onClick={() => paid(o)} disabled={busy === o.id}>
+                  Paid
+                </button>
               </div>
-              <button onClick={() => paid(o)} disabled={busy === o.id}>
-                Paid
-              </button>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        </>
       )}
 
-      <div className="sec">
-        <div className="sec-h">
-          <h2>Kitchen now</h2>
+      <h2 className="i-h">Kitchen now</h2>
+      <div className="i-card i-list" data-testid="kitchen-now">
+        <div className="i-row">
+          <span className="i-ico wait">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+          </span>
+          <span className="i-t">Waiting</span>
+          <b className="i-v">{count('new')}</b>
         </div>
-        <Say h={kitchenLine(count('new'), count('cooking'), count('ready'))} id="say-kitchen" />
-        <div className="kitchen-now">
-          <div>
-            <b>{count('new')}</b>waiting
-          </div>
-          <div>
-            <b>{count('cooking')}</b>on the tawa
-          </div>
-          <div>
-            <b>{count('ready')}</b>ready
-          </div>
+        <div className="i-row">
+          <span className="i-ico tawa">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3c1 4 5 5 5 10a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z" />
+            </svg>
+          </span>
+          <span className="i-t">On the tawa</span>
+          <b className="i-v">{count('cooking')}</b>
+        </div>
+        <div className="i-row">
+          <span className="i-ico ready">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+          </span>
+          <span className="i-t">Ready to collect</span>
+          <b className="i-v">{count('ready')}</b>
         </div>
       </div>
 
-      <div className="sec">
-        <div className="sec-h">
-          <h2>Selling today</h2>
-        </div>
-        {s && s.dishes.length === 0 && <div className="none">No orders yet today.</div>}
-        {s && <Say h={dishLine(s.dishes)} id="say-dishes" />}
-        <div className="dishes">
-          {s?.dishes.slice(0, 5).map((d) => (
-            <DishRow key={d.itemId} d={d} max={s.dishes[0].qty} />
-          ))}
-        </div>
-        <button className="link" onClick={() => p.go('reports')}>
-          All dishes in Reports
-        </button>
+      <h2 className="i-h">
+        Selling today
+        <button onClick={() => p.go('reports')}>All dishes</button>
+      </h2>
+      <div className="i-card i-list i-dishes" data-testid="today-dishes">
+        {s && s.dishes.length === 0 && <div className="i-row i-none">No orders yet today.</div>}
+        {s?.dishes.slice(0, 5).map((d) => (
+          <DishRow key={d.itemId} d={d} max={s.dishes[0].qty} />
+        ))}
       </div>
 
       {s && (
-        <div className="sec">
-          <div className="sec-h">
-            <h2>Busy hours</h2>
+        <>
+          <h2 className="i-h">Busy hours</h2>
+          <div className="i-card i-hours">
+            <Say h={hoursLine(s.hours, 1)} id="say-hours" />
+            <Hours s={s} days={1} now={istHour(new Date().toISOString())} />
           </div>
-          <Say h={hoursLine(s.hours, 1)} id="say-hours" />
-          <Hours s={s} days={1} now={istHour(new Date().toISOString())} />
-        </div>
+        </>
       )}
     </section>
   );
