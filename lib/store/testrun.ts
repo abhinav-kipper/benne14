@@ -10,7 +10,6 @@ import {
   isTestId,
   istDay,
   LIVE,
-  LIVE_HOURS,
   TEST_ID,
   testRunOn,
   tickAgainst,
@@ -35,6 +34,8 @@ export interface TestBackend {
   clearBefore(day: string): Promise<void>; // test orders of earlier days, for good
 }
 
+// A test order nobody finished leaves the kitchen and the TV by itself after an hour (a real one stays six).
+export const TEST_LIVE_MIN = 60;
 const KNOWN_MS = 10_000; // how long one server trusts what it last read about the run
 
 export class TestOrders {
@@ -99,7 +100,13 @@ export class TestOrders {
       readyAt: null,
       test: true,
     };
-    await this.b.insert(order, input.key);
+    try {
+      await this.b.insert(order, input.key);
+    } catch (e) {
+      const first = await this.b.findByKey(input.key).catch(() => null); // the same tap arrived twice at once
+      if (first) return first;
+      throw e;
+    }
     return order;
   }
 
@@ -112,11 +119,11 @@ export class TestOrders {
   // The test orders the kitchen and the TV should show now, by the same rule as the real ones.
   async live(): Promise<Order[]> {
     const until = await this.until();
-    // no run in the hours an order can stay on screen: nothing to look for
-    if (!until || Date.parse(until) < Date.now() - LIVE_HOURS * 3600_000) return [];
+    // no run in the time a test order can stay on screen: nothing to look for
+    if (!until || Date.parse(until) < Date.now() - TEST_LIVE_MIN * 60_000) return [];
     try {
       const recent = Date.now() - HANDED_MIN * 60_000;
-      const all = await this.b.listSince(new Date(Date.now() - LIVE_HOURS * 3600_000).toISOString());
+      const all = await this.b.listSince(new Date(Date.now() - TEST_LIVE_MIN * 60_000).toISOString());
       return all.filter(
         (o) => LIVE.includes(o.status) || (o.status === 'handed_over' && Date.parse(o.updatedAt) > recent),
       );

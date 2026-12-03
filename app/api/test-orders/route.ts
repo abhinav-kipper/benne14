@@ -4,7 +4,7 @@ import { itemById, mergeCatalog } from '@/lib/menu';
 import { openOffer, priceWithOffers, ruleOf } from '@/lib/offer';
 import { cleanName, isCheckoutKey, istDay, storedKey, type OrderType } from '@/lib/orders';
 import type { CartLine } from '@/lib/pricing';
-import { fail, json, kioskOk, limited, readJson, staffCheck, staffDenied } from '@/lib/server';
+import { fail, json, kioskOk, limited, readJson, testPinCheck } from '@/lib/server';
 import { getStore } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
@@ -18,8 +18,10 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: Request) {
   try {
     if (!kioskOk(req)) return json({ error: 'This screen is not set up as the kiosk yet' }, 401);
-    const pin = staffCheck(req);
-    if (pin !== 'ok') return staffDenied(pin);
+    // (403, not 401: to the kiosk a 401 means "this tablet is no longer set up")
+    const pin = testPinCheck(req);
+    if (pin === 'locked') return json({ error: 'Too many wrong PINs. Wait 10 minutes and try again.' }, 429);
+    if (pin === 'bad') return json({ error: 'Wrong staff PIN. Tap again to retry.' }, 403);
     if (limited(`test-order:${req.headers.get('x-kiosk-key')}`, 60, 60_000))
       return json({ error: 'Too many orders at once. Wait a moment and try again.' }, 429);
     const b = (await readJson(req)) as {

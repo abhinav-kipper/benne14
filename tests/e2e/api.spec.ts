@@ -342,7 +342,18 @@ test('the test run’s two doors refuse bad requests, and nothing is placed whil
   const staffed = { 'x-staff-pin': PIN, ...ip };
   const good = { key: key(), type: 'dine_in', name: null, lines: [line()] };
   // the checkout: the staff PIN first, then a well-formed cart, then a run that is on
-  expect((await request.post('/api/test-orders', { data: good, headers: ip })).status()).toBe(401);
+  expect((await request.post('/api/test-orders', { data: good, headers: ip })).status()).toBe(403);
+  // wrong PINs on that pad (it stands where customers can reach it) are counted apart: thirty of
+  // them lock the pad, and the kitchen's own PIN from the same address works as ever
+  const fumble = { 'x-forwarded-for': '10.7.7.9' };
+  for (let i = 0; i < 30; i++)
+    expect(
+      (await request.post('/api/test-orders', { data: good, headers: { 'x-staff-pin': '0000', ...fumble } })).status(),
+    ).toBe(403);
+  expect(
+    (await request.post('/api/test-orders', { data: good, headers: { 'x-staff-pin': PIN, ...fumble } })).status(),
+  ).toBe(429);
+  expect((await request.post('/api/staff', { headers: { 'x-staff-pin': PIN, ...fumble } })).status()).toBe(200);
   for (const bad of [
     { ...good, key: 'short' },
     { ...good, type: 'picnic' },

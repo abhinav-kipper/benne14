@@ -80,6 +80,32 @@ describe('a test run', () => {
     expect((await t.live()).map((x) => x.id)).toEqual([o.id]);
     expect(await t.on()).toBe(false);
   });
+  it('a test order nobody finished leaves the screens by itself after an hour', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-03T10:00:00Z'));
+      const t = new TestOrders(memoryTestBackend());
+      await t.setRun('2026-12-03T10:30:00Z');
+      const o = await t.place(input());
+      vi.setSystemTime(new Date('2026-12-03T10:59:00Z'));
+      expect((await t.live()).map((x) => x.id)).toEqual([o.id]);
+      vi.setSystemTime(new Date('2026-12-03T11:01:00Z'));
+      expect(await t.live()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('the same tap arriving twice at once places one order', async () => {
+    const b = memoryTestBackend();
+    const t = new TestOrders(b);
+    await t.setRun(soon());
+    const first = input();
+    const kept = await t.place(first);
+    // the second request saw no order yet, then finds the key taken when it saves
+    vi.spyOn(b, 'findByKey').mockResolvedValueOnce(null);
+    vi.spyOn(b, 'insert').mockRejectedValueOnce(new Error('duplicate key'));
+    expect((await t.place(first)).id).toBe(kept.id);
+  });
   it('keeps a stopped run’s orders on the kitchen rail', async () => {
     const t = new TestOrders(memoryTestBackend());
     await t.setRun(soon());

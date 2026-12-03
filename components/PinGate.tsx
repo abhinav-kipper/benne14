@@ -14,6 +14,7 @@ export function PinGate({
   who = 'staff',
   digits = 4,
   ask,
+  unchecked = false,
 }: {
   onPin: (p: string) => void;
   note: string | null;
@@ -21,6 +22,7 @@ export function PinGate({
   who?: 'staff' | 'owner';
   digits?: number;
   ask?: string; // the line under the title
+  unchecked?: boolean; // hand the PIN on as typed: whoever asked checks it themselves
 }) {
   const [v, setV] = useState('');
   const [msg, setMsg] = useState<string | null>(note);
@@ -28,7 +30,7 @@ export function PinGate({
   const check = async (p: string) => {
     setBusy(true);
     try {
-      await api.checkPin(p, who);
+      if (!unchecked) await api.checkPin(p, who);
       onPin(p);
     } catch (e) {
       setMsg(

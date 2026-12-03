@@ -73,8 +73,10 @@ test('a test run: PIN to start, test orders through kiosk, kitchen and TV, and n
   await expect(kiosk.getByTestId('test-pin')).toHaveCount(0);
   await expect(kiosk.getByTestId('pay-upi')).toBeEnabled();
   await kiosk.getByTestId('pay-upi').click();
-  await type(kiosk, 'test-pin', '1111');
-  await expect(kiosk.getByTestId('test-pin').getByTestId('pin-msg')).toHaveText('Wrong PIN. Try again.');
+  await type(kiosk, 'test-pin', '1111'); // a wrong PIN: nothing is placed, and the pay screen says so
+  await expect(kiosk.locator('.k-pay .err')).toContainText('Wrong staff PIN');
+  await expect(kiosk.getByTestId('test-pin')).toHaveCount(0);
+  await kiosk.getByTestId('pay-upi').click();
   await type(kiosk, 'test-pin', STAFF);
   await expect(kiosk.getByTestId('token').locator('.num')).toHaveText('T1');
   await expect(kiosk.getByTestId('done-test')).toContainText('no payment taken');
@@ -187,7 +189,7 @@ test('the test checkout is locked: kiosk key, staff PIN and a run that is on, al
   expect(on.status()).toBe(200);
   expect(Date.parse((await on.json()).until) - Date.now()).toBeGreaterThan(29 * 60_000);
   // on: still nothing without the PIN, or from a screen that is not the kiosk
-  expect((await request.post('/api/test-orders', { data: body, headers: ip })).status()).toBe(401);
+  expect((await request.post('/api/test-orders', { data: body, headers: ip })).status()).toBe(403);
   const stranger = await playwright.request.newContext({ baseURL: 'http://localhost:3109', extraHTTPHeaders: {} });
   expect(
     (await stranger.post('/api/test-orders', { data: body, headers: { 'x-staff-pin': STAFF, ...ip } })).status(),

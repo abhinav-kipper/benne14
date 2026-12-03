@@ -26,6 +26,8 @@ export function useTestPin() {
         title="Test order"
         ask="Staff PIN to send it to the kitchen. No money is taken."
         note={null}
+        // checked by the test checkout itself, with wrong tries counted apart from the kitchen's PIN
+        unchecked
         onPin={open.ok}
       />
       <button className="tback" onClick={() => open.no(new ApiError('', 499))} data-testid="test-pin-back">
