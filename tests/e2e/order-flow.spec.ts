@@ -1121,7 +1121,8 @@ test('a dish ticked by mistake on a one-dish order: Undo takes the order off the
 
   await staff(page);
   await page.goto('/kitchen');
-  await page.getByTestId(`ln-${o.token}-0`).click(); // its only dish: the order is ready
+  await page.getByTestId(`ln-${o.token}-0`).click();
+  await page.getByTestId(`ln-${o.token}-0`).click(); // both plates of its only dish: the order is ready
   await expect.poll(async () => (await (await request.get(`/api/orders/${o.id}`)).json()).status).toBe('ready');
   await expect(onTv).toBeVisible({ timeout: 5000 });
   await page.locator('.toast button', { hasText: 'Undo' }).click();

@@ -199,6 +199,14 @@ export function tickProblem(o: Order, line: number, count: number): { message: s
     return { message: `Order ${o.token} is no longer in the kitchen`, status: 409 };
   return null;
 }
+// A tick says what the tablet saw (`from`) and what it should become (`count`). 'same': the count is
+// already there (a retried request, harmless). 'stale': another screen changed the line since, so the
+// tick is refused instead of overwriting that screen's plates. Without `from`, the tick is taken as it is.
+export function tickAgainst(o: Order, line: number, count: number, from?: number): 'go' | 'same' | 'stale' {
+  if (from === undefined) return 'go';
+  const now = givenOf(o)[line];
+  return now === from ? 'go' : now === count ? 'same' : 'stale';
+}
 
 export const canMove = (from: OrderStatus, to: OrderStatus) => NEXT[from].includes(to);
 

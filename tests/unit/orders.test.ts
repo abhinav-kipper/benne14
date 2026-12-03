@@ -7,6 +7,7 @@ import {
   isPartReady,
   nextGiven,
   partLabel,
+  tickAgainst,
   istDay,
   parts,
   billShare,
@@ -112,6 +113,11 @@ describe('kitchen ticks', () => {
     // a tap gives one more plate; a tap on a finished line takes the whole line back
     expect([0, 1, 4, 5, 7].map((g) => nextGiven(g, 5))).toEqual([1, 2, 5, 0, 0]);
     expect(nextGiven(0, 1)).toBe(1);
+    // a tap says what it started from: behind another screen is refused, a repeat changes nothing
+    expect(tickAgainst(o([2, 0]), 0, 3, 2)).toBe('go');
+    expect(tickAgainst(o([3, 0]), 0, 3, 2)).toBe('same');
+    expect(tickAgainst(o([4, 0]), 0, 3, 2)).toBe('stale');
+    expect(tickAgainst(o([4, 0]), 0, 3)).toBe('go'); // a screen that says nothing is taken at its word
     expect(isPartReady(o([5, 0]))).toBe(true);
     expect(isPartReady(o([5, 0], 'new'))).toBe(true);
     expect(isPartReady(o([0, 0]))).toBe(false);

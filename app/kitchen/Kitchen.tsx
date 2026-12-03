@@ -85,6 +85,10 @@ export default function Kitchen() {
   const move = async (o: Order, to: OrderStatus, undoable = true) => {
     if (!pin) return;
     const from = o.status;
+    // Ready (or any move off the rail) while taps on this order are still on their way: the order is
+    // going where the cook sent it, so the taps not yet sent are dropped, quietly.
+    const q = taps.current.get(o.id);
+    if (q && to !== 'cooking') q.stop = true;
     noteLocalChange();
     setOrders(
       (cur) =>
@@ -117,41 +121,85 @@ export default function Kitchen() {
   // is given (the TV shows the order as part ready, "2 of 5"), and a tap on a finished line takes the
   // line back. The last plate makes the whole order ready. Kept on the server so every screen agrees.
   //
-  // Taps come faster than answers. `tapped` is what this tablet has tapped an order up to, so the
-  // next tap counts on from there and not from an answer that is a tap behind; `saving` sends an
-  // order's taps one after another, so two can never reach the server the wrong way round.
-  const tapped = useRef(new Map<string, number[]>());
-  const saving = useRef(new Map<string, Promise<void>>());
+  // Taps come faster than answers, so each order being tapped has a queue: `given` is what this
+  // tablet has tapped it up to (the next tap counts on from there, not from an answer that is a tap
+  // behind), `base` what the server last confirmed, and `tail` sends the taps one after another, so
+  // two can never reach the server the wrong way round. Each tap says the count it started from, and
+  // the server refuses it if the line holds something else. After a tap that fails nothing more of
+  // that queue is sent, and the chit goes back to what the server confirmed: what the cook sees is
+  // what the TV says.
+  type Taps = {
+    given: number[];
+    base: number[];
+    was: OrderStatus;
+    tail: Promise<void>;
+    last: Order | null;
+    err: unknown;
+    stop: boolean;
+  };
+  const taps = useRef(new Map<string, Taps>());
   const tick = (o: Order, line: number) => {
     if (!pin) return;
-    const given = [...(tapped.current.get(o.id) ?? givenOf(o))];
-    given[line] = nextGiven(given[line], o.lines[line].qty);
-    const count = given[line];
-    tapped.current.set(o.id, given);
+    let q = taps.current.get(o.id);
+    if (!q) {
+      q = {
+        given: givenOf(o),
+        base: givenOf(o),
+        was: o.status,
+        tail: Promise.resolve(),
+        last: null,
+        err: null,
+        stop: false,
+      };
+      taps.current.set(o.id, q);
+    }
+    if (q.stop) return; // a tap of this queue failed: the chit is about to go back to the server's count
+    const t = q;
+    const from = t.given[line];
+    const count = nextGiven(from, o.lines[line].qty);
+    const given = t.given.map((g, i) => (i === line ? count : g));
+    t.given = given;
     noteLocalChange();
     setOrders((cur) => cur?.map((x) => (x.id === o.id ? { ...x, given, status: 'cooking' } : x)) ?? cur);
-    const run: Promise<void> = (saving.current.get(o.id) ?? Promise.resolve()).then(async () => {
-      let saved: Order | null = null;
-      try {
-        saved = await api.setGiven(o.id, line, count, pin);
-        noteLocalChange();
-      } catch (e) {
-        failed(e);
+    const run: Promise<void> = t.tail.then(async () => {
+      if (!t.stop) {
+        try {
+          t.last = await api.setGiven(o.id, line, count, pin, from);
+          t.base = givenOf(t.last);
+          t.was = t.last.status;
+          noteLocalChange();
+        } catch (e) {
+          t.err = e;
+          t.stop = true;
+        }
       }
-      if (saving.current.get(o.id) !== run) return; // a later tap on this order is still to be sent
-      saving.current.delete(o.id);
-      tapped.current.delete(o.id);
+      if (t.tail !== run) return; // a later tap on this order is still to be sent, or skipped
+      taps.current.delete(o.id);
+      noteLocalChange();
+      if (t.stop) {
+        // back to what the server confirmed; `err` is empty when the order was moved meanwhile (Ready)
+        const { base, was } = t;
+        const onRail = (x: Order) => x.id === o.id && (x.status === 'new' || x.status === 'cooking');
+        setOrders((cur) => cur?.map((x) => (onRail(x) ? { ...x, given: base, status: was } : x)) ?? cur);
+        if (t.err) failed(t.err);
+        refresh();
+        return;
+      }
+      const saved = t.last!;
       // By the server's ticks, not this tablet's: another tablet may have ticked or unticked a line.
-      if (saved && allGiven(saved)) await move(saved, 'ready');
-      else refresh();
+      if (allGiven(saved)) await move(saved, 'ready');
+      else {
+        setOrders((cur) => cur?.map((x) => (x.id === o.id ? saved : x)) ?? cur);
+        refresh();
+      }
     });
-    saving.current.set(o.id, run);
+    t.tail = run;
   };
 
   // What this tablet has tapped shows at once and stays, whatever an answer that is a tap behind says.
   const list = (orders ?? []).map((o) => {
-    const given = tapped.current.get(o.id);
-    return given && (o.status === 'new' || o.status === 'cooking') ? { ...o, given } : o;
+    const q = taps.current.get(o.id);
+    return q && !q.stop && (o.status === 'new' || o.status === 'cooking') ? { ...o, given: q.given } : o;
   });
   const rail = list.filter((o) => o.status === 'new' || o.status === 'cooking');
   const ready = list
