@@ -3,15 +3,9 @@
 // customers gave for offers. Nothing here sends messages; the list downloads for a WhatsApp or SMS tool.
 import { useCallback, useEffect, useState } from 'react';
 import { admin, ApiError } from '@/lib/client';
-import {
-  describeCode,
-  usable,
-  type Customer,
-  type DiscountCode,
-  type KioskSettings,
-  type KioskSwitch,
-} from '@/lib/discounts';
-import { offerLine, type CodeStats } from '@/lib/codestats';
+import { usable, type Customer, type DiscountCode, type KioskSettings, type KioskSwitch } from '@/lib/discounts';
+import type { CodeStats } from '@/lib/codestats';
+import { codeWords, offerWords } from './offerWords';
 import { CodeSheet } from './CodeSheet';
 import { KioskSwitches } from './KioskSwitches';
 import { Chevron, Top, dayLabel, inr, Say, type Ctx } from './shared';
@@ -118,20 +112,23 @@ export function Offers(p: Ctx) {
                     >
                       <button className="open" onClick={() => setEdit(c)}>
                         <b className="code">{c.code}</b>
-                        <small>
-                          {/* the open offer: on the kiosk's order screen, applied without typing */}
-                          {c.auto ? 'On the kiosk · ' : ''}
-                          {describeCode(c)}
-                          {c.minOrder ? ' of dishes, before GST' : ''}
-                          {c.expiresOn
-                            ? ` · ${expired ? 'ended' : 'until'} ${dayLabel(c.expiresOn, { day: 'numeric', month: 'short' })}`
-                            : ''}
-                          {expired && c.active ? ' · tap to give it a later last day' : ''}
-                        </small>
+                        <small>{codeWords(c)}</small>
+                        {/* the open offer: on the kiosk's order screen, applied without typing */}
+                        {(c.auto || c.expiresOn) && (
+                          <small>
+                            {[
+                              c.auto ? 'On the kiosk' : '',
+                              c.expiresOn ? `${expired ? 'ended' : 'until'} ${short(c.expiresOn)}` : '',
+                              expired && c.active ? 'tap to give it a later last day' : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </small>
+                        )}
                         {u && (
                           <small data-testid={`code-used-${c.code}`}>
-                            Used {u.uses} {u.uses === 1 ? 'time' : 'times'} · {inr(u.given)} given away · those orders
-                            paid {inr(u.takings)}
+                            Used {u.uses} {u.uses === 1 ? 'time' : 'times'} · {inr(u.given)} given away ·{' '}
+                            {inr(u.takings)} in sales
                           </small>
                         )}
                       </button>
@@ -170,16 +167,16 @@ export function Offers(p: Ctx) {
             {st && st.used > 0 && (
               <div className="mcat" data-testid="code-stats">
                 <div className="hidden-h">
-                  <h3>How the codes did</h3>
+                  <h3>Codes, last 30 days</h3>
                 </div>
                 <div className="i-card i-list">
                   {st.offer && (
                     <div className="i-row i-say">
-                      <Say h={offerLine(st.offer)} id="offer-line" />
+                      <Say h={offerWords(st.offer)} id="offer-line" />
                     </div>
                   )}
                   <div className="i-row">
-                    <span className="i-t">Used a code</span>
+                    <span className="i-t">Orders with a code</span>
                     <span className="i-d">
                       {st.used} of {st.orders} orders
                     </span>
@@ -194,26 +191,24 @@ export function Offers(p: Ctx) {
                   </div>
                   {!!st.avgWithout && (
                     <div className="i-row">
-                      <span className="i-t">Average order without</span>
+                      <span className="i-t">Average order without a code</span>
                       <span className="i-d">{inr(st.avgWithout)}</span>
                     </div>
                   )}
                 </div>
                 {st.offer?.before && (
                   <p className="i-foot" data-testid="offer-compare">
-                    Average order {inr(st.offer.after.avgOrder)} since {short(st.offer.since)} ({st.offer.after.orders}{' '}
-                    orders), {inr(st.offer.before.avgOrder)} before ({st.offer.before.orders} orders).
+                    Since {st.offer.code} went on the kiosk on {short(st.offer.since)}, the average order is{' '}
+                    {inr(st.offer.after.avgOrder)} ({st.offer.after.orders} orders). Before, it was{' '}
+                    {inr(st.offer.before.avgOrder)} ({st.offer.before.orders} orders).
                   </p>
                 )}
-                {st.offer?.minOrder && (
-                  // the bill on Orders includes GST; a code's minimum counts the dishes before it
-                  <p className="i-foot" data-testid="offer-min-note">
-                    The minimum counts the dishes and drinks before GST. Bills on Orders add GST, and packaging on
-                    takeaway, so a bill a little over ₹{st.offer.minOrder} can still be under it.
-                  </p>
-                )}
-                <p className="i-foot">
-                  Last 30 days, paid orders. Order size is the dishes, before GST and the discount.
+                {/* the bill on Orders includes GST; a code's minimum counts the dishes before it */}
+                <p className="i-foot" data-testid={st.offer?.minOrder ? 'offer-min-note' : undefined}>
+                  Paid orders only. Order sizes are dishes and drinks, before GST and the discount.
+                  {st.offer?.minOrder
+                    ? ` The ₹${st.offer.minOrder} minimum is counted the same way, so a bill a little over ₹${st.offer.minOrder} (GST and takeaway packaging added) can still miss it.`
+                    : ''}
                 </p>
               </div>
             )}
@@ -284,8 +279,7 @@ export function Offers(p: Ctx) {
                 </p>
               )}
               <p className="i-foot">
-                Phone numbers customers typed at the kiosk. Message only those who agreed to offers from benne 14. Paid
-                orders only.
+                Numbers customers typed at the kiosk on orders they paid for. Message only those who agreed to offers.
               </p>
             </div>
             {customers && customers.length > 0 && (
