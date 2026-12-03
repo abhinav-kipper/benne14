@@ -211,7 +211,7 @@ function OrderSheet(p: Ctx & { o: Order; close: () => void; changed: (o: Order) 
   return (
     <>
       <div className="scrim" onClick={p.close} />
-      <div className="sheet" data-testid="order-sheet">
+      <div className="sheet i-sheet" data-testid="order-sheet">
         <div className="grab" />
         <div className="hd">
           <span className="tok">{o.token}</span>
