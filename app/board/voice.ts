@@ -22,7 +22,7 @@ function tone(c: AudioContext, f: number, t: number, len: number, vol: number) {
   o.stop(t + len + 0.05);
 }
 // a bell: a fundamental and a few higher partials that die away sooner
-function bell(c: AudioContext, f: number, t: number, len: number, vol: number) {
+export function bell(c: AudioContext, f: number, t: number, len: number, vol: number) {
   for (const [m, v] of [
     [1, 1],
     [2.76, 0.5],

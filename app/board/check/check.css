@@ -1,0 +1,108 @@
+/* TV sound check: big, readable from a step back, clicked with a mouse. */
+.tvcheck {
+  min-height: 100vh;
+  padding: 28px 36px;
+  background: var(--bg);
+  color: var(--cream);
+  font-family: var(--body);
+}
+.tvcheck header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 20px;
+}
+.tvcheck h1 {
+  font-family: var(--display);
+  font-size: 48px;
+  text-transform: uppercase;
+  margin: 0;
+}
+.tvcheck .big {
+  font-size: 28px;
+  font-weight: 800;
+  padding: 10px 18px;
+  border-radius: 12px;
+}
+.tvcheck .big.on {
+  background: var(--leaf);
+  color: var(--s1);
+}
+.tvcheck .big.off {
+  background: var(--chilli);
+  color: var(--s1);
+}
+.tvcheck .grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.tvcheck .card {
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tvcheck .card.wide {
+  grid-column: span 3;
+}
+.tvcheck h2 {
+  font-size: 22px;
+  margin: 0 0 4px;
+}
+.tvcheck button {
+  font: 700 22px var(--body);
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--s2);
+  color: var(--cream);
+  text-align: left;
+  cursor: pointer;
+}
+.tvcheck button:active {
+  background: var(--benne);
+}
+.tvcheck button.send {
+  background: var(--benne);
+  color: var(--benne-ink);
+  align-self: flex-start;
+}
+.tvcheck label {
+  font-size: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tvcheck table {
+  font-size: 20px;
+  border-collapse: collapse;
+}
+.tvcheck td {
+  padding: 6px 12px 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.tvcheck td:first-child {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tvcheck tr.ok td:last-child {
+  color: var(--leaf);
+}
+.tvcheck tr.bad td:last-child {
+  color: var(--chilli);
+  font-weight: 700;
+}
+.tvcheck tr.warn td:last-child {
+  color: var(--benne-fg);
+}
+.tvcheck .sent {
+  font-size: 20px;
+}
+.tvcheck ol {
+  font-size: 18px;
+  margin: 0;
+}
