@@ -1,16 +1,16 @@
 'use client';
-// The TV's chime: one each time an order has more to collect (a dish ticked, or the whole order ready).
+// The TV's chime: one each time an order has more to collect (a plate given, or the whole order ready).
 import { useEffect, useRef, useState } from 'react';
 import { allGiven, isPartReady, parts, type Order } from '@/lib/orders';
 import { chime } from '@/lib/client';
 
-// How much of each order can be collected: its ready lines, and one more once the whole order is ready.
+// How much of each order can be collected: the plates given, and one more once the whole order is ready.
 export function collectable(orders: Order[]): Map<string, number> {
   const m = new Map<string, number>();
   for (const o of orders) {
-    // every dish ticked is about to be "ready": the same news, so the same count (one chime, not two)
-    if (o.status === 'ready' || (isPartReady(o) && allGiven(o))) m.set(o.id, o.lines.length + 1);
-    else if (isPartReady(o)) m.set(o.id, parts(o).ready.length);
+    // every plate given is about to be "ready": the same news, so the same count (one chime, not two)
+    if (o.status === 'ready' || (isPartReady(o) && allGiven(o))) m.set(o.id, parts(o).total + 1);
+    else if (isPartReady(o)) m.set(o.id, parts(o).given);
   }
   return m;
 }

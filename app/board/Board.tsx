@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useMenu } from '@/components/Catalog';
 import { itemById, photoFor, type MenuItem } from '@/lib/menu';
-import { isPartReady, minutesSince, parts, readySince } from '@/lib/orders';
+import { isPartReady, minutesSince, partLabel, parts, readySince } from '@/lib/orders';
 import { useAutoReload, useCollected, useHoldToReload, useLiveOrders, useNightlyReload, useWatch } from '@/lib/client';
 import { useBoardAwake } from './awake';
 import { useBoardSound } from './sound';
@@ -57,7 +57,7 @@ const Flame = () => (
 );
 
 // A small part-ready ticket's list: every dish, the ready ones first, cut to what fits.
-type SideLine = { qty: number; name: string; ready: boolean } | { more: number };
+type SideLine = { qty: number; name: string; given: number; ready: boolean } | { more: number };
 function sideLines(p: ReturnType<typeof parts>): SideLine[] {
   const all = [...p.ready.map((l) => ({ ...l, ready: true })), ...p.coming.map((l) => ({ ...l, ready: false }))];
   return all.length <= SIDE_MAX ? all : [...all.slice(0, SIDE_MAX - 1), { more: all.length - (SIDE_MAX - 1) }];
@@ -119,7 +119,7 @@ export default function Board() {
 
   const list = orders ?? [];
   // To collect: orders that are ready, and orders with some dishes ready (part ready). The one that
-  // changed last is the big ticket, so each newly ready dish is announced with its list.
+  // changed last is the big ticket, so each newly ready plate is announced with its list.
   const ready = list
     .filter((o) => o.status === 'ready' || isPartReady(o))
     .sort((a, b) => readySince(b).localeCompare(readySince(a)));
@@ -178,7 +178,7 @@ export default function Board() {
             {/* key on the token so the pop animation replays for every newly ready order */}
             <div
               className={`tkt pop ${heroParts ? 'part' : ''}`}
-              key={`${hero.id}:${heroParts && heroParts.coming.length ? heroParts.ready.length : 'all'}`}
+              key={`${hero.id}:${heroParts && heroParts.given < heroParts.total ? heroParts.given : 'all'}`}
               data-testid="board-hero"
             >
               {heroParts && <div className="tag">Part ready</div>}
@@ -208,16 +208,12 @@ export default function Board() {
                           <i>
                             <Tick />
                           </i>
-                          <span>
-                            {l.qty} × {l.name}
-                          </span>
+                          <span>{partLabel(l)}</span>
                         </div>
                       ) : (
                         <div className="wait" key={i}>
                           <i />
-                          <span>
-                            {l.qty} × {l.name} · coming
-                          </span>
+                          <span>{partLabel(l)} · coming</span>
                         </div>
                       ),
                     )}
@@ -274,14 +270,12 @@ export default function Board() {
                         ) : (
                           <div className={`got ${l.ready ? '' : 'wait'}`} key={i}>
                             <i>{l.ready && <Tick />}</i>
-                            <span>
-                              {l.qty} × {l.name}
-                            </span>
+                            <span>{partLabel(l)}</span>
                           </div>
                         ),
                       )}
                       <div className="count">
-                        {pr.ready.length} of {pr.ready.length + pr.coming.length} ready
+                        {pr.given} of {pr.total} ready
                       </div>
                     </div>
                   </>

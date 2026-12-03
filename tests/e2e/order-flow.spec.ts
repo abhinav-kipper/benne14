@@ -752,7 +752,7 @@ test('kitchen: a long order opens in full on a tap, and the screen uses the whol
   await expect.poll(width).toBe(1280);
 });
 
-test('a long order goes out in parts: the cook ticks a dish, the TV shows it part ready, the last tick makes it ready', async ({
+test('a long order goes out in parts: each tap gives one plate, the TV says 2 of 3, the last plate makes it ready', async ({
   page,
   request,
   browser,
@@ -783,11 +783,28 @@ test('a long order goes out in parts: the cook ticks a dish, the TV shows it par
   const coffee = page.getByTestId(`ln-${o.token}-1`);
   await expect(chit).toHaveClass(/new/);
 
-  // one tap ticks the whole line, whatever the quantity
+  // each tap gives one plate: the number counts down what is still to make, and the TV keeps count
+  const left = vada.locator('.qty');
+  await expect(left).toHaveText('3');
+  await vada.click();
+  await expect(left).toHaveText('2');
+  await expect(vada).not.toHaveClass(/given/);
+  await expect(chit).toHaveClass(/cooking/); // giving something starts the order
+  await expect.poll(async () => (await (await request.get(`/api/orders/${o.id}`)).json()).given).toEqual([1, 0]);
+  const onTvEarly = tv.locator(`[data-testid="board-hero"], [data-testid="board-ready-${o.token}"]`).filter({
+    has: tv.locator('.num', { hasText: new RegExp(`^${o.token}$`) }),
+  });
+  await expect(onTvEarly).toBeVisible({ timeout: 5000 });
+  await expect(tv.locator('.board .ready')).toContainText('1 of 3 Udupi Medu Vada');
+  await expect(tv.locator('.board .ready')).toContainText('1 × Bengaluru Filter Coffee · coming');
+  await vada.click();
+  await expect(left).toHaveText('1');
+  await expect(tv.locator('.board .ready')).toContainText('2 of 3 Udupi Medu Vada', { timeout: 5000 });
+  await page.reload(); // another tablet, or this one after a restart, shows the same count
+  await expect(left).toHaveText('1');
   await vada.click();
   await expect(vada).toHaveClass(/given/);
   await expect(page.getByTestId(`gv-${o.token}-0`)).toHaveText('On the TV');
-  await expect(chit).toHaveClass(/cooking/); // ticking something starts the order
   await expect.poll(async () => (await (await request.get(`/api/orders/${o.id}`)).json()).given).toEqual([3, 0]);
 
   // the TV: under Ready, marked part ready, with what can be collected and what is coming
@@ -806,9 +823,15 @@ test('a long order goes out in parts: the cook ticks a dish, the TV shows it par
   await expect(vada).not.toHaveClass(/given/);
   await expect(tv.getByTestId(`board-prep-${o.token}`)).toBeVisible({ timeout: 5000 });
 
-  // both ticked: the order is ready, with no extra tap
+  // three quick taps, faster than the server answers, are three plates: none lost, none counted twice
   await coffee.click();
   await expect(coffee).toHaveClass(/given/);
+  await vada.click();
+  await vada.click();
+  await expect(left).toHaveText('1');
+  await expect.poll(async () => (await (await request.get(`/api/orders/${o.id}`)).json()).given).toEqual([2, 1]);
+  await expect(tv.locator('.board .ready')).toContainText('2 of 3 Udupi Medu Vada', { timeout: 5000 });
+  // the last plate: the order is ready, with no extra tap
   await vada.click();
   await expect(page.getByTestId(`ready-${o.token}`)).toBeVisible({ timeout: 5000 });
   await expect(chit).toHaveCount(0);

@@ -165,20 +165,31 @@ export const allGiven = (o: Pick<Order, 'lines' | 'given'>) => givenOf(o).every(
 // or the TV would go on calling the customer for all of it. Part ticks stay.
 export const unticked = (o: Pick<Order, 'lines' | 'given' | 'status'>, to: OrderStatus) =>
   o.status === 'ready' && to === 'cooking' && allGiven(o);
-// A long order goes out in parts: the dishes the kitchen has ticked can be collected while the rest
-// is still being made. `ready` and `coming` are the order's lines split that way.
+// A long order goes out in parts, a plate at a time: what the kitchen has given can be collected
+// while the rest is still being made. `ready` is every line with at least one plate given (`given`
+// of its `qty`: 2 of 5 dosas), `coming` the lines with none yet; `given` of `total` counts plates
+// over the whole order.
 export function parts(o: Pick<Order, 'lines' | 'given'>) {
   const given = givenOf(o);
-  const pick = (done: boolean) =>
-    o.lines.filter((l, i) => (given[i] === l.qty) === done).map((l) => ({ qty: l.qty, name: l.name }));
-  return { ready: pick(true), coming: pick(false) };
+  const all = o.lines.map((l, i) => ({ qty: l.qty, name: l.name, given: given[i] }));
+  return {
+    ready: all.filter((l) => l.given > 0),
+    coming: all.filter((l) => l.given === 0),
+    given: all.reduce((n, l) => n + l.given, 0),
+    total: all.reduce((n, l) => n + l.qty, 0),
+  };
 }
-// Part ready: still on the kitchen rail, with at least one dish ticked. The TV lists it under Ready.
+// How the TV says a line: "5 × Masala Dosa" when all of it is ready or none is, "2 of 5 Masala Dosa" between.
+export const partLabel = (l: { qty: number; name: string; given: number }) =>
+  l.given > 0 && l.given < l.qty ? `${l.given} of ${l.qty} ${l.name}` : `${l.qty} × ${l.name}`;
+// Part ready: still on the kitchen rail, with at least one plate given. The TV lists it under Ready.
 export const isPartReady = (o: Pick<Order, 'status' | 'lines' | 'given'>) =>
   (o.status === 'new' || o.status === 'cooking') && parts(o).ready.length > 0;
 // When the order last became (more) ready: what the TV sorts its Ready side by, newest first.
 export const readySince = (o: Pick<Order, 'status' | 'readyAt' | 'updatedAt'>) =>
   (o.status === 'ready' ? o.readyAt : null) ?? o.updatedAt;
+// One tap on a chit line: one more plate given, and a tap on a finished line takes the whole line back.
+export const nextGiven = (given: number, qty: number) => (given >= qty ? 0 : given + 1);
 // Ticks are for orders on the kitchen rail. Why a tick is refused, or null when it is fine.
 export function tickProblem(o: Order, line: number, count: number): { message: string; status: number } | null {
   if (!Number.isInteger(line) || line < 0 || line >= o.lines.length) return { message: 'No such line', status: 400 };
