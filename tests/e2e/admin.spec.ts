@@ -431,6 +431,7 @@ test('owner makes a code; a customer uses it and leaves a number; the bill and t
   await request.post(`/api/orders/${o.id}/status`, { data: { to: 'new' }, headers: H });
   await page.goto('/admin');
   await page.getByTestId('tab-offers').click();
+  await page.getByTestId('customers-open').click();
   await expect(page.getByTestId('customer')).toContainText('98765 43210');
   const csv = await (await request.get('/api/admin/customers?format=csv', { headers: H })).text();
   expect(csv).toContain(`91${PHONE}`);

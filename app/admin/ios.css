@@ -721,6 +721,195 @@
   opacity: 0.3;
 }
 
+/* offers: switches with an icon, codes as tags, customers behind one row */
+.adm .ios .orow {
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  padding: 11px 16px;
+  border-bottom: 0;
+  position: relative;
+}
+.adm .ios .orow.ic {
+  grid-template-columns: 30px 1fr auto;
+}
+.adm .ios :is(.orow, .i-new) + :is(.orow, .i-new)::before,
+.adm .ios .i-cust + .orow::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  border-top: 0.5px solid var(--i-sep);
+}
+.adm .ios .orow.ic + .orow.ic::before {
+  left: 58px;
+}
+.adm .ios .orow b {
+  font-size: 17px;
+  font-weight: 400;
+}
+.adm .ios .orow small {
+  font-size: 13px;
+  color: var(--i-ink2);
+  line-height: 1.35;
+  margin-top: 1px;
+}
+.adm .ios .orow small.why {
+  color: var(--i-red);
+  font-weight: 500;
+  margin-top: 4px;
+}
+.adm .ios .orow .open {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 44px;
+}
+.adm .ios .orow .code {
+  display: inline-block;
+  font:
+    600 15px/1.2 ui-monospace,
+    Menlo,
+    monospace;
+  letter-spacing: 0.03em;
+  background: var(--i-ink);
+  color: var(--benne);
+  padding: 4px 8px;
+  border-radius: 7px;
+  margin-bottom: 4px;
+}
+.adm .ios .orow.dim .code {
+  background: rgba(120, 100, 60, 0.3);
+  color: #fff;
+}
+.adm .ios .orow.dim small {
+  color: var(--i-ink2);
+}
+.adm .ios .orow .ended {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--i-red);
+  background: none;
+  border: 0;
+  min-width: 0;
+}
+.adm .ios .orow .r b {
+  font-weight: 600;
+}
+.adm .ios .i-ico.k-codes {
+  background: #af52de;
+}
+.adm .ios .i-ico.k-phone {
+  background: var(--i-green);
+}
+.adm .ios .i-ico.k-card {
+  background: #0a84ff;
+}
+.adm .ios .i-ico.k-cash {
+  background: var(--i-orange);
+}
+.adm .ios .i-ico.k-stamps {
+  background: #ffcc00;
+}
+.adm .ios .i-ico.k-people {
+  background: #ff375f;
+}
+.adm .ios :where(.i-new, .i-cust) {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  width: 100%;
+  text-align: left;
+}
+.adm .ios .i-new {
+  color: var(--i-tint);
+  font-weight: 500;
+}
+.adm .ios :is(.i-new, .i-cust):active {
+  background: rgba(120, 100, 60, 0.1);
+}
+.adm .ios .i-chev {
+  display: grid;
+  opacity: 0.3;
+  transition: transform 200ms ease;
+}
+.adm .ios .i-chev.open {
+  transform: rotate(90deg);
+}
+.adm .ios .mcat .was {
+  font-size: 13px;
+  color: var(--i-ink2);
+  line-height: 1.35;
+  padding: 0 16px 8px;
+}
+.adm .ios .cstat {
+  border-radius: 14px;
+  margin: 0 0 14px;
+  padding: 14px 16px 6px;
+}
+.adm .ios .cstat .say {
+  font: inherit;
+  font-weight: 600;
+  text-transform: none;
+  margin: 0 0 10px;
+}
+.adm .ios .cstat .say em {
+  color: var(--i-tint);
+}
+.adm .ios .cstat .was {
+  padding: 8px 0 4px;
+}
+.adm .ios .cstat .figs {
+  border-top: 0.5px solid var(--i-sep);
+  border-bottom: 0;
+  margin: 0 -16px;
+}
+.adm .ios .cstat .figs div,
+.adm .ios .cstat .figs div:first-child {
+  border-left: 0.5px solid var(--i-sep);
+  padding: 12px 8px 12px 16px;
+  font-size: 13px;
+  color: var(--i-ink2);
+}
+.adm .ios .cstat .figs div:first-child {
+  border-left: 0;
+}
+.adm .ios .cstat .figs b {
+  font: 800 28px/1.05 var(--display);
+  color: var(--i-ink);
+}
+.adm .ios .cstat > .was:last-child {
+  border-top: 0.5px solid var(--i-sep);
+  margin: 0 -16px;
+  padding: 8px 16px 4px;
+}
+.adm .ios .dl {
+  margin: 14px 0 0;
+}
+.adm .ios .dl button {
+  font: inherit;
+  height: auto;
+  min-height: 44px;
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--i-tint);
+}
+.adm .ios .dl button small {
+  font-size: 15px;
+  color: var(--i-ink2);
+}
+.adm .ios .dl svg {
+  color: var(--i-tint);
+}
+
 /* a sheet in the new look: opts in with "i-sheet" next to "sheet"; every button and step is the old one */
 .adm .sheet.i-sheet {
   --i-ink: #1c1a15;
