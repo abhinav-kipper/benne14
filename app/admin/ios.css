@@ -10,6 +10,7 @@
   --i-sep: rgba(70, 55, 25, 0.15);
   --i-tint: #9c6a00;
   --i-green: #2f9e56;
+  --i-switch: #34c759;
   --i-red: #e0392f;
   --i-orange: #ff9f0a;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -189,8 +190,15 @@
   position: absolute;
   top: 0;
   right: 0;
-  left: 58px;
+  left: 16px;
   border-top: 0.5px solid var(--i-sep);
+}
+/* a divider starts where the row's text starts: past the icon when there is one */
+.adm .ios .i-row + .i-row:has(.i-ico)::before {
+  left: 58px;
+}
+.adm .ios .i-row + .i-need::before {
+  left: 62px;
 }
 .adm .ios .i-t {
   flex: 1;
@@ -648,7 +656,7 @@
   width: 51px;
   height: 31px;
   border-radius: 99px;
-  background: var(--i-green);
+  background: var(--i-switch);
   margin: 0;
   transition: background 200ms ease;
 }
@@ -749,10 +757,18 @@
   font-weight: 400;
 }
 .adm .ios .orow small {
-  font-size: 13px;
+  font-size: 15px;
   color: var(--i-ink2);
-  line-height: 1.35;
+  line-height: 1.33;
   margin-top: 1px;
+}
+.adm .ios .orow small + small {
+  font-size: 13px;
+  margin-top: 3px;
+}
+.adm .ios .orow.ic small {
+  font-size: 13px;
+  line-height: 1.38;
 }
 .adm .ios .orow small.why {
   color: var(--i-red);
@@ -848,46 +864,22 @@
   line-height: 1.35;
   padding: 0 16px 8px;
 }
-.adm .ios .cstat {
-  border-radius: 14px;
-  margin: 0 0 14px;
-  padding: 14px 16px 6px;
+.adm .ios .i-d {
+  color: var(--i-ink2);
+  flex: none;
+  text-align: right;
 }
-.adm .ios .cstat .say {
+.adm .ios .i-say .say {
   font: inherit;
   font-weight: 600;
   text-transform: none;
-  margin: 0 0 10px;
+  margin: 0;
 }
-.adm .ios .cstat .say em {
+.adm .ios .i-say .say em {
   color: var(--i-tint);
 }
-.adm .ios .cstat .was {
-  padding: 8px 0 4px;
-}
-.adm .ios .cstat .figs {
-  border-top: 0.5px solid var(--i-sep);
-  border-bottom: 0;
-  margin: 0 -16px;
-}
-.adm .ios .cstat .figs div,
-.adm .ios .cstat .figs div:first-child {
-  border-left: 0.5px solid var(--i-sep);
-  padding: 12px 8px 12px 16px;
-  font-size: 13px;
-  color: var(--i-ink2);
-}
-.adm .ios .cstat .figs div:first-child {
-  border-left: 0;
-}
-.adm .ios .cstat .figs b {
-  font: 800 28px/1.05 var(--display);
-  color: var(--i-ink);
-}
-.adm .ios .cstat > .was:last-child {
-  border-top: 0.5px solid var(--i-sep);
-  margin: 0 -16px;
-  padding: 8px 16px 4px;
+.adm .ios .i-foot + .i-foot {
+  margin-top: 6px;
 }
 .adm .ios .dl {
   margin: 14px 0 0;
@@ -1133,4 +1125,8 @@
 }
 .adm .ios .hours .bars i b {
   font-style: normal;
+}
+/* hour labels: every third one, so they never crowd; "now" always shows */
+.adm .ios .hours .axis span:not(.now):not(:nth-child(3n + 1)) {
+  visibility: hidden;
 }

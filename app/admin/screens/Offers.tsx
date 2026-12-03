@@ -103,53 +103,6 @@ export function Offers(p: Ctx) {
               <div className="hidden-h">
                 <h3>Discount codes</h3>
               </div>
-              {note && (
-                <div className="was" data-testid="code-note">
-                  {note}
-                </div>
-              )}
-              {/* how the codes did: the kiosk's offer in a line, then the three figures */}
-              {st && st.used > 0 && (
-                <div className="cstat i-card" data-testid="code-stats">
-                  {st.offer && <Say h={offerLine(st.offer)} id="offer-line" />}
-                  {st.offer?.minOrder && (
-                    // the bill on Orders includes GST; a code's minimum counts the dishes before it
-                    <div className="was" data-testid="offer-min-note">
-                      Counts the dishes and drinks before GST. Bills on Orders add GST, and packaging on takeaway, so a
-                      bill a little over ₹{st.offer.minOrder} can still be under it.
-                    </div>
-                  )}
-                  <div className="figs">
-                    <div>
-                      <b>{st.used}</b>
-                      <span>of {st.orders} orders used a code</span>
-                    </div>
-                    <div>
-                      <b>{inr(st.given)}</b>
-                      <span>given away</span>
-                    </div>
-                    <div>
-                      <b>{inr(st.avgWith)}</b>
-                      <span>average order with a code{st.avgWithout ? ` · ${inr(st.avgWithout)} without` : ''}</span>
-                    </div>
-                  </div>
-                  {st.offer?.before && (
-                    <div className="was" data-testid="offer-compare">
-                      Average order {inr(st.offer.after.avgOrder)} since {short(st.offer.since)} (
-                      {st.offer.after.orders} orders), {inr(st.offer.before.avgOrder)} before ({st.offer.before.orders}{' '}
-                      orders).
-                    </div>
-                  )}
-                  <div className="was">
-                    Last 30 days, paid orders. Order size is the dishes, before GST and the discount.
-                  </div>
-                </div>
-              )}
-              {st && st.used === 0 && data.codes.length > 0 && (
-                <div className="was" data-testid="code-stats-none">
-                  No order has used a code in the last 30 days.
-                </div>
-              )}
               <div className="i-card i-list">
                 {data.codes.length === 0 && (
                   <div className="i-row i-none">No codes yet. Make one for an opening offer.</div>
@@ -207,6 +160,68 @@ export function Offers(p: Ctx) {
                 </button>
               </div>
             </div>
+            {note && (
+              <p className="i-foot" data-testid="code-note">
+                {note}
+              </p>
+            )}
+
+            {/* how the codes did, as figures in a list; the kiosk's offer gets its line first */}
+            {st && st.used > 0 && (
+              <div className="mcat" data-testid="code-stats">
+                <div className="hidden-h">
+                  <h3>How the codes did</h3>
+                </div>
+                <div className="i-card i-list">
+                  {st.offer && (
+                    <div className="i-row i-say">
+                      <Say h={offerLine(st.offer)} id="offer-line" />
+                    </div>
+                  )}
+                  <div className="i-row">
+                    <span className="i-t">Used a code</span>
+                    <span className="i-d">
+                      {st.used} of {st.orders} orders
+                    </span>
+                  </div>
+                  <div className="i-row">
+                    <span className="i-t">Given away</span>
+                    <span className="i-d">{inr(st.given)}</span>
+                  </div>
+                  <div className="i-row">
+                    <span className="i-t">Average order with a code</span>
+                    <span className="i-d">{inr(st.avgWith)}</span>
+                  </div>
+                  {!!st.avgWithout && (
+                    <div className="i-row">
+                      <span className="i-t">Average order without</span>
+                      <span className="i-d">{inr(st.avgWithout)}</span>
+                    </div>
+                  )}
+                </div>
+                {st.offer?.before && (
+                  <p className="i-foot" data-testid="offer-compare">
+                    Average order {inr(st.offer.after.avgOrder)} since {short(st.offer.since)} ({st.offer.after.orders}{' '}
+                    orders), {inr(st.offer.before.avgOrder)} before ({st.offer.before.orders} orders).
+                  </p>
+                )}
+                {st.offer?.minOrder && (
+                  // the bill on Orders includes GST; a code's minimum counts the dishes before it
+                  <p className="i-foot" data-testid="offer-min-note">
+                    The minimum counts the dishes and drinks before GST. Bills on Orders add GST, and packaging on
+                    takeaway, so a bill a little over ₹{st.offer.minOrder} can still be under it.
+                  </p>
+                )}
+                <p className="i-foot">
+                  Last 30 days, paid orders. Order size is the dishes, before GST and the discount.
+                </p>
+              </div>
+            )}
+            {st && st.used === 0 && data.codes.length > 0 && (
+              <p className="i-foot" data-testid="code-stats-none">
+                No order has used a code in the last 30 days.
+              </p>
+            )}
 
             <div className="mcat">
               <div className="hidden-h">
