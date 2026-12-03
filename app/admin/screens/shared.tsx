@@ -30,16 +30,67 @@ export interface Ctx {
   onAuthError: (e: unknown) => void;
 }
 
-export function Bar({ right }: { right?: React.ReactNode }) {
+// The new look's header: one short black line with the brand, the screen's name and, on the right,
+// whatever that screen needs (a status, a day picker, its main action).
+export function Top({
+  title,
+  back,
+  backLabel,
+  children,
+}: {
+  title: string;
+  back?: () => void; // a page opened from a tab: an arrow back in place of the brand
+  backLabel?: string;
+  children?: React.ReactNode;
+}) {
   return (
-    <div className="bar">
-      <div className="logo">
-        Benne <i>14</i>
-      </div>
-      {right && <div className="when">{right}</div>}
-    </div>
+    <header className="i-top">
+      {back ? (
+        <button className="i-back" onClick={back} aria-label={backLabel}>
+          <svg width="11" height="19" viewBox="0 0 11 19" aria-hidden="true">
+            <path
+              d="M9.5 1.5l-8 8 8 8"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+      ) : (
+        <div className="i-wm">
+          Benne <i>14</i>
+        </div>
+      )}
+      <h1>{title}</h1>
+      {children}
+    </header>
   );
 }
+
+// A date field that lies unseen over a button: a tap anywhere on it opens the phone's calendar.
+// Chrome opens it by itself only from the small calendar mark at the field's end.
+export const openPicker = (e: React.MouseEvent<HTMLInputElement>) => {
+  try {
+    (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+  } catch {
+    // already open, or not allowed here: the tap itself opens it
+  }
+};
+
+export const Chevron = () => (
+  <svg width="7" height="12" viewBox="0 0 7 12" aria-hidden="true">
+    <path
+      d="M1 1l5 5-5 5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
 
 // A section's headline: the answer in words, its figure in the brand colour (lib/reports.ts writes them).
 export function Say({ h, id }: { h: Headline | null; id?: string }) {
@@ -106,6 +157,9 @@ export function Split({ s }: { s: Summary }) {
     </div>
   );
 }
+
+// Two dishes level at the top: there is no one winner to mark (the list keeps its bars).
+export const tied = (dishes: Summary['dishes']) => dishes.length > 1 && dishes[0].qty === dishes[1].qty;
 
 export function DishRow({ d, max }: { d: Summary['dishes'][number]; max: number }) {
   const dish = itemById(d.itemId, useCatalog());

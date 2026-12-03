@@ -168,6 +168,16 @@ request; until then, do not build on it.
 - A "Payment test" item at ₹1 (₹1 + 5% GST rounds to ₹1) appears in a "Payment test" section; the server refuses it when test mode is off.
 - UPI stays real in test mode: a ₹1 payment on a preview with `TEST_MODE=1` is how a real UPI app is tried.
 
+## Test run (`lib/store/testrun.ts`) — the owner's dry run on the live site
+
+Not the same thing as test mode above, and safe on the live site.
+
+- Started in the owner app → System → Technical detail → Test run, with the staff PIN on top of the owner PIN. It switches itself off after 30 minutes, or the owner stops it.
+- While it is on the kiosk shows a "Test run" strip on every screen and its pay step asks for the staff PIN in place of a payment: no QR, no call to Easebuzz. `POST /api/test-orders` needs the kiosk key, the staff PIN and a run that is on.
+- A test order is priced like a real one, is born paid, and gets a number of its own (T1, T2 …). The kitchen and the TV show it stamped TEST and work it like any order; the phone bill says "Test order, not a bill".
+- Test orders are kept in tables of their own (`test_run`, `test_orders`, migration 0023), so takings, reports, order numbers, invoice numbers, the customer list, stamps and alerts never see them. Of the store, only `getOrder`, `listLive`, `setStatus` and `setGiven` know them. A test order nobody finishes leaves the kitchen and the TV by itself an hour after it was placed; yesterday's are deleted when the next run starts. Wrong PINs on the kiosk's pad have a lockout of their own (`testPinCheck`), so they can never lock the kitchen out.
+- `POST /api/orders` is unchanged: a real order placed while a run is on (another tablet) is as real as ever.
+
 ## Card on the machine by itself: the plan (saved 2026-11-27, not started)
 
 Goal: the kiosk sends the exact bill to the Paytm machine, the customer taps the card, and the order

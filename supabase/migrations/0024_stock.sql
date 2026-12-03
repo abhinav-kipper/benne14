@@ -31,4 +31,4 @@ drop trigger if exists orders_stock on public.orders;
 create trigger orders_stock after update on public.orders
   for each row execute function public.orders_stock();
 
-insert into public.schema_migrations (name) values ('0023_stock') on conflict (name) do nothing;
+insert into public.schema_migrations (name) values ('0024_stock') on conflict (name) do nothing;

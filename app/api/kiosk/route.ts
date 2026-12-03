@@ -12,6 +12,8 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: Request) {
   try {
     const store = getStore();
+    // a test run on? (asked alongside, and never what fails this answer)
+    const testing = store.testRunOn().catch(() => false);
     const s = await store.getSettings();
     const today = istDay();
     const all = await store.listCodes();
@@ -27,6 +29,8 @@ export async function GET(req: Request) {
       // the open offer: a code the kiosk shows and applies by itself (works with the code box off too)
       offer: openOffer(all, today),
       enrolled: kioskOk(req),
+      // a test run is on: the kiosk says so on every screen and places test orders (lib/store/testrun.ts)
+      test: await testing,
     });
   } catch (e) {
     return fail(e);

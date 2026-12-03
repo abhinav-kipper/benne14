@@ -320,6 +320,7 @@ test('an order placed without a number: the bill offers to keep today’s friend
   await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), OWNER);
   await page.goto('/admin');
   await page.getByTestId('tab-offers').click();
+  await page.getByTestId('customers-open').click();
   const row = page.getByTestId('customer').filter({ hasText: `${PHONE.slice(0, 5)} ${PHONE.slice(5)}` });
   await expect(row.getByTestId('customer-offers')).toHaveText('No offers, please');
 });

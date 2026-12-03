@@ -3,18 +3,12 @@
 // customers gave for offers. Nothing here sends messages; the list downloads for a WhatsApp or SMS tool.
 import { useCallback, useEffect, useState } from 'react';
 import { admin, ApiError } from '@/lib/client';
-import {
-  describeCode,
-  usable,
-  type Customer,
-  type DiscountCode,
-  type KioskSettings,
-  type KioskSwitch,
-} from '@/lib/discounts';
-import { offerLine, type CodeStats } from '@/lib/codestats';
+import { usable, type Customer, type DiscountCode, type KioskSettings, type KioskSwitch } from '@/lib/discounts';
+import type { CodeStats } from '@/lib/codestats';
+import { codeWords, offerWords } from './offerWords';
 import { CodeSheet } from './CodeSheet';
 import { KioskSwitches } from './KioskSwitches';
-import { Bar, dayLabel, inr, Say, type Ctx } from './shared';
+import { Chevron, Top, dayLabel, inr, Say, type Ctx } from './shared';
 
 const SHOWN = 30; // customers listed on the phone; the CSV has all of them
 
@@ -30,6 +24,7 @@ export function Offers(p: Ctx) {
   const [err, setErr] = useState<string | null>(null);
   const [edit, setEdit] = useState<DiscountCode | 'new' | null>(null);
   const [note, setNote] = useState<string | null>(null); // what a save changed besides the code itself
+  const [showCust, setShowCust] = useState(false); // the list of numbers opens in place
   const failed = useCallback(
     (e: unknown, what: string) => {
       p.onAuthError(e);
@@ -85,186 +80,234 @@ export function Offers(p: Ctx) {
   const short = (d: string) => dayLabel(d, { day: 'numeric', month: 'short' });
   return (
     <section>
-      <Bar
-        right={
+      <div className="ios offers">
+        <Top title="Offers" />
+        {err && <div className="err pad">{err}</div>}
+        {data && s && (
           <>
-            <b>Offers</b>Codes and customers
-          </>
-        }
-      />
-      <div className="h1">Offers</div>
-      {err && <div className="err pad">{err}</div>}
-      {data && s && (
-        <>
-          <KioskSwitches
-            settings={s}
-            codes={data.codes}
-            today={data.today}
-            flip={flip}
-            stampsAvailable={data.stampsAvailable === true}
-          />
+            <KioskSwitches
+              settings={s}
+              codes={data.codes}
+              today={data.today}
+              flip={flip}
+              stampsAvailable={data.stampsAvailable === true}
+            />
 
-          <div className="mcat">
-            <h3>Discount codes</h3>
-            {data.codes.length === 0 && <div className="none">No codes yet. Make one for an opening offer.</div>}
-            {note && (
-              <div className="was" data-testid="code-note">
-                {note}
+            <div className="mcat">
+              <div className="hidden-h">
+                <h3>Discount codes</h3>
               </div>
-            )}
-            {/* how the codes did: the kiosk's offer in a line, then the three figures */}
-            {st && st.used > 0 && (
-              <div className="cstat" data-testid="code-stats">
-                {st.offer && <Say h={offerLine(st.offer)} id="offer-line" />}
-                {st.offer?.minOrder && (
-                  // the bill on Orders includes GST; a code's minimum counts the dishes before it
-                  <div className="was" data-testid="offer-min-note">
-                    Counts the dishes and drinks before GST. Bills on Orders add GST, and packaging on takeaway, so a
-                    bill a little over ₹{st.offer.minOrder} can still be under it.
-                  </div>
+              <div className="i-card i-list">
+                {data.codes.length === 0 && (
+                  <div className="i-row i-none">No codes yet. Make one for an opening offer.</div>
                 )}
-                <div className="figs">
-                  <div>
-                    <b>{st.used}</b>
-                    <span>of {st.orders} orders used a code</span>
+                {data.codes.map((c) => {
+                  const u = usedOf(c.code);
+                  const expired = !!c.expiresOn && c.expiresOn < data.today;
+                  return (
+                    <div
+                      className={`orow ${usable(c, data.today) ? '' : 'dim'}`}
+                      key={c.code}
+                      data-testid={`code-${c.code}`}
+                    >
+                      <button className="open" onClick={() => setEdit(c)}>
+                        <b className="code">{c.code}</b>
+                        <small>{codeWords(c)}</small>
+                        {/* the open offer: on the kiosk's order screen, applied without typing */}
+                        {(c.auto || c.expiresOn) && (
+                          <small>
+                            {[
+                              c.auto ? 'On the kiosk' : '',
+                              c.expiresOn ? `${expired ? 'ended' : 'until'} ${short(c.expiresOn)}` : '',
+                              expired && c.active ? 'tap to give it a later last day' : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </small>
+                        )}
+                        {u && (
+                          <small data-testid={`code-used-${c.code}`}>
+                            Used {u.uses} {u.uses === 1 ? 'time' : 'times'} · {inr(u.given)} given away · those bills
+                            came to {inr(u.takings)}
+                          </small>
+                        )}
+                      </button>
+                      {/* A code past its last day does nothing whatever its switch says: say "Ended", not "On". */}
+                      {expired && c.active ? (
+                        <button className="ended" onClick={() => setEdit(c)} data-testid={`code-ended-${c.code}`}>
+                          Ended
+                        </button>
+                      ) : (
+                        <button
+                          className={`sw ${c.active ? '' : 'off'}`}
+                          role="switch"
+                          aria-checked={c.active}
+                          aria-label={`Code ${c.code}`}
+                          onClick={() => flipCode(c)}
+                          data-testid={`code-sw-${c.code}`}
+                        >
+                          <span className="swlbl">{c.active ? 'On' : 'Off'}</span>
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+                <button className="i-row i-new" onClick={() => setEdit('new')} data-testid="new-code">
+                  New code
+                </button>
+              </div>
+            </div>
+            {note && (
+              <p className="i-foot" data-testid="code-note">
+                {note}
+              </p>
+            )}
+
+            {/* how the codes did, as figures in a list; the kiosk's offer gets its line first */}
+            {st && st.used > 0 && (
+              <div className="mcat" data-testid="code-stats">
+                <div className="hidden-h">
+                  <h3>Codes, last 30 days</h3>
+                </div>
+                <div className="i-card i-list">
+                  {st.offer && (
+                    <div className="i-row i-say">
+                      <Say h={offerWords(st.offer)} id="offer-line" />
+                    </div>
+                  )}
+                  <div className="i-row">
+                    <span className="i-t">Orders with a code</span>
+                    <span className="i-d">
+                      {st.used} of {st.orders} orders
+                    </span>
                   </div>
-                  <div>
-                    <b>{inr(st.given)}</b>
-                    <span>given away</span>
+                  <div className="i-row">
+                    <span className="i-t">Given away</span>
+                    <span className="i-d">{inr(st.given)}</span>
                   </div>
-                  <div>
-                    <b>{inr(st.avgWith)}</b>
-                    <span>average order with a code{st.avgWithout ? ` · ${inr(st.avgWithout)} without` : ''}</span>
+                  <div className="i-row">
+                    <span className="i-t">Average order with a code</span>
+                    <span className="i-d">{inr(st.avgWith)}</span>
                   </div>
+                  {!!st.avgWithout && (
+                    <div className="i-row">
+                      <span className="i-t">Average order without a code</span>
+                      <span className="i-d">{inr(st.avgWithout)}</span>
+                    </div>
+                  )}
                 </div>
                 {st.offer?.before && (
-                  <div className="was" data-testid="offer-compare">
-                    Average order {inr(st.offer.after.avgOrder)} since {short(st.offer.since)} ({st.offer.after.orders}{' '}
-                    orders), {inr(st.offer.before.avgOrder)} before ({st.offer.before.orders} orders).
-                  </div>
+                  <p className="i-foot" data-testid="offer-compare">
+                    Since the first order with {st.offer.code}, on {short(st.offer.since)}, the average order is{' '}
+                    {inr(st.offer.after.avgOrder)} ({st.offer.after.orders} orders). Before that it was{' '}
+                    {inr(st.offer.before.avgOrder)} ({st.offer.before.orders} orders).
+                  </p>
                 )}
-                <div className="was">
-                  Last 30 days, paid orders. Order size is the dishes, before GST and the discount.
-                </div>
+                {/* the bill on Orders includes GST; a code's minimum counts the dishes before it */}
+                <p className="i-foot" data-testid={st.offer?.minOrder ? 'offer-min-note' : undefined}>
+                  Paid orders only. Order sizes are dishes and drinks, before GST and the discount.
+                  {st.offer?.minOrder
+                    ? ` The ₹${st.offer.minOrder} minimum is counted the same way, so a bill a little over ₹${st.offer.minOrder} (GST and takeaway packaging added) can still miss it.`
+                    : ''}
+                </p>
               </div>
             )}
             {st && st.used === 0 && data.codes.length > 0 && (
-              <div className="was" data-testid="code-stats-none">
+              <p className="i-foot" data-testid="code-stats-none">
                 No order has used a code in the last 30 days.
-              </div>
+              </p>
             )}
-            {data.codes.map((c) => {
-              const u = usedOf(c.code);
-              const expired = !!c.expiresOn && c.expiresOn < data.today;
-              return (
-                <div
-                  className={`orow ${usable(c, data.today) ? '' : 'dim'}`}
-                  key={c.code}
-                  data-testid={`code-${c.code}`}
-                >
-                  <button className="open" onClick={() => setEdit(c)}>
-                    <b className="code">{c.code}</b>
-                    <small>
-                      {/* the open offer: on the kiosk's order screen, applied without typing */}
-                      {c.auto ? 'On the kiosk · ' : ''}
-                      {describeCode(c)}
-                      {c.minOrder ? ' of dishes, before GST' : ''}
-                      {c.expiresOn
-                        ? ` · ${expired ? 'ended' : 'until'} ${dayLabel(c.expiresOn, { day: 'numeric', month: 'short' })}`
-                        : ''}
-                      {expired && c.active ? ' · tap to give it a later last day' : ''}
-                    </small>
-                    {u && (
-                      <small data-testid={`code-used-${c.code}`}>
-                        Used {u.uses} {u.uses === 1 ? 'time' : 'times'} · {inr(u.given)} given away · those orders paid{' '}
-                        {inr(u.takings)}
-                      </small>
-                    )}
-                  </button>
-                  {/* A code past its last day does nothing whatever its switch says: say "Ended", not "On". */}
-                  {expired && c.active ? (
-                    <button className="ended" onClick={() => setEdit(c)} data-testid={`code-ended-${c.code}`}>
-                      Ended
-                    </button>
-                  ) : (
-                    <button
-                      className={`sw ${c.active ? '' : 'off'}`}
-                      role="switch"
-                      aria-checked={c.active}
-                      aria-label={`Code ${c.code}`}
-                      onClick={() => flipCode(c)}
-                      data-testid={`code-sw-${c.code}`}
-                    >
-                      <span className="swlbl">{c.active ? 'On' : 'Off'}</span>
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-            <button className="btn y newcode" onClick={() => setEdit('new')} data-testid="new-code">
-              New code
-            </button>
-          </div>
 
-          <div className="mcat">
-            <h3>Customers{customers?.length ? ` · ${customers.length}` : ''}</h3>
-            <div className="was">
-              Phone numbers customers typed at the kiosk. Each says whether the customer agreed to offers from benne 14:
-              message only those. Paid orders only.
-            </div>
-            {customers && customers.length === 0 && <div className="none">No numbers yet.</div>}
-            {(customers ?? []).slice(0, SHOWN).map((c) => (
-              <div className="orow" key={c.phone} data-testid="customer">
-                <div>
-                  <b>{c.name ?? 'No name'}</b>
-                  <small>
-                    {c.phone.slice(0, 5)} {c.phone.slice(5)} · last{' '}
-                    {dayLabel(c.lastOrderAt.slice(0, 10), { day: 'numeric', month: 'short' })}
-                  </small>
-                  {/* with the stamp card on, offers are the customer's own tick: say who did not tick it */}
-                  <small data-testid="customer-offers">
-                    {c.offers === false ? 'No offers, please' : 'Agreed to offers'}
-                  </small>
-                </div>
-                <div className="r">
-                  <b>{inr(c.spent)}</b>
-                  <small>
-                    {c.orders} {c.orders === 1 ? 'order' : 'orders'}
-                  </small>
-                </div>
+            <div className="mcat">
+              <div className="hidden-h">
+                <h3>Customers</h3>
               </div>
-            ))}
-            {customers && customers.length > SHOWN && (
-              <div className="was">
-                Showing the latest {SHOWN}. The download has all {customers.length}.
+              <div className="i-card i-list">
+                <button
+                  className="i-row i-cust"
+                  onClick={() => setShowCust(!showCust)}
+                  aria-expanded={showCust}
+                  data-testid="customers-open"
+                >
+                  <span className="i-ico k-people">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="12" cy="8" r="4" />
+                      <path d="M4 21c1-5 15-5 16 0" />
+                    </svg>
+                  </span>
+                  <span className="i-t">
+                    Phone numbers
+                    <small>
+                      {customers
+                        ? customers.length === 0
+                          ? 'No numbers yet.'
+                          : `${customers.filter((c) => c.offers !== false).length} agreed to offers`
+                        : 'Loading…'}
+                    </small>
+                  </span>
+                  <b className="i-v">{customers?.length ?? ''}</b>
+                  <span className={`i-chev ${showCust ? 'open' : ''}`}>
+                    <Chevron />
+                  </span>
+                </button>
+                {showCust &&
+                  (customers ?? []).slice(0, SHOWN).map((c) => (
+                    <div className="orow" key={c.phone} data-testid="customer">
+                      <div>
+                        <b>{c.name ?? 'No name'}</b>
+                        <small>
+                          {c.phone.slice(0, 5)} {c.phone.slice(5)} · last{' '}
+                          {dayLabel(c.lastOrderAt.slice(0, 10), { day: 'numeric', month: 'short' })}
+                        </small>
+                        {/* with the stamp card on, offers are the customer's own tick: say who did not tick it */}
+                        <small data-testid="customer-offers">
+                          {c.offers === false ? 'No offers, please' : 'Agreed to offers'}
+                        </small>
+                      </div>
+                      <div className="r">
+                        <b>{inr(c.spent)}</b>
+                        <small>
+                          {c.orders} {c.orders === 1 ? 'order' : 'orders'}
+                        </small>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+              {showCust && customers && customers.length > SHOWN && (
+                <p className="i-foot">
+                  Showing the latest {SHOWN}. The download has all {customers.length}.
+                </p>
+              )}
+              <p className="i-foot">
+                Numbers customers typed at the kiosk on orders they paid for. Message only those who agreed to offers.
+              </p>
+            </div>
+            {customers && customers.length > 0 && (
+              <div className="dl">
+                <button
+                  onClick={() => admin.download(pin, 'customers').catch((e) => failed(e, 'Download failed.'))}
+                  data-testid="dl-customers"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" />
+                  </svg>
+                  Customer list (CSV)
+                  <small>
+                    {customers.length} {customers.length === 1 ? 'row' : 'rows'}
+                  </small>
+                </button>
               </div>
             )}
-          </div>
-          {customers && customers.length > 0 && (
-            <div className="dl">
-              <button
-                onClick={() => admin.download(pin, 'customers').catch((e) => failed(e, 'Download failed.'))}
-                data-testid="dl-customers"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" />
-                </svg>
-                Customer list (CSV)
-                <small>
-                  {customers.length} {customers.length === 1 ? 'row' : 'rows'}
-                </small>
-              </button>
-            </div>
-          )}
-        </>
-      )}
+          </>
+        )}
+      </div>
       {edit && (
         <CodeSheet
           {...p}

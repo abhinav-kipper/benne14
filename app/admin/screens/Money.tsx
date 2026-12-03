@@ -1,7 +1,7 @@
 'use client';
 // Money: what came in, what went out, what the shop kept (lib/money.ts). Purchases are added from
-// the yellow button (MoneyAdd), rent, salaries and bills once (MoneyCosts). Styles: the .mn- rules
-// in admin.css.
+// the yellow button (MoneyAdd), rent, salaries and bills once (MoneyCosts). Styles: the money part
+// of ios.css; the sheets keep the .mn- rules in admin.css.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { admin, ApiError, type MoneyReport } from '@/lib/client';
 import { MAX_BACK, periodFor, qtyLabel, rangeFor, type MoneySummary, type Period, type Trip } from '@/lib/money';
@@ -9,7 +9,7 @@ import { istDay } from '@/lib/orders';
 import { MoneyAdd } from './MoneyAdd';
 import { Days, Hundred, TripRow } from './MoneySections';
 import { MoneyCosts } from './MoneyCosts';
-import { Bar, dayLabel, inr, type Ctx } from './shared';
+import { Chevron, dayLabel, inr, Top, type Ctx } from './shared';
 
 const short = (d: string) => dayLabel(d, { day: 'numeric', month: 'short' });
 
@@ -69,37 +69,28 @@ export function Money(p: Ctx) {
   ];
   const isOn = (t: Period) => ('week' in t ? back === -1 : back > 0 ? t.back > 0 : t.back === 0);
   return (
-    <section className="screen-money">
-      <div className="counter">
-        <Bar
-          right={
-            <>
-              <b>Money</b>
-              {dayLabel(from, { month: 'long' })}
-            </>
-          }
-        />
-        <div className="mn-periods" role="tablist">
-          {tabs.map(([k, label, t]) => (
-            <button
-              key={k}
-              role="tab"
-              aria-selected={isOn(t)}
-              className={isOn(t) ? 'on' : ''}
-              onClick={() => {
-                setPeriod(t);
-                setSaved(null);
-              }}
-              data-testid={`money-${k}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+    <section className="ios i-money">
+      <Top title="Money" />
+      <div className="i-seg i-periods" role="tablist">
+        {tabs.map(([k, label, t]) => (
+          <button
+            key={k}
+            role="tab"
+            aria-selected={isOn(t)}
+            className={isOn(t) ? 'on' : ''}
+            onClick={() => {
+              setPeriod(t);
+              setSaved(null);
+            }}
+            data-testid={`money-${k}`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
-      <div className="slip mn-slip" data-testid="money-slip">
+      <div className="i-card i-hero" data-testid="money-slip">
         {back > 0 && (
-          <div className="mn-months">
+          <div className="i-months">
             <button
               onClick={() => {
                 setPeriod({ back: back + 1 });
@@ -124,26 +115,30 @@ export function Money(p: Ctx) {
             </button>
           </div>
         )}
-        <div className="mn-top">
-          <span className="eyebrow">Kept {name}</span>
-          {s?.per100 && s.spent + s.out.staff + s.out.rent > 0 && (
-            <em data-testid="money-share">{s.per100.kept} of every ₹100</em>
-          )}
-        </div>
-        <div className={`big ${s && s.kept < 0 ? 'mn-loss' : ''}`} data-testid="money-kept">
-          {s ? (s.kept < 0 ? `−${inr(-s.kept)}` : inr(s.kept)) : '…'}
-        </div>
-        {s && (
-          <div className="mn-sub">
-            {s.from === s.to ? short(s.from) : `${short(s.from)} to ${short(s.to)}`}, after GST
+        <div className="i-in">
+          <div className="i-lbl">
+            Kept {name}
+            {s?.per100 && s.spent + s.out.staff + s.out.rent > 0 && (
+              <span className="i-share" data-testid="money-share">
+                {s.per100.kept} of every ₹100
+              </span>
+            )}
           </div>
-        )}
-        {err && <div className="vs down">{err}</div>}
+          <div className={`i-big ${s && s.kept < 0 ? 'loss' : ''}`} data-testid="money-kept">
+            {s ? (s.kept < 0 ? `−${inr(-s.kept)}` : inr(s.kept)) : '…'}
+          </div>
+          {s && (
+            <div className="i-vs plain">
+              {s.from === s.to ? short(s.from) : `${short(s.from)} to ${short(s.to)}`}, after GST
+            </div>
+          )}
+          {err && <div className="i-vs down">{err}</div>}
+        </div>
         {s && <Rows s={s} setUp={() => setCosts(true)} />}
       </div>
 
       {saved && (
-        <div className="mn-ask done" data-testid="money-saved">
+        <div className="i-ask done" data-testid="money-saved">
           <i />
           <div>{saved}</div>
           <button onClick={() => setSaved(null)} aria-label="Close">
@@ -152,13 +147,13 @@ export function Money(p: Ctx) {
         </div>
       )}
       {d && !d.ready && (
-        <div className="mn-ask" data-testid="money-not-ready">
+        <div className="i-ask" data-testid="money-not-ready">
           <i />
           <div>Money needs a one-time database update (0021_money) before anything can be saved.</div>
         </div>
       )}
       {s?.gap && (
-        <div className="mn-ask" data-testid="money-gap">
+        <div className="i-ask" data-testid="money-gap">
           <i />
           <div>
             Nothing added for <b>{dayLabel(s.gap, { weekday: 'long', day: 'numeric' })}</b>. Was nothing bought?
@@ -177,7 +172,7 @@ export function Money(p: Ctx) {
       )}
 
       {quieted && !s?.gap && (
-        <div className="mn-ask done" data-testid="money-quieted">
+        <div className="i-ask done" data-testid="money-quieted">
           <i />
           <div>Marked nothing bought on {dayLabel(quieted, { weekday: 'long', day: 'numeric' })}.</div>
           <button
@@ -193,51 +188,33 @@ export function Money(p: Ctx) {
       {s && s.per100 && s.spent > 0 && <Hundred s={s} />}
       {s && s.takings > 0 && <Days s={s} />}
       {s && s.moved.length > 0 && (
-        <div className="sec">
-          <div className="sec-h">
-            <h2>Prices that moved</h2>
-          </div>
-          <p className="say">
-            {s.moved[0].name} {s.moved[0].pct > 0 ? 'up' : 'down'}{' '}
-            <em>
-              {inr(Math.abs(s.moved[0].now - s.moved[0].was))} a {s.moved[0].unit}
-            </em>
-          </p>
-          <div className="mn-list">
+        <>
+          <h2 className="i-h">Prices that moved</h2>
+          <div className="i-card i-list">
             {s.moved.map((m) => (
-              <div className="mn-it" key={m.name}>
-                <div>
+              <div className="i-row" key={m.name}>
+                <div className="i-t">
                   {m.name}
                   <small>
                     {inr(m.was)} → {inr(m.now)} a {m.unit} · bought {m.times} {m.times === 1 ? 'time' : 'times'}
                   </small>
                 </div>
-                <b className={m.pct > 0 ? 'up' : 'down'}>
+                <b className={`i-v ${m.pct > 0 ? 'up' : 'down'}`}>
                   {m.pct > 0 ? '+' : '−'}
                   {Math.abs(m.pct)}%
                 </b>
               </div>
             ))}
           </div>
-        </div>
+        </>
       )}
       {s && s.top.length > 0 && (
-        <div className="sec" data-testid="money-top">
-          <div className="sec-h">
-            <h2>Biggest spends</h2>
-          </div>
-          <p className="say">
-            {s.top[0].name}
-            {s.top[1] && (
-              <>
-                , then <em>{s.top[1].name.toLowerCase()}</em>
-              </>
-            )}
-          </p>
-          <div className="mn-list">
+        <>
+          <h2 className="i-h">Biggest spends</h2>
+          <div className="i-card i-list" data-testid="money-top">
             {s.top.map((t) => (
-              <div className="mn-it" key={t.itemId}>
-                <div>
+              <div className="i-row" key={t.itemId}>
+                <div className="i-t">
                   {t.name}
                   <small>
                     {t.unit && t.qty
@@ -245,42 +222,43 @@ export function Money(p: Ctx) {
                       : `${t.times} ${t.times === 1 ? 'purchase' : 'purchases'}`}
                   </small>
                 </div>
-                <b>{inr(t.amount)}</b>
+                <b className="i-v">{inr(t.amount)}</b>
               </div>
             ))}
           </div>
-        </div>
+        </>
       )}
 
-      <div className="sec">
-        <button className="mn-row" onClick={() => setCosts(true)} data-testid="money-costs">
-          <div>
-            <b>Every month</b>
+      <h2 className="i-h">Costs</h2>
+      <div className="i-card i-list">
+        <button className="i-row i-go" onClick={() => setCosts(true)} data-testid="money-costs">
+          <div className="i-t">
+            Every month
             <small>
               {d?.costs.length
                 ? `${d.costs.length} ${d.costs.length === 1 ? 'cost' : 'costs'} · ${inr(d.costs.reduce((a, c) => a + c.amount, 0))} a month`
                 : 'Rent, salaries and bills. Not set up yet.'}
             </small>
           </div>
-          <span className="go">›</span>
+          <Chevron />
         </button>
       </div>
 
       {d && (
-        <div className="sec" data-testid="money-trips">
-          <div className="sec-h">
-            <h2>What was bought</h2>
+        <>
+          <h2 className="i-h">What was bought</h2>
+          <div className="i-card i-list" data-testid="money-trips">
+            {d.trips.length === 0 && <div className="i-row i-none">Nothing added {name} yet.</div>}
+            {d.trips.map((t) => (
+              <TripRow
+                key={t.key}
+                t={t}
+                edit={() => setAdding({ day: t.day, editing: t })}
+                remove={() => change({ removeTrip: t.key })}
+              />
+            ))}
           </div>
-          {d.trips.length === 0 && <div className="none">Nothing added {name} yet.</div>}
-          {d.trips.map((t) => (
-            <TripRow
-              key={t.key}
-              t={t}
-              edit={() => setAdding({ day: t.day, editing: t })}
-              remove={() => change({ removeTrip: t.key })}
-            />
-          ))}
-        </div>
+        </>
       )}
 
       <button className="mn-fab" onClick={() => setAdding({ day: today })} disabled={!d?.ready} data-testid="money-add">
@@ -325,14 +303,13 @@ export function Money(p: Ctx) {
 // The receipt: takings, each kind of cost, and a line to set up the monthly ones until there are any.
 function Rows({ s, setUp }: { s: MoneySummary; setUp: () => void }) {
   const row = (label: string, v: number, id: string, out = true) => (
-    <div className={`mn-dl ${out ? 'out' : ''}`} data-testid={id}>
-      <span>{label}</span>
-      <i />
-      <b>{out ? `−${inr(v)}` : inr(v)}</b>
+    <div className={`i-row ${out ? 'out' : ''}`} data-testid={id}>
+      <span className="i-t">{label}</span>
+      <b className="i-v">{out ? `−${inr(v)}` : inr(v)}</b>
     </div>
   );
   return (
-    <div className="mn-rows">
+    <div className="i-list i-sums">
       {row('Takings, less GST', s.takings, 'money-takings', false)}
       {row('Food & gas', s.out.food, 'money-food')}
       {s.costsSet ? (
@@ -341,10 +318,9 @@ function Rows({ s, setUp }: { s: MoneySummary; setUp: () => void }) {
           {row('Rent & bills', s.out.rent, 'money-rent')}
         </>
       ) : (
-        <div className="mn-dl mn-unset">
-          <span>Rent, staff &amp; bills</span>
-          <i />
-          <button onClick={setUp} data-testid="money-setup">
+        <div className="i-row">
+          <span className="i-t">Rent, staff &amp; bills</span>
+          <button className="i-link" onClick={setUp} data-testid="money-setup">
             Set up
           </button>
         </div>

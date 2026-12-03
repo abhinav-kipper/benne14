@@ -17,7 +17,9 @@ import { Check, DishSheet, HideButton } from './Dish';
 import { DishExtras, extrasChanged, rowsOf } from './DishExtras';
 import { PhotoField } from './PhotoField';
 import { StockField } from './Stock';
-import { Bar, type Ctx } from './shared';
+import { Chevron, Top, type Ctx } from './shared';
+import { Grab } from './Grab';
+import { onBack } from '../back';
 
 export function Menu(p: Ctx & { openHistory: () => void }) {
   const [items, setItems] = useState<MenuItem[] | null>(null); // the owner's whole menu, in order
@@ -137,159 +139,168 @@ export function Menu(p: Ctx & { openHistory: () => void }) {
     setView(null);
     load();
   };
+  // Android's Back on the Draft page is the menu, like its own back arrow.
+  // (from the moment the Draft page is asked for, not once its dish has loaded: the step is taken
+  // on the owner's tap, or handed over by the sheet that led here)
+  const onDraft = !!view && 'check' in view;
+  useEffect(() => {
+    if (onDraft)
+      return onBack(() => {
+        setView(null);
+        load();
+      });
+  }, [onDraft, load]);
   if (checking && cat)
     return (
-      <section>
-        <Bar
-          right={
-            <>
-              <b>Draft</b>Not on the kiosk yet
-            </>
-          }
-        />
+      <section className="ios i-sys i-check">
+        <Top title="Draft" back={done} backLabel="Back to menu">
+          <span className="i-topnote">Not on the kiosk yet</span>
+        </Top>
         <Check {...p} item={checking} cat={cat} back={done} edit={() => setView({ edit: checking.id })} />
       </section>
     );
   const hidden = all.filter((i) => i.hidden);
   return (
     <section>
-      <Bar
-        right={
-          <>
-            <b>Menu</b>On the kiosk now
-          </>
-        }
-      />
-      <div className="h1">Menu</div>
-      <div className="hint">
-        Switch a dish off when it runs out. It comes back on by itself tomorrow morning. Tap a dish to change it or hide
-        it. Hold the dots to move a dish up or down. The kiosk shows changes from the next customer.
-      </div>
-      <div className="addrow">
-        <button className="btn y" onClick={() => setView({ choose: true })} data-testid="open-add">
-          Add or change
-        </button>
-      </div>
-      {err && <div className="err pad">{err}</div>}
-      {(cat?.cats ?? [])
-        .filter((c) => c.id !== TEST_CAT && (c.custom || all.some((i) => i.cat === c.id && !i.hidden)))
-        .map((c) => (
-          <div className={`mcat ${c.hidden ? 'secoff' : ''}`} key={c.id} data-testid={`mcat-${c.id}`}>
-            <div className="hidden-h">
-              <h3>{c.name}</h3>
-              {c.hidden && <span>Section is off the kiosk</span>}
+      <div className="ios menu">
+        <Top title="Menu">
+          <button className="i-pill i-add" onClick={() => setView({ choose: true })} data-testid="open-add">
+            + Add or change
+          </button>
+        </Top>
+        {err && <div className="err pad">{err}</div>}
+        {(cat?.cats ?? [])
+          .filter((c) => c.id !== TEST_CAT && (c.custom || all.some((i) => i.cat === c.id && !i.hidden)))
+          .map((c) => (
+            <div className={`mcat ${c.hidden ? 'secoff' : ''}`} key={c.id} data-testid={`mcat-${c.id}`}>
+              <div className="hidden-h">
+                <h3>{c.name}</h3>
+                {c.hidden && <span>Section is off the kiosk</span>}
+              </div>
+              <div className="i-card i-list">
+                {!all.some((i) => i.cat === c.id && !i.hidden) && (
+                  <button className="emptysec" onClick={() => setView({ add: c.id })} data-testid={`add-to-${c.id}`}>
+                    No dishes yet. Add the first one
+                  </button>
+                )}
+                {all
+                  .filter((i) => i.cat === c.id && !i.hidden)
+                  .map((i) => {
+                    const src = photoFor(i);
+                    return (
+                      <div
+                        className={`mi mv ${i.soldOut ? 'off' : ''} ${i.draft ? 'draft' : ''} ${held === i.id ? 'held' : ''}`}
+                        key={i.id}
+                        data-testid={`mi-${i.id}`}
+                        data-dish={i.name}
+                      >
+                        <span
+                          className="grip"
+                          role="button"
+                          aria-label={`Move ${i.name}`}
+                          onPointerDown={(e) => dragStart(e, i)}
+                          onPointerMove={dragMove}
+                          onPointerUp={dragEnd}
+                          onPointerCancel={dragEnd}
+                          data-testid={`grip-${i.id}`}
+                        >
+                          <i />
+                          <i />
+                          <i />
+                          <i />
+                          <i />
+                          <i />
+                        </span>
+                        <button className="open" onClick={() => setView({ edit: i.id })}>
+                          {src ? <img src={src} alt="" /> : <div className="ph">{placeholderFor(i)}</div>}
+                          <div>
+                            <b>
+                              {i.name}
+                              {i.draft && <span className="tag">Draft</span>}
+                              {i.soldOut && <span className="so">Sold out</span>}
+                            </b>
+                            <span className="p">
+                              ₹{i.price}
+                              {i.left !== undefined && i.left > 0 && (
+                                <span
+                                  className={`left ${i.left <= LOW_STOCK ? 'low' : ''}`}
+                                  data-testid={`left-${i.id}`}
+                                >
+                                  {' '}
+                                  · {i.left} left
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                        </button>
+                        {i.draft ? (
+                          <button className="pub" onClick={() => setView({ check: i.id })} data-testid={`pub-${i.id}`}>
+                            Publish
+                          </button>
+                        ) : (
+                          <button
+                            className={`sw ${i.soldOut ? 'off' : ''}`}
+                            role="switch"
+                            aria-checked={!i.soldOut}
+                            aria-label={`${i.name} on the kiosk`}
+                            onClick={() => toggle(i)}
+                            data-testid={`sw-${i.id}`}
+                          >
+                            <span className="swlbl">{i.soldOut ? 'Off' : 'On'}</span>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
             </div>
-            {!all.some((i) => i.cat === c.id && !i.hidden) && (
-              <button className="emptysec" onClick={() => setView({ add: c.id })} data-testid={`add-to-${c.id}`}>
-                No dishes yet. Add the first one
-              </button>
-            )}
-            {all
-              .filter((i) => i.cat === c.id && !i.hidden)
-              .map((i) => {
+          ))}
+        {hidden.length > 0 && (
+          <div className="mcat" data-testid="mcat-hidden">
+            <div className="hidden-h">
+              <h3>Hidden</h3>
+              <span>Not on the kiosk. Sales history is kept.</span>
+            </div>
+            <div className="i-card i-list">
+              {hidden.map((i) => {
                 const src = photoFor(i);
                 return (
-                  <div
-                    className={`mi mv ${i.soldOut ? 'off' : ''} ${i.draft ? 'draft' : ''} ${held === i.id ? 'held' : ''}`}
-                    key={i.id}
-                    data-testid={`mi-${i.id}`}
-                    data-dish={i.name}
-                  >
-                    <span
-                      className="grip"
-                      role="button"
-                      aria-label={`Move ${i.name}`}
-                      onPointerDown={(e) => dragStart(e, i)}
-                      onPointerMove={dragMove}
-                      onPointerUp={dragEnd}
-                      onPointerCancel={dragEnd}
-                      data-testid={`grip-${i.id}`}
-                    >
-                      <i />
-                      <i />
-                      <i />
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                    <button className="open" onClick={() => setView({ edit: i.id })}>
+                  <div className="mi gone" key={i.id} data-testid={`mi-${i.id}`}>
+                    <div className="open">
                       {src ? <img src={src} alt="" /> : <div className="ph">{placeholderFor(i)}</div>}
                       <div>
-                        <b>
-                          {i.name}
-                          {i.draft && <span className="tag">Draft</span>}
-                          {i.soldOut && <span className="so">Sold out</span>}
-                        </b>
-                        <span className="p">
-                          ₹{i.price}
-                          {i.left !== undefined && i.left > 0 && (
-                            <span className={`left ${i.left <= LOW_STOCK ? 'low' : ''}`} data-testid={`left-${i.id}`}>
-                              {' '}
-                              · {i.left} left
-                            </span>
-                          )}
-                        </span>
+                        <b>{i.name}</b>
+                        <span className="p">₹{i.price}</span>
                       </div>
-                    </button>
-                    {i.draft ? (
-                      <button className="pub" onClick={() => setView({ check: i.id })} data-testid={`pub-${i.id}`}>
-                        Publish
-                      </button>
-                    ) : (
-                      <button
-                        className={`sw ${i.soldOut ? 'off' : ''}`}
-                        role="switch"
-                        aria-checked={!i.soldOut}
-                        aria-label={`${i.name} on the kiosk`}
-                        onClick={() => toggle(i)}
-                        data-testid={`sw-${i.id}`}
-                      >
-                        <span className="swlbl">{i.soldOut ? 'Off' : 'On'}</span>
+                    </div>
+                    {i.custom && (
+                      <button className="link rm" onClick={() => del(i)} data-testid={`delete-${i.id}`}>
+                        {sureDel === i.id ? 'Yes, delete for good' : 'Delete'}
                       </button>
                     )}
+                    <button className="back" onClick={() => show(i)} data-testid={`show-${i.id}`}>
+                      Bring back
+                    </button>
                   </div>
                 );
               })}
+            </div>
           </div>
-        ))}
-      {hidden.length > 0 && (
-        <div className="mcat" data-testid="mcat-hidden">
-          <div className="hidden-h">
-            <h3>Hidden</h3>
-            <span>Not on the kiosk. Sales history is kept.</span>
-          </div>
-          {hidden.map((i) => {
-            const src = photoFor(i);
-            return (
-              <div className="mi gone" key={i.id} data-testid={`mi-${i.id}`}>
-                <div className="open">
-                  {src ? <img src={src} alt="" /> : <div className="ph">{placeholderFor(i)}</div>}
-                  <div>
-                    <b>{i.name}</b>
-                    <span className="p">₹{i.price}</span>
-                  </div>
-                </div>
-                {i.custom && (
-                  <button className="link rm" onClick={() => del(i)} data-testid={`delete-${i.id}`}>
-                    {sureDel === i.id ? 'Yes, delete for good' : 'Delete'}
-                  </button>
-                )}
-                <button className="back" onClick={() => show(i)} data-testid={`show-${i.id}`}>
-                  Bring back
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
-      <button className="histlink" onClick={p.openHistory} data-testid="open-history">
-        Change history →
-      </button>
+        )}
+        <p className="i-foot">
+          Switch a dish off when it runs out; it comes back on by itself tomorrow morning. Tap a dish to change it or
+          hide it. Hold the dots to move a dish up or down. The kiosk shows changes from the next customer.
+        </p>
+        <button className="histlink" onClick={p.openHistory} data-testid="open-history">
+          Change history
+          <Chevron />
+        </button>
+      </div>
       {view && 'choose' in view && (
         <>
           <div className="scrim" onClick={() => setView(null)} />
-          <div className="sheet" data-testid="add-sheet">
-            <div className="grab" />
+          <div className="sheet i-sheet" data-testid="add-sheet">
+            <Grab close={() => setView(null)} />
             <div className="hd">
               <div>
                 <span className="eyebrow">Menu</span>
@@ -408,8 +419,8 @@ function EditSheet(
   return (
     <>
       <div className="scrim" onClick={p.close} />
-      <div className="sheet" data-testid="edit-sheet">
-        <div className="grab" />
+      <div className="sheet i-sheet" data-testid="edit-sheet">
+        <Grab close={p.close} />
         <div className="hd">
           <div>
             <span className="eyebrow">Edit dish</span>

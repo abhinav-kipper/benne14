@@ -43,7 +43,7 @@ export interface Store {
   getOverrides(): Promise<Overrides>; // owner's menu changes; soldOut only for today
   // One menu edit: the dish's fields, any extras' prices and the history lines, saved together.
   saveMenuEdit(edit: MenuEdit): Promise<void>;
-  // How many of a dish are left (null = not counted), migration 0023; before it is run this refuses (503).
+  // How many of a dish are left (null = not counted), migration 0024; before it is run this refuses (503).
   // Saved only if the count is still `seen` (what the owner was looking at): false when a sale or another
   // phone changed it first, so nothing is counted twice. Paying an order takes its counted dishes off by
   // itself (a database trigger; never below 0).
@@ -121,6 +121,13 @@ export interface Store {
   // answers with what is stored, so every server ends up with the same value.
   getKey(name: string): Promise<string | null>;
   setKeyOnce(name: string, value: string): Promise<string>;
+  // A test run (lib/store/testrun.ts, migration 0023): for half an hour the kiosk places test orders.
+  // They are kept apart from the real orders: of everything above, only getOrder, listLive, setStatus
+  // and setGiven know them. Before 0023 is run there is no run, and starting one refuses (503).
+  testRun(): Promise<{ until: string | null; orders: number }>; // until: when it switches itself off (null: no run on); orders: today's test orders
+  testRunOn(): Promise<boolean>; // as the kiosk is told: may be a few seconds old, and "no" if it cannot be read
+  setTestRun(until: string | null): Promise<void>;
+  placeTestOrder(input: PlaceOrderInput): Promise<Order>; // idempotent on input.key; 409 once the run is over
   appliedMigrations(): Promise<string[]>; // names recorded in schema_migrations ([] before 0004 is run)
 }
 

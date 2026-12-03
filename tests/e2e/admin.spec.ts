@@ -431,6 +431,7 @@ test('owner makes a code; a customer uses it and leaves a number; the bill and t
   await request.post(`/api/orders/${o.id}/status`, { data: { to: 'new' }, headers: H });
   await page.goto('/admin');
   await page.getByTestId('tab-offers').click();
+  await page.getByTestId('customers-open').click();
   await expect(page.getByTestId('customer')).toContainText('98765 43210');
   const csv = await (await request.get('/api/admin/customers?format=csv', { headers: H })).text();
   expect(csv).toContain(`91${PHONE}`);
@@ -2188,8 +2189,8 @@ test('reports: the dishes that did not sell open from one line, and a dish that 
   const list = page.getByTestId('not-selling');
   await expect(list).toBeVisible();
   const n = Number((await head.innerText()).match(/^\d+/)![0]);
-  await expect(list.locator('.row')).toHaveCount(n);
-  expect(await list.locator('.row span').allInnerTexts()).not.toContain(sold);
+  await expect(list.locator('.i-row')).toHaveCount(n);
+  expect(await list.locator('.i-row .i-t').allInnerTexts()).not.toContain(sold);
   await head.click();
   await expect(page.getByTestId('not-selling')).toHaveCount(0);
 });
@@ -2258,9 +2259,9 @@ test('today and reports open with the answer in words: the kitchen, the best sel
   const s = await today(request);
 
   await owner(page);
-  await expect(page.getByTestId('say-kitchen')).toContainText(/waiting|tawa|ready|Nothing/);
-  await expect(page.getByTestId('say-dishes')).toContainText(/leads?,/);
-  await expect(page.getByTestId('say-dishes')).toContainText(`${s.dishes[0].qty} sold`);
+  await expect(page.getByTestId('kitchen-now')).toContainText(/Waiting\s*1/);
+  await expect(page.getByTestId('today-dishes')).toContainText(s.dishes[0].name);
+  await expect(page.getByTestId('today-dishes')).toContainText(`${s.dishes[0].qty}sold`);
   await expect(page.getByTestId('say-hours')).toContainText(/^Busiest at |hours equally busy/);
   await expect(page.getByTestId('sysline')).toContainText('Open system');
 

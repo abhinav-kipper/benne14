@@ -8,6 +8,7 @@ import { DishExtras, extrasChanged, rowsOf } from './DishExtras';
 import { PhotoField } from './PhotoField';
 import { StockField } from './Stock';
 import type { Ctx } from './shared';
+import { Grab } from './Grab';
 
 const say = (e: unknown, what: string) => (e instanceof ApiError ? e.message : `${what}: no internet.`);
 
@@ -138,8 +139,8 @@ export function DishSheet(
   return (
     <>
       <div className="scrim" onClick={p.close} />
-      <div className="sheet" data-testid="dish-sheet">
-        <div className="grab" />
+      <div className="sheet i-sheet" data-testid="dish-sheet">
+        <Grab close={p.close} />
         <div className="hd">
           <div>
             <span className="eyebrow">{item ? (live ? 'Edit dish' : 'Draft') : 'New dish'}</span>
@@ -274,12 +275,7 @@ export function Check(p: Ctx & { item: MenuItem; cat: Catalog; back: () => void;
   ];
   return (
     <div data-testid="dish-check">
-      <div className="h1">
-        <button className="hback" onClick={p.back} aria-label="Back to menu">
-          ←
-        </button>
-        {item.name}
-      </div>
+      <h2 className="i-title">{item.name}</h2>
       <div className="kprev">
         <div className="lbl">How customers will see it</div>
         <div className={`kcard ${src ? '' : 'bare'}`}>

@@ -19,6 +19,7 @@ lib/client/                          every browser API call and hook, one file p
 lib/gateway.ts  easebuzz.ts          payments; lib/kioskkey.ts the kiosk's signed key
 lib/system.ts  watch.ts  push.ts     System page rules, the check that runs them, notifications
 lib/tech.ts                          technical page: step timings, grouped errors, the report to paste
+lib/store/testrun.ts                 the owner's test run: test orders kept apart from the real ones (docs/payments.md)
 scripts/                             serve-local.sh, stop-server.sh
 lib/store/memory.ts  supabase/       storage behind one interface (supabase/ has one file per area); both pass tests/support/store-contract.ts
 supabase/migrations/                 SQL, run by hand in Supabase in order; listed in lib/migrations.ts
@@ -30,6 +31,7 @@ Commands: `npm run dev` · `npm run check` (typecheck, lint, format check, unit 
 ## Design source of truth
 
 - **The running app is the design reference.** Of the pre-build HTML screens only `prototype/admin.html` is kept (it matches the owner app as built); the rest are in git history.
+- The owner app's look is `app/admin/ios.css` (Apple's layout and type, Benne 14 for the header, the main figures and the yellow): a screen opts in with the class `ios` on its root, a sheet with `i-sheet`; new owner-app UI uses its `i-` pieces (`Top`, `i-card`, `i-list`, `i-row`, `i-h`, `i-foot`), not new one-off styles. A new sheet starts with `<Grab close={…} />` (pull down to close, Android's Back closes it); a page that opens from another registers with `onBack` (`app/admin/back.ts`).
 - Tokens in `app/globals.css` (light theme). Fonts: Big Shoulders (display, prices; Google renamed it from Big Shoulders Display), Familjen Grotesk (body). Both are self-hosted in `public/fonts` (latin + latin-ext, which carries ₹) and declared in `app/globals.css`: no `next/font/google`, so builds never depend on Google.
 - Yellow (`--benne`) is for fills and buttons; text/outlines in yellow use `--benne-fg`.
 - Avoid generic "AI-looking" UI: no pill-chip clutter for information, no gradients-on-everything, no emoji as icons. Use real objects (tokens, chits, paper slips), short human wording. **English only** (owner's call): no Hindi in the app.

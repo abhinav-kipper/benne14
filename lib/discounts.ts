@@ -44,7 +44,8 @@ export const KIOSK_SWITCHES = ['codes', 'phone', 'cash', 'card', 'stamps'] as co
 export type KioskSwitch = (typeof KIOSK_SWITCHES)[number];
 export type KioskAsks = Pick<KioskSettings, KioskSwitch>;
 // …and the open offer, if a code is one today (lib/offer.ts). Missing in an answer = none.
-export type KioskSays = KioskAsks & { offer?: DiscountRule | null };
+// …and whether a test run is on (lib/store/testrun.ts). Missing = no.
+export type KioskSays = KioskAsks & { offer?: DiscountRule | null; test?: boolean };
 
 // "welcome 10" → "WELCOME10". null when it can't be a code.
 export function cleanCode(v: unknown): string | null {

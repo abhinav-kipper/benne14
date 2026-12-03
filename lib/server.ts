@@ -122,13 +122,18 @@ function ownerOk(req: Request): boolean {
 const pinFailures = new FailureLimiter(30, 10 * 60_000);
 export const clientKey = (req: Request) =>
   req.headers.get('x-forwarded-for')?.split(',')[0].trim() || req.headers.get('x-real-ip') || 'local';
-function pinCheck(req: Request, ok: (r: Request) => boolean): 'ok' | 'bad' | 'locked' {
+function pinCheck(req: Request, ok: (r: Request) => boolean, failures = pinFailures): 'ok' | 'bad' | 'locked' {
   const key = clientKey(req);
-  if (pinFailures.locked(key)) return 'locked';
+  if (failures.locked(key)) return 'locked';
   if (ok(req)) return 'ok';
-  pinFailures.fail(key);
+  failures.fail(key);
   return 'bad';
 }
+// The staff PIN typed at the kiosk's pay step during a test run. Its wrong tries are counted apart:
+// that pad stands where customers can reach it, and fumbling on it must never lock the kitchen's
+// tablet (same Wi-Fi address) out of the real orders.
+const testPinFailures = new FailureLimiter(30, 10 * 60_000);
+export const testPinCheck = (req: Request) => pinCheck(req, staffOk, testPinFailures);
 export const staffCheck = (req: Request) => pinCheck(req, staffOk);
 export const ownerCheck = (req: Request) => pinCheck(req, ownerOk);
 // For a request whose staff PIN was already accepted: is it the owner's? (Not counted as a wrong PIN.)

@@ -6,6 +6,7 @@ import { admin, ApiError } from '@/lib/client';
 import { COST_KINDS, type CostKind, type MonthlyCost } from '@/lib/money';
 import { Bin } from './MoneyAddParts';
 import { inr, type Ctx } from './shared';
+import { Grab } from './Grab';
 
 type Draft = { id?: string; name: string; kind: CostKind; amount: string; varies: boolean };
 // How each group reads, and what a new line in it starts as.
@@ -57,8 +58,8 @@ export function MoneyCosts(
   return (
     <>
       <div className="scrim" onClick={p.close} />
-      <div className="sheet mn-sheet" data-testid="money-costs-sheet">
-        <div className="grab" />
+      <div className="sheet i-sheet mn-sheet" data-testid="money-costs-sheet">
+        <Grab close={p.close} />
         <div className="hd">
           <div>
             <span className="eyebrow">{edit ? `Every month · ${GROUPS[edit.kind].title}` : 'Money'}</span>

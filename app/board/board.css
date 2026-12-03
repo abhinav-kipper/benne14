@@ -722,3 +722,56 @@
   color: var(--benne-fg);
   box-shadow: inset 0 0 0 2.5px var(--benne);
 }
+
+/* A test run's order (owner app → Technical detail): the same ticket, stamped, and a strip along the
+   bottom of the screen while one is on it. */
+.board .tkt .teststamp {
+  position: absolute;
+  z-index: 2;
+  bottom: 16px;
+  right: -14px;
+  padding: 1px 10px 0;
+  border: 3px solid var(--chilli);
+  border-radius: 6px;
+  color: var(--chilli);
+  background: #fff;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 20px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: rotate(-6deg);
+}
+.board .hero .tkt .teststamp {
+  bottom: 28px;
+  right: -40px;
+  border-width: 4px;
+  font-size: 30px;
+}
+.board .testbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  padding: 9px 0 8px;
+  background: #141210;
+  color: #f5c518;
+  text-align: center;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 26px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.board .testbar small {
+  margin-left: 14px;
+  font-family: var(--body);
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #fff;
+  opacity: 0.85;
+}

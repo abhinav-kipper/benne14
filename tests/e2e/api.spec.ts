@@ -365,3 +365,66 @@ test('stock: bad counts get a clear 400, and the owner PIN is needed', async ({ 
   expect((await again.json()).left).toBe(24);
   expect(await (await send({ itemId: 'filter-coffee', seen: 24, stock: null })).json()).toEqual({ left: null });
 });
+
+test('the test run’s two doors refuse bad requests, and nothing is placed while no run is on', async ({ request }) => {
+  const ip = { 'x-forwarded-for': '10.7.7.7' };
+  const staffed = { 'x-staff-pin': PIN, ...ip };
+  const good = { key: key(), type: 'dine_in', name: null, lines: [line()] };
+  // the checkout: the staff PIN first, then a well-formed cart, then a run that is on
+  expect((await request.post('/api/test-orders', { data: good, headers: ip })).status()).toBe(403);
+  // wrong PINs on that pad (it stands where customers can reach it) are counted apart: thirty of
+  // them lock the pad, and the kitchen's own PIN from the same address works as ever
+  const fumble = { 'x-forwarded-for': '10.7.7.9' };
+  for (let i = 0; i < 30; i++)
+    expect(
+      (await request.post('/api/test-orders', { data: good, headers: { 'x-staff-pin': '0000', ...fumble } })).status(),
+    ).toBe(403);
+  expect(
+    (await request.post('/api/test-orders', { data: good, headers: { 'x-staff-pin': PIN, ...fumble } })).status(),
+  ).toBe(429);
+  expect((await request.post('/api/staff', { headers: { 'x-staff-pin': PIN, ...fumble } })).status()).toBe(200);
+  for (const bad of [
+    { ...good, key: 'short' },
+    { ...good, type: 'picnic' },
+    { ...good, lines: 'dosa' },
+    { ...good, lines: Array(41).fill(line()) },
+    { ...good, code: '!!' },
+    { ...good, expectTotal: 1.5 },
+  ])
+    expect(
+      (await request.post('/api/test-orders', { data: bad, headers: staffed })).status(),
+      JSON.stringify(bad).slice(0, 60),
+    ).toBe(400);
+  expect(
+    (
+      await request.post('/api/test-orders', {
+        data: '{bad',
+        headers: { ...staffed, 'Content-Type': 'application/json' },
+      })
+    ).status(),
+  ).toBe(400);
+  const refused = await request.post('/api/test-orders', { data: good, headers: staffed });
+  expect(refused.status()).toBe(409);
+  expect((await refused.json()).error).toContain('test run has ended');
+  // the owner's switch: a PIN to read it, on or off said plainly, and the staff PIN to start
+  expect((await request.get('/api/admin/testrun', { headers: ip })).status()).toBe(401);
+  expect(await (await request.get('/api/admin/testrun', { headers: staffed })).json()).toEqual({
+    until: null,
+    orders: 0,
+  });
+  for (const bad of [{}, { on: 'yes' }, { on: 1 }])
+    expect((await request.post('/api/admin/testrun', { data: bad, headers: staffed })).status()).toBe(400);
+  for (const pin of ['0000', '', 2468, null])
+    expect((await request.post('/api/admin/testrun', { data: { on: true, pin }, headers: staffed })).status()).toBe(
+      403,
+    );
+  // ten tries from one address, then it waits
+  const tries = { 'x-staff-pin': PIN, 'x-forwarded-for': '10.7.7.8' };
+  for (let i = 0; i < 10; i++)
+    await request.post('/api/admin/testrun', { data: { on: true, pin: '0000' }, headers: tries });
+  expect((await request.post('/api/admin/testrun', { data: { on: true, pin: PIN }, headers: tries })).status()).toBe(
+    429,
+  );
+  expect((await (await request.get('/api/kiosk')).json()).test).toBe(false); // none of it started a run
+  await request.post('/api/admin/testrun', { data: { on: false }, headers: staffed }); // and none is left on, whatever happened above
+});

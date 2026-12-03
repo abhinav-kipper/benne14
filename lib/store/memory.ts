@@ -23,11 +23,13 @@ import {
   invoiceNumber,
   unticked,
   waitedMs,
+  isTestId,
 } from '../orders';
 import { DEFAULT_SETTINGS, type Customer, type DiscountCode, type KioskSettings } from '../discounts';
 import { optionKey, type CustomItem, type ExtrasLayout, type Overrides, type SectionsLayout } from '../menu';
 import type { LayoutPatch, MenuEdit } from './index';
 import { StoreError } from './error';
+import { memoryTestBackend, TestOrders } from './testrun';
 import { MemoryMoney } from './memory-money';
 import { MIGRATIONS } from '../migrations';
 import type { DbStats } from '../tech';
@@ -37,7 +39,7 @@ interface ItemRow {
   desc: string | null;
   price: number | null;
   soldOutOn: string | null;
-  stock?: number | null; // counted dishes only (migration 0023)
+  stock?: number | null; // counted dishes only (migration 0024)
 }
 
 export { StoreError } from './error';
@@ -127,15 +129,22 @@ export class MemoryStore extends MemoryMoney {
     return hit;
   }
 
+  // A test run's orders, kept apart (lib/store/testrun.ts).
+  private tests = new TestOrders(memoryTestBackend());
+  testRun = () => this.tests.run();
+  testRunOn = () => this.tests.on();
+  setTestRun = (until: string | null) => this.tests.setRun(until);
+  placeTestOrder = (input: PlaceOrderInput) => this.tests.place(input);
+
   async getOrder(id: string) {
-    return this.orders.get(id) ?? null;
+    return this.orders.get(id) ?? (await this.tests.get(id));
   }
 
   async listLive() {
     const since = Date.now() - LIVE_HOURS * 3600_000;
     const recent = Date.now() - HANDED_MIN * 60_000;
     const openQr = Date.now() - UPI_OPEN_MIN * 60_000;
-    return [...this.orders.values()]
+    return [...this.orders.values(), ...(await this.tests.live())]
       .filter(
         (o) =>
           (LIVE.includes(o.status) && Date.parse(o.createdAt) > since) ||
@@ -164,6 +173,8 @@ export class MemoryStore extends MemoryMoney {
   }
 
   async setStatus(id: string, to: OrderStatus, from?: OrderStatus) {
+    const test = isTestId(id) ? await this.tests.setStatus(id, to, from) : null;
+    if (test) return test;
     const o = this.orders.get(id);
     if (!o) throw new StoreError('Order not found', 404);
     if (o.status === to) return o;
@@ -186,6 +197,8 @@ export class MemoryStore extends MemoryMoney {
   }
 
   async setGiven(id: string, line: number, count: number, from?: number) {
+    const test = isTestId(id) ? await this.tests.setGiven(id, line, count, from) : null;
+    if (test) return test;
     const o = this.orders.get(id);
     if (!o) throw new StoreError('Order not found', 404);
     const bad = tickProblem(o, line, count);

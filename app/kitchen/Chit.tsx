@@ -31,7 +31,7 @@ export function Chit({
   const age = m >= LATE_MIN ? 'late' : m >= WARN_MIN ? 'warn' : '';
   return (
     <div
-      className={`chit ${o.status} ${age} ${fresh ? 'fresh' : ''} ${o.status === 'new' && m >= UNSTARTED_MIN ? 'waiting' : ''}`}
+      className={`chit ${o.status} ${age} ${fresh ? 'fresh' : ''} ${o.status === 'new' && m >= UNSTARTED_MIN ? 'waiting' : ''} ${o.test ? 'test' : ''}`}
       data-testid={`chit-${o.token}`}
     >
       <span className="clip" />
@@ -50,6 +50,12 @@ export function Chit({
         {o.type === 'dine_in' ? <Dine /> : <Bag />}
         {o.type === 'dine_in' ? 'Dine in' : 'Takeaway'}
       </div>
+      {/* a test run's order (owner app → Technical detail): the same chit, stamped */}
+      {o.test && (
+        <div className="teststamp" data-testid={`test-${o.token}`}>
+          Test
+        </div>
+      )}
       {o.customerName && <div className="who">{o.customerName}</div>}
       <div className="perf" />
       <div className="items">

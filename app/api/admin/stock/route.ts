@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 // counting), { itemId, seen, add: number } changes it by that many (a delivery, or a can more or less).
 // `seen` is the count the owner was looking at: if it has changed since (a sale, or a retry of a
 // change that did save), 409 and nothing is saved, so a can is never counted twice.
-// Paid orders take their counted dishes off by themselves (migration 0023).
+// Paid orders take their counted dishes off by themselves (migration 0024).
 export async function POST(req: Request) {
   const denied = adminDenied(req);
   if (denied) return denied;

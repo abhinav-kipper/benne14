@@ -7,7 +7,6 @@ import { addDays, istDay } from '@/lib/orders';
 import { dishLine, hoursLine, notSelling, payLine, takingsLine } from '@/lib/reports';
 import { Fold } from './Fold';
 import {
-  Bar,
   Days,
   DishRow,
   Hours,
@@ -18,6 +17,9 @@ import {
   hourLabel,
   inr,
   inr2,
+  openPicker,
+  tied,
+  Top,
   useReport,
   type Ctx,
 } from './shared';
@@ -88,73 +90,75 @@ export function Reports(p: Ctx) {
   const line = s && takingsLine(s, y, span, before);
   const charted = days > 1 && days <= 31;
   return (
-    <section className="screen-reports">
-      <div className="board">
-        <Bar right="Reports" />
-        <div className="range">
-          {(['day', 'week', 'month', 'custom'] as const).map((k) => (
-            <button
-              key={k}
-              className={kind === k ? 'on' : ''}
-              onClick={() => {
-                setKind(k);
-                setAnchor(today);
-              }}
-              data-testid={`range-${k}`}
-            >
-              {k[0].toUpperCase() + k.slice(1)}
-            </button>
-          ))}
+    <section className="ios i-reports">
+      <Top title="Reports" />
+      <div className="i-seg i-periods">
+        {(['day', 'week', 'month', 'custom'] as const).map((k) => (
+          <button
+            key={k}
+            className={kind === k ? 'on' : ''}
+            onClick={() => {
+              setKind(k);
+              setAnchor(today);
+            }}
+            data-testid={`range-${k}`}
+          >
+            {k[0].toUpperCase() + k.slice(1)}
+          </button>
+        ))}
+      </div>
+      {kind === 'custom' ? (
+        <div className="i-card i-custom">
+          <input
+            type="date"
+            value={custom.from}
+            max={custom.to}
+            onChange={(e) => e.target.value && setCustom({ ...custom, from: e.target.value })}
+            aria-label="From"
+          />
+          <span>to</span>
+          <input
+            type="date"
+            value={custom.to}
+            min={custom.from}
+            onChange={(e) => e.target.value && setCustom({ ...custom, to: e.target.value })}
+            aria-label="To"
+          />
         </div>
-        {kind === 'custom' ? (
-          <div className="custom">
+      ) : (
+        <div className="i-card i-period">
+          <button onClick={() => setAnchor(stepAnchor(kind, anchor, -1))} aria-label="Earlier">
+            <Chevron left />
+          </button>
+          {/* the date is a calendar too: the phone's own date picker lies over it, unseen */}
+          <label className="ondate">
+            <span data-testid="period">{label}</span>
+            <small>Tap to pick a date</small>
             <input
               type="date"
-              value={custom.from}
-              max={custom.to}
-              onChange={(e) => e.target.value && setCustom({ ...custom, from: e.target.value })}
-              aria-label="From"
+              value={anchor}
+              max={today}
+              onChange={(e) => e.target.value && e.target.value <= today && setAnchor(e.target.value)}
+              onClick={openPicker}
+              aria-label="Pick a date"
+              data-testid="pick-date"
             />
-            <span>to</span>
-            <input
-              type="date"
-              value={custom.to}
-              min={custom.from}
-              onChange={(e) => e.target.value && setCustom({ ...custom, to: e.target.value })}
-              aria-label="To"
-            />
-          </div>
-        ) : (
-          <div className="period">
-            <button onClick={() => setAnchor(stepAnchor(kind, anchor, -1))} aria-label="Earlier">
-              <Chevron left />
-            </button>
-            {/* the date is a calendar too: the phone's own date picker lies over it, unseen */}
-            <label className="ondate">
-              <span data-testid="period">{label}</span>
-              <small>Tap to pick a date</small>
-              <input
-                type="date"
-                value={anchor}
-                max={today}
-                onChange={(e) => e.target.value && e.target.value <= today && setAnchor(e.target.value)}
-                aria-label="Pick a date"
-                data-testid="pick-date"
-              />
-            </label>
-            <button onClick={() => setAnchor(stepAnchor(kind, anchor, 1))} disabled={to >= today} aria-label="Later">
-              <Chevron />
-            </button>
-          </div>
-        )}
-        {err && <div className="err pad">{err}</div>}
-        {!s && !err && <div className="none pad">Loading…</div>}
-        {s && line && (
-          <div className="hero">
-            <div className="n" data-testid="report-takings">
+          </label>
+          <button onClick={() => setAnchor(stepAnchor(kind, anchor, 1))} disabled={to >= today} aria-label="Later">
+            <Chevron />
+          </button>
+        </div>
+      )}
+      {err && <p className="i-foot i-bad">{err}</p>}
+      {!s && !err && <p className="i-foot">Loading…</p>}
+      {s && line && (
+        <div className="i-card i-hero i-board">
+          <div className="i-in">
+            <div className="i-lbl">Takings</div>
+            <div className="i-big" data-testid="report-takings">
               {inr(s.takings)}
             </div>
-            <p data-testid="report-line">
+            <p className="i-line" data-testid="report-line">
               {line.lead}
               {line.orders && <b>{line.orders}</b>}
               {line.orders && '. '}
@@ -171,32 +175,30 @@ export function Reports(p: Ctx) {
                 </>
               )}
             </p>
+            {charted && (
+              <div className="days">
+                <Days s={s} />
+              </div>
+            )}
           </div>
-        )}
-        {s && charted && (
-          <div className="days">
-            <Days s={s} />
-          </div>
-        )}
-      </div>
+          {y && (
+            <div className="i-three">
+              <div>
+                <b>{inr(s.avgBill)}</b>average bill
+              </div>
+              <div>
+                <b>{s.orders > 0 ? `${Math.round((s.types.dine_in.orders / s.orders) * 100)}%` : '–'}</b>ate in
+              </div>
+              <div>
+                <b>{inr(s.refunds.amount)}</b>
+                refunded{s.refunds.count > 0 && ` · ${s.refunds.count} ${s.refunds.count === 1 ? 'order' : 'orders'}`}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       {s && y && (
         <>
-          <div className="figs">
-            <div>
-              <b>{inr(s.avgBill)}</b>
-              <span>average bill</span>
-            </div>
-            <div>
-              <b>{s.orders > 0 ? `${Math.round((s.types.dine_in.orders / s.orders) * 100)}%` : '–'}</b>
-              <span>ate in</span>
-            </div>
-            <div>
-              <b>{inr(s.refunds.amount)}</b>
-              <span>
-                refunded{s.refunds.count > 0 && ` · ${s.refunds.count} ${s.refunds.count === 1 ? 'order' : 'orders'}`}
-              </span>
-            </div>
-          </div>
           <Fold id="pay" title="How people paid">
             <Say h={payLine(s.split)} id="say-pay" />
             <Split s={s} />
@@ -206,30 +208,30 @@ export function Reports(p: Ctx) {
             {s.dishes.length === 0 ? (
               <div className="none">No orders in this period.</div>
             ) : (
-              <div className="dishes" data-testid="dishes">
+              <div className={`dishes i-dishes ${tied(s.dishes) ? 'tied' : ''}`} data-testid="dishes">
                 {(allDishes ? s.dishes : s.dishes.slice(0, 5)).map((d) => (
                   <DishRow key={d.itemId} d={d} max={s.dishes[0].qty} />
                 ))}
                 {s.extras.qty > 0 && (
-                  <div className="row sub">
-                    <span>Extras</span>
-                    <small>
+                  <div className="i-row">
+                    <span className="i-t">Extras</span>
+                    <span className="i-d">
                       {s.extras.qty} · {inr(s.extras.amount)}
-                    </small>
+                    </span>
                   </div>
                 )}
                 {s.packaging.amount > 0 && (
-                  <div className="row sub" data-testid="report-packaging">
-                    <span>Packaging (takeaway)</span>
-                    <small>
+                  <div className="i-row" data-testid="report-packaging">
+                    <span className="i-t">Packaging (takeaway)</span>
+                    <span className="i-d">
                       {s.packaging.qty} · {inr(s.packaging.amount)}
-                    </small>
+                    </span>
                   </div>
                 )}
               </div>
             )}
             {s.dishes.length > 5 && (
-              <button className="link" onClick={() => setAllDishes(!allDishes)}>
+              <button className="i-row i-new" onClick={() => setAllDishes(!allDishes)}>
                 {allDishes ? 'Top 5 only' : `All ${s.dishes.length} dishes`}
               </button>
             )}
@@ -245,9 +247,9 @@ export function Reports(p: Ctx) {
               >
                 <div data-testid="not-selling">
                   {quiet.map((i) => (
-                    <div className="row" key={i.id}>
-                      <span>{i.name}</span>
-                      <small>{inr(i.price)}</small>
+                    <div className="i-row" key={i.id}>
+                      <span className="i-t">{i.name}</span>
+                      <span className="i-d">{inr(i.price)}</span>
                     </div>
                   ))}
                 </div>
@@ -268,29 +270,29 @@ export function Reports(p: Ctx) {
           </Fold>
           <Fold id="gst" title="GST for the CA" open={false} summary={`${inr2(s.gst.cgst + s.gst.sgst)} tax`}>
             <div className="gst" data-testid="gst">
-              <div className="row">
-                <span>Taxable value</span>
+              <div className="i-row">
+                <span className="i-t">Taxable value</span>
                 <b>{inr2(s.gst.taxable)}</b>
               </div>
-              <div className="row">
-                <span>CGST @ 2.5%</span>
+              <div className="i-row">
+                <span className="i-t">CGST @ 2.5%</span>
                 <b>{inr2(s.gst.cgst)}</b>
               </div>
-              <div className="row">
-                <span>SGST @ 2.5%</span>
+              <div className="i-row">
+                <span className="i-t">SGST @ 2.5%</span>
                 <b>{inr2(s.gst.sgst)}</b>
               </div>
               {s.gst.roundOff !== 0 && (
-                <div className="row">
-                  <span>Round off</span>
+                <div className="i-row">
+                  <span className="i-t">Round off</span>
                   <b>
                     {s.gst.roundOff < 0 ? '−' : '+'}
                     {inr2(Math.abs(s.gst.roundOff))}
                   </b>
                 </div>
               )}
-              <div className="row">
-                <span>Total billed</span>
+              <div className="i-row">
+                <span className="i-t">Total billed</span>
                 <b>{inr2(s.gst.total)}</b>
               </div>
             </div>
@@ -300,6 +302,7 @@ export function Reports(p: Ctx) {
                 ` Discount codes took off ${inr(s.discounts.amount)} on ${s.discounts.count} ${s.discounts.count === 1 ? 'order' : 'orders'} (already left out of these numbers).`}
             </div>
           </Fold>
+          <h2 className="i-h">Downloads</h2>
           <div className="dl">
             {(
               [

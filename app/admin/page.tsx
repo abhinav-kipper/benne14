@@ -1,6 +1,7 @@
 import type { Viewport } from 'next';
 import Admin from './Admin';
 import './admin.css';
+import './ios.css';
 
 // Phone screens may be pinch-zoomed (the kiosk, kitchen and TV stay locked: see app/layout.tsx).
 export const viewport: Viewport = {

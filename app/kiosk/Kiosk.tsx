@@ -35,9 +35,11 @@ import { type Line, type Screen } from './screens/shared';
 import { AtCounter } from './screens/AtCounter';
 import { useStampCard } from './screens/StampAsk';
 import { Upi } from './screens/Upi';
+import { TestBanner, useTestPin } from './TestRun';
 
 const UPI_RETRY_MS = 60_000;
 
+const TEST_RUN_MS = 20_000; // how often an idle or browsing kiosk asks whether a test run is on
 const PAY_WAYS_MS = 4000; // how often the pay screens re-read the owner's Card and Cash switches
 
 export default function Kiosk({ mock = false, testMode = false }: { mock?: boolean; testMode?: boolean }) {
@@ -102,6 +104,17 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
     PAY_WAYS_MS,
     screen === 'pay' || screen === 'upi',
   );
+  // …and now and then on the other screens, so a test run started or ended by the owner shows on a
+  // kiosk that is standing idle (TestRun.tsx). A failed request keeps the last answer.
+  usePoll(
+    async () => {
+      const test = !!(await api.kiosk()).test;
+      // only that one answer is taken here: the order a customer is building stays as they see it
+      setAsks((cur) => (!!cur.test === test ? cur : { ...cur, test }));
+    },
+    TEST_RUN_MS,
+    screen === 'home' || screen === 'menu' || screen === 'cart',
+  );
   // Pick up a new version between customers, never mid-order; in a window between the kitchen's and the TV's.
   useAutoReload(screen === 'home', [20_000, 50_000]);
   useNightlyReload(screen === 'home', 5);
@@ -116,6 +129,8 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
   const [placing, setPlacing] = useState(false);
   const closed = !up && !placing && screen !== 'upi' && screen !== 'counter' && screen !== 'done';
 
+  const testPay = useTestPin(); // a test run's pay step (TestRun.tsx)
+  const closeTestPin = testPay.close;
   const reset = useCallback(() => {
     setScreen('home');
     setType(null);
@@ -130,9 +145,10 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
     setIdle(false);
     setAsking(false);
     setCartNote(null);
+    closeTestPin();
     checkoutKey.current = newKey();
     menuScroll.current = { top: 0, cat: null };
-  }, []);
+  }, [closeTestPin]);
 
   // "Start over": with dishes chosen it asks first, so a slip of the finger can't wipe an order.
   const [asking, setAsking] = useState(false);
@@ -209,7 +225,9 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
 
   return (
     <CatalogProvider value={catalog}>
-      <div className="kiosk">
+      <div className={`kiosk ${asks.test ? 'testing' : ''}`}>
+        {asks.test && <TestBanner />}
+        {testPay.sheet}
         {enrolled === false && (
           <div className="k-setup" data-testid="kiosk-setup">
             <PinGate
@@ -315,8 +333,29 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
             card={asks.card}
             onChoose={async (m: PayMethod) => {
               let o: Order;
+              // A test run: the staff PIN in place of a payment, then straight to the order number.
+              const testPin = asks.test ? await testPay.ask() : null;
               setPlacing(true);
               try {
+                if (testPin !== null) {
+                  o = await api.placeTestOrder(
+                    {
+                      key: checkoutKey.current,
+                      type,
+                      name: name.trim() || null,
+                      lines: lines.map(({ uid: _u, ...l }) => l),
+                      code: deal!.from === 'typed' ? priced.discountCode : null,
+                      expectTotal: priced.total,
+                    },
+                    testPin,
+                  );
+                  serverSeen();
+                  setScratch(false);
+                  setOrderId(o.id);
+                  setPlaced(o);
+                  setScreen('done');
+                  return;
+                }
                 o = await api.placeOrder({
                   key: checkoutKey.current,
                   type,

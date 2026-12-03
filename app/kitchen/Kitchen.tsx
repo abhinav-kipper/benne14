@@ -335,6 +335,12 @@ export default function Kitchen() {
           onUnready={(o) => move(o, 'cooking', false)}
         />
       )}
+      {/* a test run's orders are on the rail (owner app → Technical detail) */}
+      {(orders ?? []).some((o) => o.test) && (
+        <div className="testbar" data-testid="kitchen-testbar">
+          Test run<small>Orders marked T are tests.</small>
+        </div>
+      )}
       {pinChecked && !pin && (
         <PinGate
           title="Kitchen"

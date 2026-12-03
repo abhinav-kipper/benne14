@@ -8,7 +8,10 @@ import * as menu from './menu';
 import * as money from './money';
 import * as offers from './offers';
 import * as orders from './orders';
+import { isTestId } from '../../orders';
+import { TestOrders } from '../testrun';
 import { DB_TIMEOUT_MS, type Db } from './shared';
+import { supabaseTestBackend } from './testrun';
 import * as system from './system';
 
 // (db, ...args) => result  becomes  (...args) => result
@@ -32,9 +35,26 @@ export function supabaseStore(url: string, serviceKey: string, fetchImpl?: typeo
         ((input, init) => fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(DB_TIMEOUT_MS) })),
     },
   });
+  const real = bind(db, orders);
+  // A test run's orders live in tables of their own (testrun.ts). Only these four know them: the
+  // kitchen's and the TV's list gets them added, and an id that says "test" is looked up there first.
+  const tests = new TestOrders(supabaseTestBackend(db));
   return {
     kind: 'supabase',
-    ...bind(db, orders),
+    ...real,
+    getOrder: async (id) => (await tests.get(id)) ?? real.getOrder(id),
+    listLive: async () => {
+      const [live, test] = await Promise.all([real.listLive(), tests.live()]);
+      return test.length ? [...live, ...test].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) : live;
+    },
+    setStatus: async (id, to, from) =>
+      (isTestId(id) ? await tests.setStatus(id, to, from) : null) ?? real.setStatus(id, to, from),
+    setGiven: async (id, line, count, from) =>
+      (isTestId(id) ? await tests.setGiven(id, line, count, from) : null) ?? real.setGiven(id, line, count, from),
+    testRun: () => tests.run(),
+    testRunOn: () => tests.on(),
+    setTestRun: (until) => tests.setRun(until),
+    placeTestOrder: (input) => tests.place(input),
     ...bind(db, menu),
     ...bind(db, events),
     ...bind(db, offers),

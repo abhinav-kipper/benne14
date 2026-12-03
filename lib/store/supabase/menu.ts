@@ -18,7 +18,7 @@ export async function getOverrides(db: Db): Promise<Overrides> {
   };
   // All four reads go out together: this runs on every order and every menu load, so one round
   // trip to the database instead of two is time the customer does not wait.
-  // The stock column comes with migration 0023: until it is run, read the row without it.
+  // The stock column comes with migration 0024: until it is run, read the row without it.
   const readItems = async () => {
     const r = await db.from('menu_overrides').select('item_id,name,description,price,sold_out_on,stock');
     return noColumn(r.error) ? db.from('menu_overrides').select('item_id,name,description,price,sold_out_on') : r;
@@ -152,7 +152,7 @@ export async function setStock(
   event: Omit<AdminEvent, 'at'> | null,
 ) {
   const fail = (error: { code?: string; message: string } | null) => {
-    if (noColumn(error)) throw new StoreError('Counting stock needs a database update (migration 0023)', 503);
+    if (noColumn(error)) throw new StoreError('Counting stock needs a database update (migration 0024)', 503);
     if (error) throw new StoreError(error.message, 500);
   };
   // a dish with no changes yet has no row: make an empty one (not counted) to update

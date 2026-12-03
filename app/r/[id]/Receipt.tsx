@@ -93,13 +93,13 @@ export default function Receipt({ id }: { id: string }) {
       </div>
 
       {/* the stamp card, when the owner has it on (nothing otherwise) */}
-      <Stamps id={id} status={o.status} />
+      {!o.test && <Stamps id={id} status={o.status} />}
 
       <div className="bill" data-testid="bill">
         {/* What a GST tax invoice must carry (CGST Rule 46) and the FSSAI number: docs/tax-invoice.md */}
         <div className="bh">
           <h3 className="disp" data-testid="bill-title">
-            {o.invoiceNo ? 'Tax invoice' : 'Bill'}
+            {o.test ? 'Test order, not a bill' : o.invoiceNo ? 'Tax invoice' : 'Bill'}
           </h3>
           <div>
             {o.invoiceNo ? <b data-testid="bill-invoice">No. {o.invoiceNo}</b> : <b>Order {o.token}</b>}
@@ -190,7 +190,7 @@ export default function Receipt({ id }: { id: string }) {
           )}
         </div>
         <div className="tot">
-          <span>{unpaid ? 'To pay' : <>Paid by {PAY[o.payMethod]}</>}</span>
+          <span>{unpaid ? 'To pay' : o.test ? 'Test order · not paid' : <>Paid by {PAY[o.payMethod]}</>}</span>
           <b data-testid="bill-total">{money(o.total)}</b>
         </div>
         {o.refundedAt && (

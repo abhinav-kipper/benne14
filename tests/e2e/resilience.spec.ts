@@ -835,3 +835,34 @@ test('kitchen: Ready pressed while taps are still on their way makes the order r
   await page.waitForTimeout(1500);
   expect((await (await page.request.get(`/api/orders/${o.id}`)).json()).status).toBe('ready');
 });
+
+test('test run: a test order that cannot reach the server says so, takes nothing, and can be tried again', async ({
+  page,
+}) => {
+  // (the kiosk is told a run is on; this server has none, so nothing here can touch the other tests)
+  await page.route('**/api/kiosk', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), test: true } });
+  });
+  const before = await todayCount(page);
+  await kioskTo(page);
+  await expect(page.getByTestId('test-banner')).toBeVisible();
+  await page.getByTestId('dine-in').click();
+  await page.getByTestId('continue-to-pay').click();
+  await page.route('**/api/test-orders', (route) => route.abort());
+  await page.getByTestId('pay-upi').click();
+  for (const d of PIN) await page.getByTestId('test-pin').getByRole('button', { name: d, exact: true }).click();
+  await expect(page.locator('.k-pay .err')).toContainText('go through');
+  await expect(page.getByTestId('test-pin')).toHaveCount(0);
+  await expect(page.getByTestId('pay-upi')).toBeEnabled();
+  // the server answers again, but its run is over: the kiosk says so instead of placing anything
+  await page.unroute('**/api/test-orders');
+  await page.getByTestId('pay-upi').click();
+  for (const d of PIN) await page.getByTestId('test-pin').getByRole('button', { name: d, exact: true }).click();
+  await expect(page.locator('.k-pay .err')).toContainText('test run has ended');
+  expect(await todayCount(page)).toBe(before);
+  expect(((await (await page.request.get('/api/orders')).json()) as { test?: boolean }[]).some((o) => o.test)).toBe(
+    false,
+  );
+});

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { admin, ApiError } from '@/lib/client';
 import type { DiscountCode } from '@/lib/discounts';
 import type { Ctx } from './shared';
+import { Grab } from './Grab';
 
 export function CodeSheet(p: Ctx & { code: DiscountCode | null; close: () => void; saved: (said?: string) => void }) {
   const c = p.code;
@@ -58,8 +59,8 @@ export function CodeSheet(p: Ctx & { code: DiscountCode | null; close: () => voi
   return (
     <>
       <div className="scrim" onClick={p.close} />
-      <div className="sheet" data-testid="code-sheet">
-        <div className="grab" />
+      <div className="sheet i-sheet" data-testid="code-sheet">
+        <Grab close={p.close} />
         <div className="hd">
           <div>
             <span className="eyebrow">{c ? 'Edit code' : 'New code'}</span>
