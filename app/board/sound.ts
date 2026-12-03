@@ -19,7 +19,7 @@ export const rose = (before: Map<string, number>, now: Map<string, number>) =>
 
 // The ding-dong (owner's pick, 2026-12-03): two bells, the second lower, drawn here so there is
 // nothing to download. A bell is a note with a few higher partials that die away sooner.
-const RING_S = 1.7; // from the ding to where the dong has mostly faded
+const GAP_S = 8; // from one ding-dong to the next: a busy counter is called now and then, not rung at
 function bell(c: AudioContext, f: number, t: number, len: number, vol: number) {
   for (const [m, v] of [
     [1, 1],
@@ -39,17 +39,18 @@ function bell(c: AudioContext, f: number, t: number, len: number, vol: number) {
     o.stop(t + len / Math.sqrt(m) + 0.05);
   }
 }
-// When the next ding-dong may start, in the audio clock's seconds: now, or when the one ringing ends.
-// With one already waiting behind it there is nothing to add (null): plates given a second apart
-// are one piece of news to the room, not a peal.
-export const ringAt = (now: number, busyUntil: number): number | null =>
-  busyUntil - now > RING_S ? null : Math.max(now, busyUntil);
-function dingDong(c: AudioContext, busyUntil: number): number {
-  const at = ringAt(c.currentTime, busyUntil);
-  if (at === null) return busyUntil;
+// When the next ding-dong may start, in the audio clock's seconds, given when the last one started
+// (`last`, null before the first): now, or GAP_S after the last. If the last one has not started yet
+// it is already waiting for its turn and will speak for this news too (null): however fast orders
+// come ready, the room hears one ding-dong every GAP_S at most.
+export const ringAt = (now: number, last: number | null): number | null =>
+  last === null ? now : last > now ? null : Math.max(now, last + GAP_S);
+function dingDong(c: AudioContext, last: number | null): number | null {
+  const at = ringAt(c.currentTime, last);
+  if (at === null) return last;
   bell(c, 659, at + 0.05, 1.6, 0.3);
   bell(c, 523, at + 0.6, 2.0, 0.3);
-  return at + RING_S;
+  return at;
 }
 
 // A browser plays no sound until someone presses a key or taps the page, so the TV asks for one
@@ -85,13 +86,13 @@ export function useBoardSound(orders: Order[] | null): boolean | null {
     };
   }, []);
   const seen = useRef<Map<string, number> | null>(null);
-  const busyUntil = useRef(0);
+  const lastRing = useRef<number | null>(null);
   useEffect(() => {
     if (!orders) return;
     const now = collectable(orders);
     // not on the first load: what was already waiting when the TV started is not news
     if (seen.current && rose(seen.current, now) && audio.current?.state === 'running')
-      busyUntil.current = dingDong(audio.current, busyUntil.current);
+      lastRing.current = dingDong(audio.current, lastRing.current);
     seen.current = now;
   }, [orders]);
   return on;

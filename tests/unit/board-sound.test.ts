@@ -47,10 +47,11 @@ describe('when the TV chimes', () => {
     // the whole order ready always counts for more than any number of plates
     expect(rose(collectable([o('a', 'cooking', [2, 0])]), collectable([o('a', 'ready', [0, 0])]))).toBe(true);
   });
-  it('rings at once, waits its turn behind one that is ringing, and never queues a third', () => {
-    expect(ringAt(10, 0)).toBe(10); // quiet: now
-    expect(ringAt(10, 11.2)).toBe(11.2); // one ringing: straight after it
-    expect(ringAt(10, 12.9)).toBe(null); // one ringing and one waiting: that is enough
-    expect(ringAt(13, 12.9)).toBe(13); // all faded
+  it('rings at once, then at most once every eight seconds, and never queues a second', () => {
+    expect(ringAt(10, null)).toBe(10); // the first: now
+    expect(ringAt(30, 10)).toBe(30); // long quiet: now
+    expect(ringAt(12, 10)).toBe(18); // one rang two seconds ago: this one waits its turn
+    expect(ringAt(13, 18)).toBe(null); // one is already waiting: it speaks for this news too
+    expect(ringAt(18, 18)).toBe(26);
   });
 });
