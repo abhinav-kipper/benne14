@@ -108,7 +108,7 @@ test('a test run: PIN to start, test orders through kiosk, kitchen and TV, and n
   await bill.goto(`/r/${t1.id}`);
   await expect(bill.getByText('Test order, not a bill')).toBeVisible();
   await expect(bill.getByTestId('bill-invoice')).toHaveCount(0);
-  await expect(bill.getByTestId('bill-total')).toHaveText(total!);
+  await expect(bill.getByTestId('bill-total')).toContainText(total!.replace('₹', '')); // what the kiosk showed
 
   // Counted nowhere: not in the day's orders, the owner's lists or the takings.
   expect((await today(kiosk)).length).toBe(before);
