@@ -927,7 +927,7 @@
   --i-ink: #1c1a15;
   --i-ink2: rgba(70, 60, 40, 0.68);
   --i-sep: rgba(70, 55, 25, 0.15);
-  background: #e9e3d6;
+  background: #fffdf9; /* a sheet is lighter than the page it lies on; its fields and cards are the soft fill */
   color: var(--i-ink);
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
   letter-spacing: -0.01em;
@@ -974,7 +974,7 @@
   font-weight: 600;
 }
 .adm .sheet.i-sheet :is(.bill, .timeline, .share, .reason) {
-  background: #f8f4ea;
+  background: var(--i-card);
   border: 0;
   border-radius: 14px;
   margin-top: 14px;
@@ -1043,7 +1043,7 @@
   border: 0;
   font-size: 17px;
   font-weight: 600;
-  background: #f8f4ea;
+  background: var(--i-card);
   color: var(--i-ink);
 }
 .adm .sheet.i-sheet .btn:active {
@@ -2025,8 +2025,8 @@
   --i-switch: #34c759;
   --i-red: #e0392f;
   --i-orange: #ff9f0a;
-  --i-card: #f8f4ea;
-  --i-fill: rgba(120, 100, 60, 0.13);
+  --i-card: #f1ece1;
+  --i-fill: rgba(120, 100, 60, 0.16);
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
   font-size: 17px;
   letter-spacing: -0.01em;
@@ -2464,7 +2464,7 @@
   color: var(--i-tint);
 }
 .adm .sheet.i-sheet .mn-foot {
-  background: #e9e3d6;
+  background: #fffdf9;
   border-top: 0.5px solid var(--i-sep);
 }
 .adm .sheet.i-sheet .mn-foot .btn {
