@@ -121,7 +121,7 @@ jobs:
       - name: Every suite is in a group
         run: |
           have=$(npx playwright test --list --reporter=json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.log([...new Set(j.config.projects.map(p=>p.name))].sort().join(" "))})')
-          want=$(echo "flow test-mode stamps offer robustness admin android iphone gateway instacollect badday day load" | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//')
+          want=$(echo "flow test-mode stamps offer testrun robustness admin android iphone gateway instacollect badday day load" | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//')
           echo "in the config: $have"; echo "in the groups: $want"
           [ "$have" = "$want" ]
         env:
