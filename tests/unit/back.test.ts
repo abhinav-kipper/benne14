@@ -8,9 +8,9 @@ function browser() {
   vi.stubGlobal('window', { addEventListener: (_: string, f: () => void) => heard.push(f) });
   vi.stubGlobal('history', {
     pushState: () => void depth++,
-    back: () =>
+    go: (n: number) =>
       void pending.push(() => {
-        depth--;
+        depth += n;
         heard.forEach((f) => f());
       }),
   });
@@ -76,6 +76,24 @@ describe("Android's Back in the owner app", () => {
     expect(closed).toEqual([]);
     b.pressBack();
     expect(closed).toEqual(['second']);
+  });
+
+  it('two closing in the same moment (Technical left by a tab) step back once, over both', async () => {
+    const b = browser();
+    const { onBack } = await import('@/app/admin/back');
+    const closed: string[] = [];
+    const system = onBack(() => closed.push('system'));
+    const tech = onBack(() => closed.push('tech'));
+    expect(b.depth()).toBe(2);
+    tech();
+    system();
+    b.settle();
+    expect(b.depth()).toBe(0);
+    expect(closed).toEqual([]);
+    // and the next thing opened is closed by the next Back: no press was swallowed
+    onBack(() => closed.push('sheet'));
+    b.pressBack();
+    expect(closed).toEqual(['sheet']);
   });
 
   it('closing after Back already closed it does nothing', async () => {

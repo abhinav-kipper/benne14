@@ -18,8 +18,9 @@ export function Grab({ close }: { close: () => void }) {
   useEffect(() => onBack(() => shut.current()), []);
 
   useEffect(() => {
-    const sheet = el.current?.parentElement;
-    if (!sheet) return;
+    const found = el.current?.parentElement;
+    if (!found) return;
+    const sheet: HTMLElement = found;
     const scrim = sheet.previousElementSibling instanceof HTMLElement ? sheet.previousElementSibling : null;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let from: { x: number; y: number } | null = null;
@@ -35,7 +36,12 @@ export function Grab({ close }: { close: () => void }) {
       if (scrim) scrim.style.opacity = String(Math.max(0, 1 - dy / sheet.offsetHeight));
     };
     const start = (e: TouchEvent) => {
-      if (gone || e.touches.length !== 1) return;
+      if (gone) return;
+      if (e.touches.length !== 1) {
+        if (pulling) end(); // a second finger: let go
+        from = null;
+        return;
+      }
       if (e.target instanceof Element && e.target.closest(OWN_TOUCH)) return;
       from = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       pulling = false;
@@ -53,6 +59,7 @@ export function Grab({ close }: { close: () => void }) {
           return;
         }
         pulling = true;
+        if (e.cancelable) e.preventDefault(); // this very move: the browser decides here whether to scroll
         from = { x: t.clientX, y: t.clientY };
         sheet.style.animation = 'none';
         sheet.style.transition = 'none';
@@ -61,20 +68,23 @@ export function Grab({ close }: { close: () => void }) {
         speed = 0;
         return;
       }
-      e.preventDefault(); // ours now: the page does not scroll or refresh under the finger
+      if (e.cancelable) e.preventDefault(); // ours now: the page does not scroll or refresh under the finger
       const d = Math.max(0, t.clientY - from.y);
       if (e.timeStamp > last.t) speed = (d - last.y) / (e.timeStamp - last.t);
       last = { y: d, t: e.timeStamp };
       place(d);
     };
-    const end = () => {
+    function end() {
       if (!pulling) {
         from = null;
         return;
       }
       from = null;
       pulling = false;
-      const far = y > sheet.offsetHeight * 0.4 || (speed > 0.5 && y > 24);
+      // A sheet with fields to fill in closes on a long pull only: a quick flick there is usually a
+      // scroll that began at the top, and would throw the typing away.
+      const form = !!sheet.querySelector('input, textarea, select');
+      const far = y > sheet.offsetHeight * 0.4 || (!form && speed > 0.5 && y > 24);
       if (scrim) scrim.style.transition = far ? 'opacity 260ms ease-out' : 'opacity 220ms ease-out';
       if (!far) {
         sheet.style.transition = HOME;
@@ -86,10 +96,21 @@ export function Grab({ close }: { close: () => void }) {
       sheet.style.transition = AWAY;
       sheet.style.transform = 'translate(-50%, 100%)';
       if (scrim) scrim.style.opacity = '0';
-      const done = () => shut.current();
-      sheet.addEventListener('transitionend', done, { once: true });
-      setTimeout(done, 320); // if the transition never reports
-    };
+      let closed = false;
+      const done = () => {
+        if (closed) return;
+        closed = true;
+        clearTimeout(late);
+        sheet.removeEventListener('transitionend', slid);
+        shut.current();
+      };
+      // only the sheet's own slide counts: a button inside finishing its press must not close it
+      const slid = (e: TransitionEvent) => {
+        if (e.target === sheet && e.propertyName === 'transform') done();
+      };
+      sheet.addEventListener('transitionend', slid);
+      const late = setTimeout(done, 320); // if the transition never reports
+    }
     sheet.addEventListener('touchstart', start, { passive: true });
     sheet.addEventListener('touchmove', move, { passive: false });
     sheet.addEventListener('touchend', end);

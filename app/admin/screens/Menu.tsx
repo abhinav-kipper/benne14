@@ -128,7 +128,9 @@ export function Menu(p: Ctx & { openHistory: () => void }) {
     load();
   };
   // Android's Back on the Draft page is the menu, like its own back arrow.
-  const onDraft = !!(checking && cat);
+  // (from the moment the Draft page is asked for, not once its dish has loaded: the step is taken
+  // on the owner's tap, or handed over by the sheet that led here)
+  const onDraft = !!view && 'check' in view;
   useEffect(() => {
     if (onDraft)
       return onBack(() => {

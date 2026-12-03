@@ -3,12 +3,15 @@
 // registers here while it is open: Back then closes the top one, and only leaves from a main tab.
 // One browser-history entry stands for each thing that is open.
 const open: (() => void)[] = [];
-let ours = 0; // steps back we took ourselves (something closed by its own button): not the owner's Back
+let ours = 0; // moves back we made ourselves (something closed by its own button): not the owner's Back
 let listening = false;
-// A history step whose owner has just closed. If the next thing opens straight away (one sheet
-// handing over to another, a page to its parent) it takes this step over; otherwise we step back.
-// Stepping back and adding a step in the same moment is not something browsers agree on.
-let spare: ReturnType<typeof setTimeout> | null = null;
+// History steps whose owners have just closed. If the next thing opens straight away (one sheet
+// handing over to another, a page to its parent) it takes a step over; what is left we step back
+// over in one move. A step is only ever added when something opens on the owner's tap: Chrome
+// skips steps a page adds by itself, and stepping back and adding one in the same moment is not
+// something browsers agree on.
+let spare = 0;
+let timer: ReturnType<typeof setTimeout> | null = null;
 
 function onPop() {
   if (ours > 0) {
@@ -26,24 +29,20 @@ export function onBack(close: () => void): () => void {
     listening = true;
   }
   open.push(close);
-  if (spare) {
-    clearTimeout(spare);
-    spare = null;
-  } else history.pushState({ b14: open.length }, '');
+  if (spare > 0) spare--;
+  else history.pushState({ b14: open.length }, '');
   return () => {
     const i = open.lastIndexOf(close);
     if (i < 0) return; // Back closed it: its history entry is already gone
     open.splice(i, 1);
-    if (spare) {
-      // two closed in the same moment: the earlier one's step goes now
-      clearTimeout(spare);
-      ours++;
-      history.back();
-    }
-    spare = setTimeout(() => {
-      spare = null;
-      ours++;
-      history.back();
+    spare++;
+    timer ??= setTimeout(() => {
+      timer = null;
+      if (spare === 0) return;
+      const n = spare;
+      spare = 0;
+      ours++; // one move, however many steps: the browser reports it once
+      history.go(-n);
     }, 0);
   };
 }
