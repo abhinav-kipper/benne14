@@ -127,8 +127,8 @@ export function Offers(p: Ctx) {
                         )}
                         {u && (
                           <small data-testid={`code-used-${c.code}`}>
-                            Used {u.uses} {u.uses === 1 ? 'time' : 'times'} · {inr(u.given)} given away ·{' '}
-                            {inr(u.takings)} in sales
+                            Used {u.uses} {u.uses === 1 ? 'time' : 'times'} · {inr(u.given)} given away · those bills
+                            came to {inr(u.takings)}
                           </small>
                         )}
                       </button>
@@ -198,8 +198,8 @@ export function Offers(p: Ctx) {
                 </div>
                 {st.offer?.before && (
                   <p className="i-foot" data-testid="offer-compare">
-                    Since {st.offer.code} went on the kiosk on {short(st.offer.since)}, the average order is{' '}
-                    {inr(st.offer.after.avgOrder)} ({st.offer.after.orders} orders). Before, it was{' '}
+                    Since the first order with {st.offer.code}, on {short(st.offer.since)}, the average order is{' '}
+                    {inr(st.offer.after.avgOrder)} ({st.offer.after.orders} orders). Before that it was{' '}
                     {inr(st.offer.before.avgOrder)} ({st.offer.before.orders} orders).
                   </p>
                 )}

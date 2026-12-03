@@ -22,7 +22,7 @@ describe("the line about the kiosk's offer", () => {
   it('only counts while either side has under ten orders', () => {
     expect(offerWords(offer)).toEqual({
       text: '2 of 4 orders reached ₹400',
-      accent: 'since OPEN40 went on the kiosk.',
+      accent: 'since the first order with OPEN40.',
     });
     expect(offerWords({ ...offer, before: null }).text).toBe('2 of 4 orders reached ₹400');
   });
@@ -33,7 +33,7 @@ describe("the line about the kiosk's offer", () => {
       before: { orders: 40, reached: 4, avgOrder: 0 },
     };
     expect(offerWords(many)).toEqual({
-      text: '40% of orders reach ₹400 since OPEN40 went on the kiosk.',
+      text: '40% of orders reach ₹400 since the first order with OPEN40.',
       accent: 'Before, 10% did.',
     });
   });
