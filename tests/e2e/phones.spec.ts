@@ -168,11 +168,13 @@ const pull = (page: Page, by: number, ms: number) =>
     async (el, [by, ms]) => {
       const r = el.getBoundingClientRect();
       const x = r.left + r.width / 2;
+      // (a plain event carrying the finger's place: Safari's engine on Linux has no `new Touch()`)
       const at = (type: string, y: number, down = true) => {
-        const t = new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
-        el.dispatchEvent(
-          new TouchEvent(type, { bubbles: true, cancelable: true, touches: down ? [t] : [], changedTouches: [t] }),
-        );
+        const t = { identifier: 1, target: el, clientX: x, clientY: y };
+        const e = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(e, 'touches', { value: down ? [t] : [] });
+        Object.defineProperty(e, 'changedTouches', { value: [t] });
+        el.dispatchEvent(e);
       };
       const y0 = r.top + 30;
       at('touchstart', y0);
