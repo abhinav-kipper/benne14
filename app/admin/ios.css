@@ -1366,3 +1366,289 @@
     transform: translateX(-50%);
   }
 }
+
+/* Reports: the range switch, the period, takings in the hero card, then sections that open and close */
+.adm .ios :where(.i-period button, .fold-b) {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.adm .ios .i-period {
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.adm .ios .i-period > button {
+  width: 48px;
+  min-height: 52px;
+  display: grid;
+  place-items: center;
+  color: var(--i-tint);
+  flex: none;
+}
+.adm .ios .i-period > button svg {
+  width: 20px;
+  height: 20px;
+}
+.adm .ios .i-period > button:disabled {
+  color: var(--i-ink2);
+  opacity: 0.35;
+}
+.adm .ios .i-period .ondate {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  text-align: center;
+  padding: 7px 0;
+}
+.adm .ios .i-period .ondate span {
+  display: block;
+  font-weight: 600;
+}
+.adm .ios .i-period .ondate small {
+  display: block;
+  font-size: 13px;
+  color: var(--i-ink2);
+}
+.adm .ios .i-period .ondate input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.adm .ios .i-custom {
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  color: var(--i-ink2);
+  font-size: 15px;
+}
+.adm .ios .i-custom input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(120, 100, 60, 0.13);
+  color: var(--i-ink);
+  font: inherit;
+  font-size: 15px;
+  padding: 0 8px;
+}
+.adm .ios .i-foot.i-bad {
+  color: var(--i-red);
+}
+.adm .ios .i-line {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--i-ink2);
+}
+.adm .ios .i-line b {
+  color: var(--i-ink);
+  font-weight: 600;
+}
+.adm .ios .i-line .up {
+  color: var(--i-green);
+  font-weight: 600;
+}
+.adm .ios .i-line .down {
+  color: var(--i-red);
+  font-weight: 600;
+}
+/* takings day by day, inside the hero card */
+.adm .ios .i-in .days {
+  margin-top: 18px;
+}
+.adm .ios .days .bars i {
+  background: #e2dac8;
+  border-radius: 4px 4px 0 0;
+}
+.adm .ios .days .bars i.hi {
+  background: var(--benne);
+}
+.adm .ios .days .bars i.on {
+  background: var(--i-ink);
+}
+.adm .ios .days .bars i b {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--i-ink2);
+}
+.adm .ios .days .axis span,
+.adm .ios .days .note {
+  font-size: 12px;
+  color: var(--i-ink2);
+}
+.adm .ios :is(.days, .hours) .hour {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 0.5px solid var(--i-sep);
+}
+.adm .ios :is(.days, .hours) .hour-h {
+  font-size: 15px;
+  margin-bottom: 2px;
+}
+.adm .ios :is(.days, .hours) .hour-h b {
+  font: inherit;
+  font-weight: 600;
+  text-transform: none;
+}
+.adm .ios :is(.days, .hours) .hour-h span {
+  font-weight: 400;
+  color: var(--i-ink2);
+}
+/* a section that opens and closes: a card whose first row is its name */
+.adm .ios .sec {
+  padding: 0;
+  margin-top: 12px;
+}
+.adm .ios .fold:is(.sec, .quiet) {
+  background: #f8f4ea;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.adm .ios .sec.under {
+  margin-top: 12px;
+}
+.adm .ios .fold > :is(.sec-h, .quiet-h) {
+  margin: 0;
+  border: 0;
+}
+.adm .ios .fold :is(h2, h3) {
+  font: inherit;
+  text-transform: none;
+  margin: 0;
+}
+.adm .ios .fold-b {
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.adm .ios .fold-b:active {
+  background: #e4dccb;
+}
+.adm .ios .fold-b span {
+  font-weight: 600;
+  flex: 1;
+  min-width: 0;
+}
+.adm .ios .fold.quiet .fold-b span {
+  font-weight: 400;
+}
+.adm .ios .fold-b small {
+  margin: 0;
+  font: inherit;
+  font-size: 15px;
+  color: var(--i-ink2);
+  white-space: nowrap;
+}
+.adm .ios .fold-b::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  opacity: 0.3;
+  transform: rotate(-45deg);
+  transition: transform 200ms ease;
+  margin-right: 3px;
+}
+.adm .ios .fold.open > div > * > .fold-b::after {
+  transform: rotate(45deg);
+}
+.adm .ios .fold.open > div:last-child {
+  padding-bottom: 14px;
+}
+.adm .ios .fold.open > div:last-child:has(> :is(.i-row, .gst, [data-testid='not-selling']):last-child) {
+  padding-bottom: 0;
+}
+.adm .ios .fold > div:last-child > :is(.say, .split, .hours, .was, .none) {
+  margin-left: 16px;
+  margin-right: 16px;
+}
+.adm .ios .fold .say {
+  font: inherit;
+  font-size: 15px;
+  text-transform: none;
+  letter-spacing: -0.01em;
+  color: var(--i-ink2);
+  margin-top: 0;
+  margin-bottom: 12px;
+}
+.adm .ios .fold .say em {
+  font-style: normal;
+  color: var(--i-ink);
+  font-weight: 600;
+}
+.adm .ios .fold .split {
+  margin-top: 0;
+}
+.adm .ios .fold .was {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--i-ink2);
+  margin-top: 10px;
+}
+.adm .ios .fold .none {
+  font-size: 15px;
+  color: var(--i-ink2);
+  padding: 0;
+}
+.adm .ios .fold .i-dishes .dish:first-child::before,
+.adm .ios .fold :is(.gst, [data-testid='not-selling']) .i-row:first-child::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  border-top: 0.5px solid var(--i-sep);
+}
+.adm .ios .fold .i-dishes .dish:first-child::before {
+  left: 72px;
+}
+.adm .ios .fold .i-dishes .dish + .i-row::before,
+.adm .ios .fold .i-dishes + .i-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  border-top: 0.5px solid var(--i-sep);
+}
+.adm .ios .fold .i-new {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-weight: 500;
+  background: none;
+  border: 0;
+}
+.adm .ios .fold .gst {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+.adm .ios .fold .gst .i-row:last-child {
+  font-weight: 600;
+}
+.adm .ios .fold .gst b {
+  font-weight: inherit;
+}
+.adm .ios .fold .hours {
+  margin-top: 0;
+}
