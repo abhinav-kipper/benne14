@@ -6,6 +6,7 @@ import { admin, ApiError } from '@/lib/client';
 import { COMES_WITH, TEST_CAT, extrasOf, photoFor, placeholderFor, type Catalog, type MenuItem } from '@/lib/menu';
 import { DishExtras, extrasChanged, rowsOf } from './DishExtras';
 import { PhotoField } from './PhotoField';
+import { StockField } from './Stock';
 import type { Ctx } from './shared';
 
 const say = (e: unknown, what: string) => (e instanceof ApiError ? e.message : `${what}: no internet.`);
@@ -76,6 +77,7 @@ export function DishSheet(
     cat: Catalog;
     close: () => void;
     saved: (id: string, live: boolean) => void;
+    changed?: () => void; // the stock changed (saved at once, apart from Save)
   },
 ) {
   const { item, cat } = p;
@@ -181,6 +183,7 @@ export function DishSheet(
             {priceOk ? `customers pay about ₹${n + Math.round(n * 0.05)} with GST` : 'Enter a price'}
           </div>
         </div>
+        {item && <StockField {...p} item={item} changed={p.changed ?? (() => {})} />}
         <div className="field">
           <label htmlFor="dish-desc">Description</label>
           <textarea

@@ -41,6 +41,16 @@ export interface Store {
   getOverrides(): Promise<Overrides>; // owner's menu changes; soldOut only for today
   // One menu edit: the dish's fields, any extras' prices and the history lines, saved together.
   saveMenuEdit(edit: MenuEdit): Promise<void>;
+  // How many of a dish are left (null = not counted), migration 0023; before it is run this refuses (503).
+  // Saved only if the count is still `seen` (what the owner was looking at): false when a sale or another
+  // phone changed it first, so nothing is counted twice. Paying an order takes its counted dishes off by
+  // itself (a database trigger; never below 0).
+  setStock(
+    itemId: string,
+    stock: number | null,
+    seen: number | null,
+    event: Omit<AdminEvent, 'at'> | null,
+  ): Promise<boolean>;
   // The owner's own dishes and the menu's layout (migration 0009). getOverrides() carries them:
   // custom (drafts included), hidden, order. Before 0009 is run there are none and these refuse (503).
   saveDish(d: CustomItem, event: Omit<AdminEvent, 'at'> | null): Promise<void>; // creates or replaces by id

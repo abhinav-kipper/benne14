@@ -51,7 +51,11 @@ export interface MenuItem {
   placeholder?: string; // shown instead of a photo
   groups: string[]; // ModGroup ids
   notes: boolean; // kitchen notes allowed
-  soldOut?: boolean; // set from the owner's dashboard for today only (see Catalog)
+  soldOut?: boolean; // set from the owner's dashboard for today only, or none left in stock (see Catalog)
+  // How many are left, for a dish the owner counts (cans of cold drink); undefined for one he doesn't.
+  // It goes down as orders are paid; at 0 the dish is sold out. A counted dish is sold as it comes:
+  // no packaging charge on takeaway (lib/pricing.ts).
+  left?: number;
   custom?: boolean; // added by the owner from the dashboard (not in this file)
   ownExtras?: boolean; // the owner edited this dish's extras: it offers its own list (see ExtrasLayout.dish)
   comesWith?: string; // the grey line under the description on the kiosk's dish sheet
@@ -255,7 +259,14 @@ export interface ItemOverride {
   desc?: string | null;
   price?: number | null;
   soldOut?: boolean;
+  stock?: number | null; // how many are left, for a dish the owner counts (migration 0023); null = not counted
 }
+// "Only 3 left" on the kiosk, red in the owner app and an alert on the owner's phone, all from this many.
+export const LOW_STOCK = 3;
+export const MAX_STOCK = 9999;
+// How many more of a dish can go in the order, given how many are already in it (Infinity when not counted).
+export const roomFor = (item: Pick<MenuItem, 'left'> | undefined, inOrder: number) =>
+  item?.left === undefined ? Infinity : Math.max(0, item.left - inOrder);
 // A dish the owner added from the dashboard. It lives in the database (menu_dishes), not in this file.
 export interface CustomItem {
   id: string; // "c-" + random letters and digits
@@ -435,6 +446,10 @@ export function mergeCatalog(o: Overrides, all = false): Catalog {
       if (hidden.has(i.id)) it.hidden = true;
       if (x) {
         it.soldOut = !!x.soldOut;
+        if (typeof x.stock === 'number') {
+          it.left = x.stock;
+          if (x.stock <= 0) it.soldOut = true;
+        }
         if (!i.custom) Object.assign(it, { name: x.name || i.name, desc: x.desc || i.desc, price: x.price ?? i.price });
       }
       return { it, at: place.get(i.id) ?? 1e6 + n };

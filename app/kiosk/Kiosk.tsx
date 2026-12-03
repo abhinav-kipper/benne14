@@ -19,6 +19,7 @@ import { cleanPhone, type DiscountRule, type KioskSays } from '@/lib/discounts';
 import { asRule, offerWords, priceWithOffers } from '@/lib/offer';
 import { hasReward, MIN_BILL, withReward } from '@/lib/loyalty';
 import type { Order, OrderType, PayMethod } from '@/lib/orders';
+import { itemById, roomFor } from '@/lib/menu';
 import type { CartLine } from '@/lib/pricing';
 import { useIdleWatch } from './idle';
 import { sameChoices, stillOffered } from './lines';
@@ -173,12 +174,17 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
   // when the order is placed, from the card as it was then.
   const [scratch, setScratch] = useState(false);
 
+  // A counted dish (cans) never goes past what is left: the + buttons stop there, and so does this.
+  const has = (cur: Line[], itemId: string, skip?: string) =>
+    cur.filter((x) => x.itemId === itemId && x.uid !== skip).reduce((a, x) => a + x.qty, 0);
   const addLine = (l: CartLine) =>
     setLines((cur) => {
+      const qty = Math.min(l.qty, roomFor(itemById(l.itemId, catalog), has(cur, l.itemId)));
+      if (qty <= 0) return cur;
       const same = cur.find((x) => sameChoices(x, l));
       return same
-        ? cur.map((x) => (x === same ? { ...x, qty: Math.min(20, x.qty + l.qty) } : x))
-        : [...cur, { ...l, uid: newKey() }];
+        ? cur.map((x) => (x === same ? { ...x, qty: Math.min(20, x.qty + qty) } : x))
+        : [...cur, { ...l, qty, uid: newKey() }];
     });
   // The cart's suggestions add a dish as it comes: every pick-one choice at its default, no extras, no notes.
   // Written out in full so it merges with the same dish added from the sheet without changes.
@@ -193,7 +199,11 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
     setLines((cur) =>
       qty <= 0
         ? cur.filter((l) => l.uid !== uid)
-        : cur.map((l) => (l.uid === uid ? { ...l, qty: Math.min(20, qty) } : l)),
+        : cur.map((l) =>
+            l.uid === uid
+              ? { ...l, qty: Math.min(20, qty, l.qty + roomFor(itemById(l.itemId, catalog), has(cur, l.itemId))) }
+              : l,
+          ),
     );
   const qtyOf = (itemId: string) => lines.filter((l) => l.itemId === itemId).reduce((a, l) => a + l.qty, 0);
 
@@ -398,6 +408,7 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
             itemId={sheet.itemId}
             editing={lines.find((l) => l.uid === sheet.editing)}
             inCart={lines.map((l) => l.itemId)}
+            already={qtyOf(sheet.itemId) - (lines.find((l) => l.uid === sheet.editing)?.qty ?? 0)}
             onClose={() => setSheet(null)}
             onAdd={(l, drinks) => {
               if (sheet.editing)

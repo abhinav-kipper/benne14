@@ -160,7 +160,10 @@ export function priceOrder(
   if (!cart.length) throw new OrderError('Cart is empty');
   const lines = cart.map((l) => {
     const line = priceLine(l, cat);
-    return type === 'takeaway' ? { ...line, pack: packFor(cat.items.find((i) => i.id === line.itemId)!.cat) } : line;
+    if (type !== 'takeaway') return line;
+    const it = cat.items.find((i) => i.id === line.itemId)!;
+    // a counted dish (a can of cold drink) is handed over as it comes: nothing to pack
+    return { ...line, pack: it.left !== undefined ? 0 : packFor(it.cat) };
   });
   const gross = lines.reduce((a, l) => a + l.lineTotal, 0);
   // (an order with a combo or deal in it takes no discount)

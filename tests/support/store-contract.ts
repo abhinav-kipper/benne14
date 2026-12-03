@@ -243,15 +243,58 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       });
       await s.saveMenuEdit({ itemId: 'masala-dosa', patch: { desc: 'Crisp.' }, options: [], events: [] }); // other fields untouched
       let o = await s.getOverrides();
-      expect(o.items['masala-dosa']).toEqual({ name: 'Big Masala Dosa', desc: 'Crisp.', price: 219, soldOut: true });
+      expect(o.items['masala-dosa']).toEqual({
+        name: 'Big Masala Dosa',
+        desc: 'Crisp.',
+        price: 219,
+        soldOut: true,
+        stock: null,
+      });
       expect(o.options).toEqual({ 'dosaExtras:benne': 30 });
       await s.saveMenuEdit({ itemId: 'masala-dosa', patch: { name: null, soldOut: false }, options: [], events: [] }); // null = back to the menu in code
       o = await s.getOverrides();
-      expect(o.items['masala-dosa']).toEqual({ name: null, desc: 'Crisp.', price: 219, soldOut: false });
+      expect(o.items['masala-dosa']).toEqual({ name: null, desc: 'Crisp.', price: 219, soldOut: false, stock: null });
       await s.addEvent({ kind: 'refund', subject: 'Order 7', after: '₹219', note: 'Wrong order' });
       const events = await s.listEvents();
       expect(events.map((e) => e.kind)).toEqual(['refund', 'price']); // newest first
       expect(events[1]).toMatchObject({ subject: 'Big Masala Dosa', before: '₹209', after: '₹219' });
+    });
+
+    it('counts stock down once when an order is paid, never below 0, and keeps the rest of the dish', async () => {
+      await s.saveMenuEdit({ itemId: 'masala-dosa', patch: { price: 219 }, options: [], events: [] });
+      await s.setStock('masala-dosa', 3, null, {
+        kind: 'menu',
+        subject: 'Masala Dosa',
+        before: 'Not counted',
+        after: '3 left',
+      });
+      const left = async () => (await s.getOverrides()).items['masala-dosa']?.stock;
+      expect(await left()).toBe(3);
+      expect((await s.getOverrides()).items['masala-dosa'].price).toBe(219); // only the count changed
+      const cash = await s.placeOrder(input()); // two of them
+      expect(await left()).toBe(3); // placed is not paid
+      await s.setStatus(cash.id, 'new');
+      expect(await left()).toBe(1);
+      await s.setStatus(cash.id, 'cooking');
+      await s.setStatus(cash.id, 'ready');
+      expect(await left()).toBe(1); // later steps take nothing more
+      const upi = await s.placeOrder(input('upi'));
+      await s.confirmPayment(upi.id, { gateway: 'easebuzz', ref: 'S1', bankRef: null });
+      await s.confirmPayment(upi.id, { gateway: 'easebuzz', ref: 'S1', bankRef: null }); // the same payment again
+      expect(await left()).toBe(0); // two wanted, one there: none left, not -1
+      await s.refund(upi.id, 'Wrong order');
+      expect(await left()).toBe(0); // a refund does not put a can back
+      const cancelled = await s.placeOrder(input('upi'));
+      await s.setStatus(cancelled.id, 'cancelled');
+      expect(await left()).toBe(0);
+      expect(await s.setStock('masala-dosa', 5, 3, null)).toBe(false); // the owner saw 3; a sale made it 0
+      expect(await left()).toBe(0); // so nothing was written over the sale
+      expect(await s.setStock('masala-dosa', null, 0, null)).toBe(true);
+      expect(await left()).toBeNull();
+      expect((await s.listEvents())[0]).toMatchObject({ kind: 'menu', before: 'Not counted', after: '3 left' });
+      expect(await s.setStock('plain-dosa', 7, null, null)).toBe(true); // a dish with no row yet
+      expect(await s.setStock('plain-dosa', 9, null, null)).toBe(false); // the same change again: it is 7 now
+      expect((await s.getOverrides()).items['plain-dosa']).toMatchObject({ stock: 7, name: null, price: null });
     });
 
     it("keeps the owner's own dishes, what is hidden and the order of the menu", async () => {

@@ -13,6 +13,11 @@ open from the launch plan: `docs/go-live.md` and `docs/audit.md` section A.
 
 ## Up next
 
+**2026-12-03:**
+
+- **Stock for cold drinks, built, not released** (`feat/drink-stock`; needs migration `0023_stock.sql`). Release after closing. Owner to ask the CA: are sealed cans sold mostly for takeaway 5% restaurant service or 40% goods? Until then cans are priced so the bill lands on the MRP (₹38 → ₹40, ₹119 → ₹125). If the answer is 40%, cans need their own GST line on the bill.
+- **TV voice ("Order 23, ready"), PR 101, parked by the owner** until it has been tested thoroughly that the number said always matches the order that is ready, and the recorded clips are in.
+
 **Where the session of 2026-11-30 stopped (pick up here):**
 
 - **Stamp card, PR 94, green, NOT released.** Release after closing on the owner's word (it reloads the shop's screens); then the owner runs `0019_stamp_card.sql` in Supabase and switches on Offers → Stamp card. The rule: one stamp per number per day on a paid bill of ₹150 or more; the fifth visit adds a Ghee Podi Benne Dosa at ₹0. Owner still to ask the accountant about a ₹0 line on the GST bill (before switching on, not before releasing).
@@ -48,7 +53,7 @@ open from the launch plan: `docs/go-live.md` and `docs/audit.md` section A.
 - Test mode (off unless `TEST_MODE=1`): cash counts as paid, a ₹1 test item shows.
 - Card and cash at the kiosk are the owner's switches (owner app → Offers → On the kiosk), each off by default.
 - Two PINs: `STAFF_PIN` for the kitchen and for setting a tablet up as the kiosk, `OWNER_PIN` (six digits) for the owner app. The owner PIN also works wherever the staff PIN does.
-- Menu = dishes in `lib/menu.ts` + everything the owner changes from the dashboard (own dishes, sections, extras, notes, hidden, order), merged by `mergeCatalog()`. Sold out lasts for the day.
+- Menu = dishes in `lib/menu.ts` + everything the owner changes from the dashboard (own dishes, sections, extras, notes, hidden, order), merged by `mergeCatalog()`. Sold out lasts for the day. A dish can also be counted (cans): its stock goes down as orders are paid, it is sold out at 0 until more is added, the kiosk says "Only 3 left" and stops the + there, it carries no takeaway packaging, and the owner's phone is told at 3 left and at none (`lib/stock.ts`).
 - Screens poll (no Realtime), pause when hidden, and reload themselves after a deploy.
 - Design rule: never flatten an approved design; compare against `main` side by side before pushing visual changes (see `CLAUDE.md`).
 
@@ -71,6 +76,8 @@ open from the launch plan: `docs/go-live.md` and `docs/audit.md` section A.
 - How to run e2e and compare screens in a Claude session: `CLAUDE.md`, last section.
 
 ## Done
+
+- 2026-12-03 — Stock for cold drinks (owner's design, approved): a dish's sheet in the owner app has a Stock box (type the count, one less or more, or "Delivery came" with any number and Add; empty = not counted, as for every dosa). A paid order takes its counted dishes off, in the database with the payment (migration 0023, a trigger; never below 0; a refund does not put a can back). At 0 the dish shows the usual Sold out everywhere and its Off switch opens the count; adding a delivery puts it back on. The kiosk says "Only 3 left" from 3 down and its + buttons stop at what is left; the server refuses an order for more. The owner's Menu list shows "· 22 left" beside the price, red from 3. The owner's phone is told at 3 left and when sold out. A counted dish carries no takeaway packaging. Cold drinks themselves are added by the owner as dishes in a "Cold drinks" section, with photos.
 
 - 2026-12-02 — The kiosk's offer says so when it goes on: the moment an order reaches it, on the menu or in the order, a popup with a stamped coupon says "₹40 off, applied to your dishes", why, and what the order was and is now; it closes on a tap or after 7 s (`app/kiosk/screens/OfferCheer.tsx`). The menu bar then says the offer is on the bill. Customers had not been sure it was applied. A tap-to-apply version was tried and dropped (owner's call): a discount nobody would turn down goes on by itself. Pricing unchanged.
 - 2026-12-02 — Money tab in the owner app (needs migration 0021_money): purchases added as taps (a tile, how much, the rupees, who paid how; several things on one trip saved together), rent, salaries and bills entered once, and the tab works out what the shop kept: takings after GST minus purchases and the monthly costs for those days, where each ₹100 goes, what a day must take to cover its costs, prices that moved, the biggest spends, and a nudge for a day with orders and nothing added (`lib/money.ts`). Owner app only; no AI. Monthly costs use today's amounts for every period. Items (the app's own too) can be renamed or taken off the list (migration 0022_money_items), a saved purchase can be corrected, monthly costs are grouped (staff a person at a time, with a total), and deleting is a red bin in two taps.

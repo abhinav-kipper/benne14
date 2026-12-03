@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { useCatalog } from '@/components/Catalog';
 import { ApiError } from '@/lib/client';
 import { cleanPhone, describeCode, discountFor, type DiscountRule, type KioskAsks } from '@/lib/discounts';
-import { itemById } from '@/lib/menu';
+import { itemById, roomFor } from '@/lib/menu';
 import type { OrderType } from '@/lib/orders';
 import { itemTotal, packagingOf, type PricedLine, type priceOrder } from '@/lib/pricing';
 import { offerWords } from '@/lib/offer';
@@ -151,7 +151,9 @@ export function Cart(p: {
                 <div className="step">
                   <button onClick={() => p.setQty(l.uid, l.qty - 1)}>−</button>
                   <span>{l.qty}</span>
-                  <button onClick={() => p.setQty(l.uid, l.qty + 1)}>+</button>
+                  <button onClick={() => p.setQty(l.uid, l.qty + 1)} disabled={roomFor(it, p.qtyOf(l.itemId)) === 0}>
+                    +
+                  </button>
                 </div>
               </div>
             </div>

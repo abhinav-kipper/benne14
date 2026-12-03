@@ -3,6 +3,7 @@ import { cleanCode, cleanPhone, usable, type DiscountRule } from '@/lib/discount
 import { openOffer, priceWithOffers, ruleOf } from '@/lib/offer';
 import { hasDeal, type CartLine } from '@/lib/pricing';
 import { itemById, mergeCatalog } from '@/lib/menu';
+import { shortOf } from '@/lib/stock';
 import { hasReward, stampsOn } from '@/lib/loyalty';
 import { withEarnedReward } from '@/lib/stamps';
 import { createHash } from 'node:crypto';
@@ -108,6 +109,9 @@ async function place(req: Request) {
       .map((l) => itemById((l as Partial<CartLine> | null)?.itemId ?? '', catalog))
       .find((i) => i?.soldOut);
     if (out) return json({ error: `Sorry, ${out.name} just sold out. Please remove it from your order.` }, 409);
+    // a counted dish (cans): no more than are left (a paid order takes them; lib/stock.ts)
+    const short = shortOf(b.lines as CartLine[], catalog.items);
+    if (short) return json({ error: `Sorry, only ${short.left} ${short.name} left. Please change your order.` }, 409);
     // Cash and card are each taken only while the owner's switch is on (the kiosk hides the tile; this is the lock).
     if (b.payMethod === 'cash' && !settings!.cash)
       return json({ error: 'Cash is not taken here right now. Please pay by UPI.' }, 409);

@@ -3773,3 +3773,69 @@
 .adm .mn-months button:disabled {
   color: var(--cream-3);
 }
+
+/* A dish's stock (Stock.tsx): the count with one less / one more, and a delivery added in one go. */
+.adm .stock .stockrow {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.adm .stock .sbtn {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  background: var(--paper);
+  font-size: 26px;
+  font-weight: 600;
+}
+.adm .stock .sbtn:disabled {
+  opacity: 0.35;
+}
+.adm .stock .stockrow .in {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  text-align: center;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 30px;
+}
+.adm .stock .stockrow .in.low {
+  color: var(--chilli);
+}
+.adm .stock .stockrow .in::placeholder {
+  font-family: var(--body);
+  font-weight: 600;
+  font-size: 16px;
+}
+.adm .stock .stockadd {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+.adm .stock .stockadd span {
+  flex: 1;
+  font-weight: 600;
+  font-size: 15px;
+}
+.adm .stock .stockadd .in {
+  width: 110px;
+  text-align: center;
+}
+.adm .stock .stockadd .btn {
+  padding: 0 20px;
+  height: 50px;
+}
+/* how many are left, beside the price in the menu list */
+.adm .mi .left {
+  font-family: var(--body);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cream-3);
+}
+.adm .mi .left.low {
+  color: var(--chilli);
+}

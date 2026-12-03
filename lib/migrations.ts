@@ -24,4 +24,5 @@ export const MIGRATIONS = [
   '0020_open_offer',
   '0021_money',
   '0022_money_items',
+  '0023_stock',
 ];
