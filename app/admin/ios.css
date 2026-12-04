@@ -855,6 +855,12 @@
 .adm .ios .i-ico.k-people {
   background: #ff375f;
 }
+.adm .ios .i-ico.k-wa-bill {
+  background: #25d366;
+}
+.adm .ios .i-ico.k-wa-review {
+  background: #ffcc00;
+}
 .adm .ios :where(.i-new, .i-cust) {
   font: inherit;
   color: inherit;

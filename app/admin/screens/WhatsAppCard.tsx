@@ -40,7 +40,16 @@ export function WhatsAppCard({ pin }: { pin: string }) {
             ],
           ] as const
         ).map(([k, title, sub]) => (
-          <div className="orow" key={k}>
+          <div className="orow ic" key={k}>
+            <span className={`i-ico k-wa-${k}`}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                {k === 'bill' ? (
+                  <path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" />
+                ) : (
+                  <path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17l-5.4 2.8 1.1-6.1L3.200 9.400l6.100-.8z" />
+                )}
+              </svg>
+            </span>
             <div>
               <b>{title}</b>
               <small>{sub}</small>
