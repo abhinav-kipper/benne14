@@ -23,6 +23,8 @@ Offers are separate: the tick "Send me offers and discounts too" starts unticked
 7. Run migration `0024_whatsapp.sql` in Supabase.
 8. `GET /api/health` shows `whatsapp: keys set`. Then owner app → Offers → WhatsApp → switch the bill on, place a test order with your own number, and switch the review request on.
 
+**Where the owner is (parked 2026-12-04, to pick up at night):** steps 1 and 2 are done. Logged in at developers.facebook.com with a personal Facebook account (not the Instagram account, whose login is broken and is not needed); the app "benne 14" and its business portfolio exist, with the "Connect with customers through WhatsApp" use case. The owner reached the three-step page (Step 1 Try it out, Step 2 Production setup, Step 3 Business verification) and stopped there. Next: Step 2 (add the shop's number, or a spare SIM), then Step 3 (GST certificate or FSSAI licence to hand), then the templates. Easier on a laptop: on the phone the Meta Business Suite app takes over links and asks for Instagram.
+
 ## The templates to submit
 
 Variables are written `{{1}}`, `{{2}}` as Meta wants them. Give Meta the sample values shown.
