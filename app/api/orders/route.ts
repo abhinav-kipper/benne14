@@ -197,7 +197,8 @@ async function place(req: Request) {
       // Typed under "Get offers and discounts" once the box has ever said something else (the bill,
       // or the stamp card's own tick): the yes is written down, because the date alone no longer
       // tells what the box said (lib/whatsapp.ts).
-      else if ((set?.since || settings.stampsSince) && b.bill !== true)
+      // (`offers` comes only from a cart that showed a tick box: such a cart did not say "offers")
+      else if ((set?.since || settings.stampsSince) && b.bill !== true && b.offers === undefined)
         await store.saveConsent(phone, true).catch(() => {});
     }
     // Test mode: treat cash as paid so the whole flow can be tried without the counter step.

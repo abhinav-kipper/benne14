@@ -124,7 +124,7 @@ test('the owner switches the stamp card on; it needs the number box on too', asy
   await post(false);
   // with the card off again the number box says "Get offers and discounts": a number typed there agreed
   const typed = number();
-  expect((await place(request, { phone: typed })).status()).toBe(200);
+  await paidOrder(request, { phone: typed });
   const seen: { phone: string; offers: boolean }[] = await (
     await request.get('/api/admin/customers', { headers: H })
   ).json();
