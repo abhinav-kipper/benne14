@@ -81,6 +81,7 @@ test('kiosk: the number box is for the bill; the bill comes once paid and the re
   const all = (await (await request.get(`${META}/__wa/sent`)).json()) as Sent[];
   const bill = all.find((m) => m.to === `91${phone}`)!;
   const order = await (await request.get(`/api/orders/${id}`)).json();
+  expect(Number(order.token)).toBeGreaterThanOrEqual(10); // this server numbers as the shop does: a day starts at 10
   expect(bill.template.components).toEqual([
     {
       type: 'body',

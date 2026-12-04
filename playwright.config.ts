@@ -7,6 +7,7 @@ const safeEnv = {
   STAFF_PIN: '2468',
   PAYMENTS: 'mock',
   MEMORY_CASH: '1', // tests place orders by cash; the switch itself is tested in admin.spec.ts
+  MEMORY_FIRST_TOKEN: '1', // the specs name orders 1, 2, 3; the shop's day starts at 10 (whatsapp.spec.ts checks that)
   // Blank the Supabase vars so tests never write to the real database, even on a machine that has
   // them set (the specs check /api/health before anything else runs).
   NEXT_PUBLIC_SUPABASE_URL: '',
@@ -200,6 +201,7 @@ export default defineConfig({
         WHATSAPP_PHONE_ID: '1234567890',
         WHATSAPP_API_URL: 'http://localhost:3199/wa',
         MEMORY_WA: '1',
+        MEMORY_FIRST_TOKEN: '', // as in the shop: the day's first order is number 10
         WA_REVIEW_MIN: '0',
         WA_EVERY_MS: '1',
       },

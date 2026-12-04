@@ -6,6 +6,7 @@ import {
   givenOf,
   tickAgainst,
   tickProblem,
+  FIRST_TOKEN,
   formatToken,
   HANDED_MIN,
   isPaid,
@@ -92,7 +93,9 @@ export class MemoryStore extends MemoryMoney {
     const existing = this.byKey.get(input.key);
     if (existing) return this.orders.get(existing)!;
     const day = istDay();
-    const n = (this.counters.get(day) ?? 0) + 1;
+    // MEMORY_FIRST_TOKEN: the browser tests were written when a day started at 1
+    const first = Number(process.env.MEMORY_FIRST_TOKEN) || FIRST_TOKEN;
+    const n = (this.counters.get(day) ?? first - 1) + 1;
     this.counters.set(day, n);
     const now = new Date().toISOString();
     const { discountShort: _short, ...priced } = input.priced;

@@ -22,9 +22,9 @@ describe('memory store', () => {
     const a = await s.placeOrder(input('checkout-aaaa'));
     const again = await s.placeOrder(input('checkout-aaaa'));
     const b = await s.placeOrder(input('checkout-bbbb'));
-    expect(a.token).toBe('1');
+    expect(a.token).toBe('10');
     expect(again.id).toBe(a.id);
-    expect(b.token).toBe('2');
+    expect(b.token).toBe('11');
   });
 
   it('keeps unpaid orders off the cooking rail; they wait on the payment shelf', async () => {
@@ -34,11 +34,14 @@ describe('memory store', () => {
     expect(cash.status).toBe('awaiting_cash');
     const rail = async () =>
       (await s.listLive()).filter((o) => o.status === 'new' || o.status === 'cooking').map((o) => o.token);
-    expect((await s.listLive()).map((o) => `${o.token}:${o.status}`)).toEqual(['1:pending_payment', '2:awaiting_cash']);
+    expect((await s.listLive()).map((o) => `${o.token}:${o.status}`)).toEqual([
+      '10:pending_payment',
+      '11:awaiting_cash',
+    ]);
     expect(await rail()).toEqual([]);
     await s.setStatus(upi.id, 'awaiting_cash'); // customer: "I've paid"
     await s.setStatus(upi.id, 'new'); // counter: soundbox confirmed
-    expect(await rail()).toEqual(['1']);
+    expect(await rail()).toEqual(['10']);
   });
 
   it('drops an abandoned UPI QR from the shelf when cancelled', async () => {
@@ -52,7 +55,7 @@ describe('memory store', () => {
     const b = await s.placeOrder(input('checkout-h2', 'cash'));
     await s.setStatus(a.id, 'cancelled');
     for (const to of ['new', 'cooking', 'ready', 'handed_over'] as const) await s.setStatus(b.id, to);
-    expect((await s.listToday()).map((o) => `${o.token}:${o.status}`)).toEqual(['2:handed_over', '1:cancelled']);
+    expect((await s.listToday()).map((o) => `${o.token}:${o.status}`)).toEqual(['11:handed_over', '10:cancelled']);
   });
 
   it('walks the kitchen flow and refuses impossible moves', async () => {
@@ -84,14 +87,14 @@ describe('memory store', () => {
       expect(await s.listToday()).toHaveLength(2); // still in today's history
     });
 
-    it('after midnight IST: numbers restart at 1, but unfinished orders stay on the kitchen screen', async () => {
+    it('after midnight IST: numbers restart at 10, but unfinished orders stay on the kitchen screen', async () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date('2026-11-13T18:00:00Z')); // 23:30 IST
       const late = await s.placeOrder(input('day-1', 'cash'));
       await s.setStatus(late.id, 'new');
       vi.setSystemTime(new Date('2026-11-13T18:31:00Z')); // 00:01 IST next day
       const early = await s.placeOrder(input('day-2', 'cash'));
-      expect([late.token, early.token]).toEqual(['1', '1']);
+      expect([late.token, early.token]).toEqual(['10', '10']);
       expect((await s.listLive()).map((o) => o.id)).toEqual([late.id, early.id]); // the cook still sees last night's order
       expect((await s.listToday()).map((o) => o.id)).toEqual([early.id]); // history and takings are per day
     });

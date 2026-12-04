@@ -58,13 +58,13 @@ describe('the day turns over at midnight in India', () => {
     // 23:59: an order placed but not paid yet
     vi.setSystemTime(at(`${D1}T23:59:30`));
     const unpaid = await s.placeOrder(input('unpaid'));
-    expect([early.token, across.token, unpaid.token]).toEqual(['1', '2', '3']);
+    expect([early.token, across.token, unpaid.token]).toEqual(['10', '11', '12']);
 
     // 00:05: the new day
     vi.setSystemTime(at(`${D2}T00:05:00`));
     expect(istDay()).toBe(D2);
     const first = await s.placeOrder(input('first'));
-    expect(first.token).toBe('1'); // numbers start again
+    expect(first.token).toBe('10'); // numbers start again
     expect(first.tokenDay).toBe(D2);
     // sold out was for last night only; last night's code has stopped
     expect((await s.getOverrides()).items['plain-dosa'].soldOut).toBe(false);
@@ -99,7 +99,7 @@ describe('the day turns over at midnight in India', () => {
     // 08:00 next morning: nothing from last night is left on the kitchen screen
     vi.setSystemTime(at(`${D2}T08:00:00`));
     const morning = await s.placeOrder(input('morning'));
-    expect(morning.token).toBe('2');
+    expect(morning.token).toBe('11');
     const live = (await s.listLive()).map((o) => o.id);
     expect(live).not.toContain(across.id);
     expect(live).toContain(morning.id);

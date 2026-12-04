@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectable, ringAt, rose } from '@/app/board/sound';
+import { collectable, remember, ringAt, rose } from '@/app/board/sound';
 import type { Order } from '@/lib/orders';
 
 const o = (id: string, status: Order['status'], given: number[]) =>
@@ -32,6 +32,14 @@ describe('when the TV chimes', () => {
     expect(rose(one, one)).toBe(false);
     expect(rose(one, collectable([o('a', 'cooking', [0, 0]), o('b', 'ready', [0, 0])]))).toBe(false);
     expect(rose(one, collectable([o('a', 'cooking', [2, 0]), o('b', 'handed_over', [0, 0])]))).toBe(false);
+  });
+  it('a hand-over taken back is not news: the order was already called', () => {
+    const ready = remember(null, collectable([o('a', 'ready', [2, 1])]));
+    const gone = remember(ready, collectable([o('a', 'handed_over', [2, 1])]));
+    expect(rose(gone, collectable([o('a', 'ready', [2, 1])]))).toBe(false);
+    // an order marked ready by mistake and sent back to the tawa is called again when it really is ready
+    const back = remember(gone, collectable([o('a', 'cooking', [1, 0])]));
+    expect(rose(back, collectable([o('a', 'ready', [2, 1])]))).toBe(true);
   });
   it('every dish ticked and the order then turning ready is one piece of news, not two', () => {
     const ticked = collectable([o('a', 'cooking', [2, 1])]);

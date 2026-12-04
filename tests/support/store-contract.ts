@@ -27,13 +27,13 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       s = await fresh();
     });
 
-    it('places an order once per checkout key, with numbers 1, 2, 3…', async () => {
+    it('places an order once per checkout key, with numbers 10, 11, 12…', async () => {
       const first = input();
       const a = await s.placeOrder(first);
       const again = await s.placeOrder(first);
       const b = await s.placeOrder(input('upi', null));
       expect(again.id).toBe(a.id);
-      expect([a.token, b.token]).toEqual(['1', '2']);
+      expect([a.token, b.token]).toEqual(['10', '11']);
       expect(a).toMatchObject({
         status: 'awaiting_cash',
         customerName: 'Rahul',
@@ -46,11 +46,11 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       expect(await s.getOrder('00000000-0000-0000-0000-000000000000')).toBeNull();
     });
 
-    it('gives 30 orders placed at the same moment the numbers 1 to 30, none skipped or repeated', async () => {
+    it('gives 30 orders placed at the same moment the numbers 10 to 39, none skipped or repeated', async () => {
       const placed = await Promise.all(Array.from({ length: 30 }, () => s.placeOrder(input())));
-      expect(placed.map((o) => +o.token).sort((a, b) => a - b)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
+      expect(placed.map((o) => +o.token).sort((a, b) => a - b)).toEqual(Array.from({ length: 30 }, (_, i) => i + 10));
       expect(new Set(placed.map((o) => o.id)).size).toBe(30);
-      expect((await s.placeOrder(input())).token).toBe('31');
+      expect((await s.placeOrder(input())).token).toBe('40');
     });
 
     it('finds the order behind a kiosk checkout key, with the fingerprint it was placed under', async () => {

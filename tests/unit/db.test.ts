@@ -36,10 +36,10 @@ beforeAll(async () => {
 });
 
 describe('database (supabase/migrations)', () => {
-  it('numbers orders 1, 2, 3… and stores what the app priced', async () => {
+  it('numbers orders 10, 11, 12… and stores what the app priced', async () => {
     const a = await place('db-key-1');
     const b = await place('db-key-2', 'cash');
-    expect([a.token, b.token]).toEqual(['1', '2']);
+    expect([a.token, b.token]).toEqual(['10', '11']);
     expect(Number(a.total)).toBe(JSON.parse(priced).total);
     expect(a.lines).toEqual(JSON.parse(priced).lines);
   });
@@ -75,7 +75,7 @@ describe('database (supabase/migrations)', () => {
   });
 
   it('refuses bad rows (unknown status or payment type)', async () => {
-    await expect(db.query("update orders set status = 'eaten' where token = '1'")).rejects.toThrow();
+    await expect(db.query("update orders set status = 'eaten' where token = '10'")).rejects.toThrow();
     await expect(
       db.query("select place_order('db-bad', 'takeaway', '', 'bitcoin', $1::jsonb)", [priced]),
     ).rejects.toThrow();
