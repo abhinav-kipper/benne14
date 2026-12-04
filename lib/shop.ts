@@ -6,9 +6,10 @@ export const SHOP = {
   upiId: 'paytm.s3zpul3@pty',
   // Opening hours (24 h, IST): the shop opens at 1 pm (owner, 2026-12-04); closing is still a guess.
   // They lay out the busy-hours charts (which stretch to cover any order outside them) and say when
-  // a silent screen is worth an alert (lib/watch.ts). A release that reloads the shop's screens goes
-  // out before 1 pm or after closing.
-  hours: { open: 13, close: 23 },
+  // a silent screen is worth an alert (lib/watch.ts): from `watchFrom`, noon, an hour before opening,
+  // when the screens are switched on and set up (owner, 2026-12-04). A release that reloads the
+  // shop's screens goes out before noon or after closing.
+  hours: { open: 13, close: 23, watchFrom: 12 },
 
   // What the law asks a food business to print on every bill (docs/tax-invoice.md):
   // name, address and GSTIN of the supplier (CGST Rule 46), and the 14-digit FSSAI number.
