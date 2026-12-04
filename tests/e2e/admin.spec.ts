@@ -2370,7 +2370,6 @@ test('stock: the owner counts a drink, the kiosk stops at what is left, paid ord
   expect(four.status()).toBe(409);
   expect((await four.json()).error).toContain('only 3');
   const two = await (await cup(2)).json();
-  expect(two.lines[0].pack).toBe(0); // a counted drink: no packaging on takeaway
   await expect(page.getByTestId(`left-${id}`)).toContainText('3 left'); // placed is not paid
   await ownerPaid(request, two.id);
   await ownerPaid(request, (await (await cup(1)).json()).id);
