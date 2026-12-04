@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   agreedToOffers,
+  stampsTickSince,
   stampsAvailable,
   cardFor,
   FRIENDS,
@@ -219,6 +220,21 @@ describe('the free dish as an order line', () => {
   it('follows the owner’s name for the dish, and stays ₹0 whatever its price becomes', () => {
     const cat = mergeCatalog({ items: { [REWARD_ITEM]: { name: 'Podi Special', price: 249 } }, options: {} });
     expect(rewardLine(cat)).toMatchObject({ name: 'Podi Special', unitPrice: 0, lineTotal: 0 });
+  });
+});
+
+describe('stampsTickSince', () => {
+  it('the card held back: the day a trial left behind does not turn customers into "no offers"', () => {
+    const was = process.env.STAMPS_CARD;
+    delete process.env.STAMPS_CARD;
+    expect(stampsTickSince('2026-12-01')).toBeNull();
+    expect(agreedToOffers({ firstOrderAt: '2026-12-03T08:00:00.000Z' }, undefined, stampsTickSince('2026-12-01'))).toBe(
+      true,
+    );
+    process.env.STAMPS_CARD = '1';
+    expect(stampsTickSince('2026-12-01')).toBe('2026-12-01');
+    if (was === undefined) delete process.env.STAMPS_CARD;
+    else process.env.STAMPS_CARD = was;
   });
 });
 
