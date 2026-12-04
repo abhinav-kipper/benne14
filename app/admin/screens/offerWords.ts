@@ -8,7 +8,7 @@ import type { Headline } from '@/lib/reports';
 export function codeWords(c: Pick<DiscountCode, 'kind' | 'value' | 'minOrder' | 'maxDiscount'>): string {
   const off = c.kind === 'percent' ? `${c.value}% off` : `₹${c.value} off`;
   const cap = c.kind === 'percent' && c.maxDiscount ? `, up to ₹${c.maxDiscount}` : '';
-  // the minimum counts dishes before GST: a bill a little over it (GST, packaging) can still be under
+  // the minimum counts dishes before GST: a bill a little over it (GST) can still be under
   const min = c.minOrder ? ` when dishes reach ₹${c.minOrder} before GST` : '';
   return off + cap + min;
 }

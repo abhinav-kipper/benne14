@@ -824,7 +824,7 @@ test('owner adds a dish with a photo, checks it, publishes it; customers can the
     })
   ).json();
   expect(o.lines[0]).toMatchObject({ name: 'Onion Benne Dosa', qty: 2 });
-  expect(o.subtotal).toBe(2 * (179 + 25) + 2 * 15); // a takeaway: an owner-made dish is packed like any other
+  expect(o.subtotal).toBe(2 * (179 + 25)); // a takeaway: nothing is added for packaging
   await kiosk.context().close();
 
   // history has the moment it went on the menu
