@@ -7,4 +7,3 @@ test-results
 package-lock.json
 supabase/migrations
 *.md
-.claude/skills
