@@ -185,18 +185,19 @@ async function place(req: Request) {
     });
     // With the card on, offers on WhatsApp are the customer's own tick. Keeping the answer must never fail the order.
     if (stamps && b.offers === true) await store.saveConsent(phone, true).catch(() => {});
-    // The bill on WhatsApp: queued now, sent once the order is paid (lib/whatsapp.ts), and only when
-    // the kiosk said the number was typed under those words and the owner's switch is on. There too
-    // offers are the customer's own tick. None of it may fail the order.
-    if (phone && settings?.phone && !stamps && waReady()) {
-      const set = await store.getWa().catch(() => null);
-      if (set && b.bill === true && waOnKiosk(set, false).bill) {
-        await store.waQueue(order.id, 'bill', phone).catch(() => {});
-        if (b.offers === true) await store.saveConsent(phone, true).catch(() => {});
+    // With the card off, the number box either says "Get offers and discounts" (the kiosk then sends
+    // no `offers` at all: typing the number is the yes) or shows a tick box (`offers` is the tick).
+    // The yes is written down every time, so the owner's list never has to guess from dates what the
+    // box said that day. None of this may fail the order.
+    if (phone && settings?.phone && !stamps) {
+      if (b.offers === true || (b.bill !== true && b.offers === undefined))
+        await store.saveConsent(phone, true).catch(() => {});
+      // The bill on WhatsApp: queued now, sent once the order is paid (lib/whatsapp.ts), and only when
+      // the kiosk said the number was typed under those words and the owner's switch is on.
+      if (b.bill === true && waReady()) {
+        const set = await store.getWa().catch(() => null);
+        if (set && waOnKiosk(set, false).bill) await store.waQueue(order.id, 'bill', phone).catch(() => {});
       }
-      // Typed under "Get offers and discounts" on a day the box can also say "bill": the yes is
-      // written down, because the date alone no longer tells what the box said (lib/whatsapp.ts).
-      else if (set?.since && b.bill !== true) await store.saveConsent(phone, true).catch(() => {});
     }
     // Test mode: treat cash as paid so the whole flow can be tried without the counter step.
     if (isTestMode() && order.payMethod === 'cash' && order.status === 'awaiting_cash')

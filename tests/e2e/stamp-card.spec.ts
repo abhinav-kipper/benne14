@@ -122,6 +122,13 @@ test('the owner switches the stamp card on; it needs the number box on too', asy
   // switching it off and on again never moves the day cards count from
   const post = (stamps: boolean) => request.post('/api/admin/offers', { data: { settings: { stamps } }, headers: H });
   await post(false);
+  // with the card off again the number box says "Get offers and discounts": a number typed there agreed
+  const typed = number();
+  await paidOrder(request, { phone: typed });
+  const seen: { phone: string; offers: boolean }[] = await (
+    await request.get('/api/admin/customers', { headers: H })
+  ).json();
+  expect(seen.find((c) => c.phone === typed)).toMatchObject({ offers: true });
   expect((await (await post(true)).json()).settings).toMatchObject({ stamps: true, stampsSince: today });
   expect(
     (await request.post('/api/admin/offers', { data: { settings: { stamps: 'yes' } }, headers: H })).status(),

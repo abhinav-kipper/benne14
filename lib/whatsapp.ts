@@ -40,7 +40,9 @@ export const TEMPLATE = {
 
 const env = (k: string) => (process.env[k] ?? '').trim();
 // Are the account's keys set? Without them nothing is queued, sent or shown on the kiosk.
-export const waReady = () => !!env('WHATSAPP_TOKEN') && !!env('WHATSAPP_PHONE_ID');
+// Never on a Vercel preview: previews share the shop's database, and one with keys of its own would
+// take the shop's queued messages and flip the shop's switches.
+export const waReady = () => !!env('WHATSAPP_TOKEN') && !!env('WHATSAPP_PHONE_ID') && env('VERCEL_ENV') !== 'preview';
 const apiBase = () => (env('WHATSAPP_API_URL') || 'https://graph.facebook.com/v21.0').replace(/\/$/, '');
 
 // How long after the food is handed over the review request goes: time to eat it here, longer to

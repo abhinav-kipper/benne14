@@ -22,6 +22,10 @@ export const stampsOn = (s: Pick<KioskSettings, 'stamps' | 'phone'>) => stampsAv
 // switch cannot be set through the API, whatever the database says. To release it: make this return
 // true (and drop the variable from the tests' server in playwright.config.ts). Read on the server only.
 export const stampsAvailable = () => process.env.STAMPS_CARD === '1';
+// The day the card first went on counts only while there is a card. Held back, the kiosk's number box
+// has said "Get offers and discounts" all along, whatever day a trial left in the database: read
+// without this, every customer since that day showed as "No offers, please" (owner, 2026-12-05).
+export const stampsTickSince = (stampsSince: string | null) => (stampsAvailable() ? stampsSince : null);
 
 type CardOrder = Pick<Order, 'id' | 'tokenDay' | 'status' | 'refundedAt' | 'total' | 'lines' | 'createdAt'>;
 export const hasReward = (o: { lines: { reward?: true }[] }) => o.lines.some((l) => l.reward === true);
