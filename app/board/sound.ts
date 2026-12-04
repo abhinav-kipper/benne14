@@ -16,11 +16,13 @@ export function collectable(orders: Order[]): Map<string, number> {
 // Did any order gain something to collect? Taking a tick back, or handing an order over, is not news.
 export const rose = (before: Map<string, number>, now: Map<string, number>) =>
   [...now].some(([id, n]) => n > (before.get(id) ?? 0));
-// What the TV remembers having announced. An order that has left the list (handed over) keeps its
-// count: if the kitchen takes the hand-over back, it returns as ready, and that was already called.
-export function remember(before: Map<string, number> | null, now: Map<string, number>): Map<string, number> {
+// What the TV remembers having announced. An order that is handed over, or gone from the list, keeps
+// its count: if the kitchen takes the hand-over back it returns as ready, and that was already called.
+// An order still being made is counted afresh, so one sent back to the tawa is called again.
+export function remember(before: Map<string, number> | null, orders: Order[]): Map<string, number> {
   const m = new Map(before ?? []);
-  for (const [id, n] of now) m.set(id, n);
+  const now = collectable(orders);
+  for (const o of orders) if (o.status !== 'handed_over') m.set(o.id, now.get(o.id) ?? 0);
   return m;
 }
 
@@ -111,7 +113,7 @@ export function useBoardSound(orders: Order[] | null): boolean | null {
     // not on the first load: what was already waiting when the TV started is not news
     if (seen.current && rose(seen.current, now) && audio.current?.state === 'running')
       lastRing.current = dingDong(audio.current, lastRing.current);
-    seen.current = remember(seen.current, now);
+    seen.current = remember(seen.current, orders);
   }, [orders]);
   return on;
 }

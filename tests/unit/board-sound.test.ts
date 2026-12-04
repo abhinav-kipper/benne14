@@ -34,12 +34,21 @@ describe('when the TV chimes', () => {
     expect(rose(one, collectable([o('a', 'cooking', [2, 0]), o('b', 'handed_over', [0, 0])]))).toBe(false);
   });
   it('a hand-over taken back is not news: the order was already called', () => {
-    const ready = remember(null, collectable([o('a', 'ready', [2, 1])]));
-    const gone = remember(ready, collectable([o('a', 'handed_over', [2, 1])]));
+    const ready = remember(null, [o('a', 'ready', [2, 1])]);
+    const gone = remember(ready, [o('a', 'handed_over', [2, 1])]);
     expect(rose(gone, collectable([o('a', 'ready', [2, 1])]))).toBe(false);
-    // an order marked ready by mistake and sent back to the tawa is called again when it really is ready
-    const back = remember(gone, collectable([o('a', 'cooking', [1, 0])]));
+    // the same once it has left the TV's list altogether
+    expect(rose(remember(gone, []), collectable([o('a', 'ready', [2, 1])]))).toBe(false);
+  });
+  it('marked ready by mistake, sent back with its ticks cleared, is called again when it really is ready', () => {
+    const ready = remember(null, [o('a', 'ready', [2, 1])]);
+    const back = remember(ready, [o('a', 'cooking', [0, 0])]);
     expect(rose(back, collectable([o('a', 'ready', [2, 1])]))).toBe(true);
+  });
+  it('a plate ticked, unticked and ticked again is called again', () => {
+    const one = remember(null, [o('a', 'cooking', [1, 0])]);
+    const none = remember(one, [o('a', 'cooking', [0, 0])]);
+    expect(rose(none, collectable([o('a', 'cooking', [1, 0])]))).toBe(true);
   });
   it('every dish ticked and the order then turning ready is one piece of news, not two', () => {
     const ticked = collectable([o('a', 'cooking', [2, 1])]);
