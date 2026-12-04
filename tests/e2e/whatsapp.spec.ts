@@ -178,7 +178,11 @@ test('WhatsApp refusing a message never touches the order: it is noted as not se
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/admin');
   await page.getByTestId('tab-offers').click();
-  await expect(page.getByTestId('wa-foot')).toContainText('not sent (see System)');
+  await expect(page.getByTestId('wa-foot')).toContainText('not sent');
+  await expect(page.getByTestId('wa-last-error')).toContainText('Template name does not exist');
+  // …as a note, not an alarm: a refused message is not an order failing
+  const sys = await (await request.get('/api/admin/system', { headers: H })).json();
+  expect((sys.problems as { key: string }[]).some((p) => p.key === 'errors')).toBe(false);
 });
 
 test('the owner’s switches: bill off puts the kiosk’s box back to offers; the review request needs the bill', async ({
@@ -218,6 +222,11 @@ test('the owner’s switches: bill off puts the kiosk’s box back to offers; th
   await ownerPaid(request, o.id);
   for (let i = 0; i < 3; i++) await sentTo(request, phone);
   expect(await sentTo(request, phone)).toEqual([]);
+  // a number typed under "Get offers and discounts" has agreed to offers, and that is written down
+  const offers = number();
+  await ownerPaid(request, (await (await place(request, { phone: offers })).json()).id);
+  expect(await customer(request, offers)).toMatchObject({ offers: true });
+  expect(await customer(request, phone)).toMatchObject({ offers: false }); // it said "bill" and ticked nothing
 
   await bill.click();
   await expect(bill).toHaveAttribute('aria-checked', 'true');

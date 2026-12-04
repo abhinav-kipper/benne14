@@ -64,6 +64,7 @@ export function WhatsAppCard({ pin }: { pin: string }) {
               role="switch"
               aria-checked={s[k]}
               aria-label={title}
+              disabled={!wa.ready && !s[k]}
               onClick={() => flip(k)}
               data-testid={`wa-${k}`}
             >
@@ -74,11 +75,16 @@ export function WhatsAppCard({ pin }: { pin: string }) {
       </div>
       <p className="i-foot" data-testid="wa-foot">
         {!wa.ready
-          ? 'Nothing is sent yet: the WhatsApp account’s keys are not set. Until then the kiosk’s number box stays as it is.'
+          ? 'Nothing is sent yet and the switches stay off: the WhatsApp account’s keys are not set. The kiosk’s number box stays as it is.'
           : s.bill
-            ? `Last 24 hours: ${d.bills} ${d.bills === 1 ? 'bill' : 'bills'} and ${d.reviews} review ${d.reviews === 1 ? 'request' : 'requests'} sent${d.failed ? `, ${d.failed} not sent (see System)` : ''}. The kiosk’s number box reads “Get your bill on WhatsApp”.`
+            ? `Last 24 hours: ${d.bills} ${d.bills === 1 ? 'bill' : 'bills'} and ${d.reviews} review ${d.reviews === 1 ? 'request' : 'requests'} sent${d.failed ? `, ${d.failed} not sent` : ''}. The kiosk’s number box reads “Get your bill on WhatsApp”.`
             : 'With the bill off, the kiosk’s number box is for offers, as before.'}
       </p>
+      {wa.ready && d.failed > 0 && d.lastError && (
+        <p className="i-foot" data-testid="wa-last-error">
+          Why the last one was not sent: {d.lastError}
+        </p>
+      )}
       {err && (
         <p className="i-foot why" data-testid="wa-error">
           {err}

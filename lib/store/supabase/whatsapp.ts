@@ -42,13 +42,12 @@ interface MsgRow {
   created_at: string;
 }
 
-export async function waRows(db: Db, sinceIso: string): Promise<WaRow[]> {
+export async function waRows(db: Db, sinceIso: string, status?: WaStatus): Promise<WaRow[]> {
   const out: WaRow[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await db
-      .from('wa_messages')
-      .select('order_id,kind,phone,status,error,created_at')
-      .gte('created_at', sinceIso)
+    let q = db.from('wa_messages').select('order_id,kind,phone,status,error,created_at').gte('created_at', sinceIso);
+    if (status) q = q.eq('status', status);
+    const { data, error } = await q
       .order('created_at')
       .order('order_id')
       .order('kind')
@@ -87,6 +86,8 @@ export async function waMove(
     .eq('status', from)
     .select('order_id');
   if (missing(res.error)) return false;
+  // one review request per number: the database refuses a second one going out (unique index, 0024)
+  if (res.error?.code === '23505') return false;
   if (res.error) throw new StoreError(res.error.message, 500);
   return (res.data as unknown[]).length > 0;
 }
@@ -96,7 +97,7 @@ export async function waReviewed(db: Db, phone: string) {
     .from('wa_messages')
     .select('order_id')
     .eq('kind', 'review')
-    .eq('status', 'sent')
+    .in('status', ['sending', 'sent'])
     .eq('phone', phone)
     .limit(1);
   if (missing(error)) return false;

@@ -8,7 +8,7 @@ What a customer gets after typing their number at the kiosk under "Get your bill
 1. **The bill**, within a few seconds of the order being paid (UPI at once; card or cash when the owner taps Paid).
 2. **One review request**, 30 minutes after hand-over for dine-in and 45 for takeaway. A number gets it once, ever. Never after a refund, and only to someone who was sent their bill.
 
-Nothing is sent: with the keys not set, with the bill switch off, with the stamp card on (its box says other words), for a cancelled or refunded order, for a test order, or more than three hours late. A message WhatsApp refuses is kept as "not sent" with the reason (owner app → System → errors) and is not tried again.
+Nothing is sent: with the keys not set, with the bill switch off, with the stamp card on (its box says other words), for a cancelled or refunded order, for a test order, or more than three hours late. A message WhatsApp refuses is kept as "not sent" with the reason (owner app → Offers → WhatsApp shows the count and the latest reason) and is not tried again. It is logged as a note, never as an error: it must not raise the "orders failing" alarm.
 
 Offers are separate: the tick "Send me offers and discounts too" starts unticked, and only a ticked box puts a number on the offers list (India's DPDP Act and WhatsApp's rules both want a clear yes).
 
@@ -18,7 +18,7 @@ Offers are separate: the tick "Send me offers and discounts too" starts unticked
 2. At developers.facebook.com: create an app, add the WhatsApp product.
 3. Add the shop's WhatsApp number to it. A number in use in the WhatsApp Business app usually has to be removed from the app first; a spare SIM is the safe choice.
 4. Verify the business with Meta.
-5. Create the four templates below (WhatsApp Manager → Message templates), language English, names exactly as written.
+5. Create the four templates below (WhatsApp Manager → Message templates), language plain "English" (code `en`, not English US or UK), names exactly as written.
 6. In Vercel (Production): `WHATSAPP_TOKEN` (a permanent System User token with `whatsapp_business_messaging`) and `WHATSAPP_PHONE_ID` (the number's "Phone number ID", not the phone number). Redeploy. Keys go into Vercel, never the chat.
 7. Run migration `0024_whatsapp.sql` in Supabase.
 8. `GET /api/health` shows `whatsapp: keys set`. Then owner app → Offers → WhatsApp → switch the bill on, place a test order with your own number, and switch the review request on.
@@ -78,6 +78,7 @@ If Meta refuses a bill template for ending on a variable, add a closing line aft
 
 - The kiosk sends `bill: true` with the order only when the number was typed under those words; the server then queues a `wa_messages` row (`queued`).
 - `sweep()` runs after the kitchen's and the TV's polls, at most every 15 seconds per server. It moves a row `queued → sending` in one conditional update before sending, so two servers never send the same message, then `sent` or `failed`.
+- One review request per number is also held by the database (a unique index on the number for requests being sent or sent).
 - A sent bill queues the review row; the sweep sends it once the order is handed over and the wait has passed, unless that number was ever sent one.
 - Replies from customers arrive in the shop's WhatsApp inbox at Meta (Business Suite), not in this app.
 - Tests: `tests/unit/whatsapp.test.ts`, `tests/e2e/whatsapp.spec.ts` (a stand-in for Meta in `tests/support/fake-easebuzz.mjs`).

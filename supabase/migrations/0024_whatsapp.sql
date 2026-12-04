@@ -25,7 +25,9 @@ create table if not exists public.wa_messages (
   primary key (order_id, kind)
 );
 create index if not exists wa_messages_created on public.wa_messages (created_at);
-create index if not exists wa_messages_reviewed on public.wa_messages (phone) where kind = 'review' and status = 'sent';
+-- One review request per number, ever: a second one cannot even start going out.
+create unique index if not exists wa_messages_one_review on public.wa_messages (phone)
+  where kind = 'review' and status in ('sending', 'sent');
 
 alter table public.wa_settings enable row level security;
 alter table public.wa_messages enable row level security;

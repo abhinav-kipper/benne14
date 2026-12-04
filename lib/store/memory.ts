@@ -419,21 +419,27 @@ export class MemoryStore extends MemoryMoney {
     if (!this.waLog.has(k))
       this.waLog.set(k, { orderId, kind, phone, status: 'queued', error: null, at: new Date().toISOString() });
   }
-  async waRows(sinceIso: string) {
+  async waRows(sinceIso: string, status?: WaStatus) {
     return [...this.waLog.values()]
-      .filter((r) => r.at >= sinceIso)
+      .filter((r) => r.at >= sinceIso && (!status || r.status === status))
       .sort((a, b) => a.at.localeCompare(b.at))
       .map((r) => ({ ...r }));
   }
   async waMove(orderId: string, kind: WaKind, from: WaStatus, to: WaStatus, error: string | null) {
     const r = this.waLog.get(`${orderId}/${kind}`);
     if (!r || r.status !== from) return false;
+    // checked and set in one go (nothing is awaited in between), as the database's unique index does
+    const going = (x: WaRow) =>
+      x.kind === 'review' && x.phone === r.phone && (x.status === 'sent' || x.status === 'sending');
+    if (kind === 'review' && to === 'sending' && [...this.waLog.values()].some(going)) return false;
     r.status = to;
     r.error = error;
     return true;
   }
   async waReviewed(phone: string) {
-    return [...this.waLog.values()].some((r) => r.kind === 'review' && r.phone === phone && r.status === 'sent');
+    return [...this.waLog.values()].some(
+      (r) => r.kind === 'review' && r.phone === phone && (r.status === 'sent' || r.status === 'sending'),
+    );
   }
 
   async dbStats(): Promise<DbStats> {

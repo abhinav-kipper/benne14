@@ -399,3 +399,42 @@ test('the test run’s two doors refuse bad requests, and nothing is placed whil
   expect((await (await request.get('/api/kiosk')).json()).test).toBe(false); // none of it started a run
   await request.post('/api/admin/testrun', { data: { on: false }, headers: staffed }); // and none is left on, whatever happened above
 });
+
+test('WhatsApp messages with no account keys (as the shop is until set up): nothing to switch on, nothing queued', async ({
+  request,
+}) => {
+  const owner = { 'x-staff-pin': PIN };
+  expect((await (await request.get('/api/health')).json()).whatsapp).toBe('off: no keys');
+  expect(await (await request.get('/api/kiosk')).json()).toMatchObject({ waBill: false, waReview: false });
+  // the owner's switches: a PIN to read them, true or false only, and no switching on without the keys
+  expect((await request.get('/api/admin/whatsapp')).status()).toBe(401);
+  expect(await (await request.get('/api/admin/whatsapp', { headers: owner })).json()).toMatchObject({
+    settings: { bill: false, review: false, since: null },
+    ready: false,
+  });
+  for (const bad of [{}, { bill: 'yes' }, { review: 1 }])
+    expect((await request.post('/api/admin/whatsapp', { data: bad, headers: owner })).status()).toBe(400);
+  const on = await request.post('/api/admin/whatsapp', { data: { bill: true }, headers: owner });
+  expect(on.status()).toBe(409);
+  expect((await on.json()).error).toContain('keys');
+  expect((await (await request.get('/api/admin/whatsapp', { headers: owner })).json()).settings.since).toBeNull();
+  // an order saying "bill" is an order like any other, and a wrong value is said out loud
+  const order = (bill: unknown) =>
+    request.post('/api/orders', {
+      data: {
+        key: `wa-off-${Date.now()}-${String(bill)}`,
+        type: 'dine_in',
+        name: null,
+        payMethod: 'cash',
+        phone: '9876501234',
+        bill,
+        lines: [{ itemId: 'masala-tea', qty: 1, choices: {}, notes: [] }],
+      },
+    });
+  expect((await order('yes')).status()).toBe(400);
+  expect((await order(true)).ok()).toBe(true);
+  expect((await (await request.get('/api/admin/whatsapp', { headers: owner })).json()).day).toMatchObject({
+    bills: 0,
+    waiting: 0,
+  });
+});

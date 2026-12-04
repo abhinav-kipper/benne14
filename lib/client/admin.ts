@@ -35,7 +35,7 @@ export interface SystemReport {
 export interface WhatsApp {
   settings: { bill: boolean; review: boolean; since: string | null };
   ready: boolean; // are the account's keys set?
-  day: { bills: number; reviews: number; failed: number; waiting: number }; // the last 24 hours
+  day: { bills: number; reviews: number; failed: number; waiting: number; lastError: string | null }; // the last 24 hours
 }
 export interface TestRun {
   until: string | null;

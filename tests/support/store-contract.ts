@@ -554,6 +554,8 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
         [b, 'bill', '9876543210', 'queued', null],
       ]);
       expect(await s.waRows(new Date(Date.now() + 60_000).toISOString())).toEqual([]);
+      expect(await s.waRows(before, 'sent')).toEqual([]);
+      expect(await s.waRows(before, 'queued')).toHaveLength(2);
 
       // only one of two servers moves it out of "queued"
       expect(await s.waMove(a, 'bill', 'queued', 'sending', null)).toBe(true);
@@ -572,6 +574,13 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       await s.waMove(a, 'review', 'sending', 'sent', null);
       expect(await s.waReviewed('9876543210')).toBe(true);
       expect(await s.waReviewed('9123456780')).toBe(false);
+      // a second request for the same number cannot even start going out; another number's can
+      await s.waQueue(b, 'review', '9876543210');
+      expect(await s.waMove(b, 'review', 'queued', 'sending', null)).toBe(false);
+      const c = '33333333-3333-4333-8333-333333333333';
+      await s.waQueue(c, 'review', '9123456780');
+      expect(await s.waMove(c, 'review', 'queued', 'sending', null)).toBe(true);
+      expect(await s.waReviewed('9123456780')).toBe(true); // one is going now
     });
 
     it('one device of each kind can be the shop’s own; the rest can be forgotten', async () => {

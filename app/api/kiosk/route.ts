@@ -3,7 +3,7 @@ import { openOffer } from '@/lib/offer';
 import { stampsOn } from '@/lib/loyalty';
 import { istDay } from '@/lib/orders';
 import { getStore } from '@/lib/store';
-import { WA_OFF, waOnKiosk } from '@/lib/whatsapp';
+import { WA_OFF, waOnKiosk, waReady } from '@/lib/whatsapp';
 import { fail, json, kioskOk, newKioskKey, staffCheck, staffDenied } from '@/lib/server';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +16,7 @@ export async function GET(req: Request) {
     // a test run on? (asked alongside, and never what fails this answer)
     const testing = store.testRunOn().catch(() => false);
     // what the number box is for (never what fails this answer: the box then says what it always said)
-    const waSet = store.getWa().catch(() => WA_OFF);
+    const waSet = waReady() ? store.getWa().catch(() => WA_OFF) : WA_OFF; // no keys: not even asked
     const s = await store.getSettings();
     const wa = waOnKiosk(await waSet, stampsOn(s));
     const today = istDay();

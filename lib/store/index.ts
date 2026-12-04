@@ -78,10 +78,11 @@ export interface Store {
   getWa(): Promise<WaSettings>;
   saveWa(patch: Partial<WaSettings>, events: Omit<AdminEvent, 'at'>[]): Promise<WaSettings>;
   waQueue(orderId: string, kind: WaKind, phone: string): Promise<void>; // once per order and kind; a second call does nothing
-  waRows(sinceIso: string): Promise<WaRow[]>; // queued since then, oldest first
-  // Move one message from one state to another; false when it was not in `from` (someone else has it).
+  waRows(sinceIso: string, status?: WaStatus): Promise<WaRow[]>; // queued since then (in that state only, if given), oldest first
+  // Move one message from one state to another; false when it was not in `from` (someone else has it),
+  // and for a review request going to "sending" while the same number has another being sent or sent.
   waMove(orderId: string, kind: WaKind, from: WaStatus, to: WaStatus, error: string | null): Promise<boolean>;
-  waReviewed(phone: string): Promise<boolean>; // has this number ever been sent a review request?
+  waReviewed(phone: string): Promise<boolean>; // has this number been sent a review request (or is one going now)?
   listConsents(): Promise<Record<string, boolean>>;
   // Money out (owner app → Money, lib/money.ts, migration 0021). Before it is run the lists are empty
   // and the writes refuse (503), so the Money tab can say the update is needed.

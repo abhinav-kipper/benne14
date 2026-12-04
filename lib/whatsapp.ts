@@ -8,6 +8,7 @@
 // database before it is sent, so two servers never send the same one, and one that failed is not
 // tried again (a customer must never get the same message twice).
 import { isPaid, type Order } from './orders';
+import { NOTE } from './system';
 import type { Store } from './store';
 
 export interface WaSettings {
@@ -63,7 +64,7 @@ export function waOnKiosk(s: WaSettings, stampsOn: boolean): { bill: boolean; re
 export function greetName(name: string | null | undefined): string | null {
   const first = (name ?? '').trim().split(/\s+/)[0] ?? '';
   const clean = first.replace(/[^\p{L}\p{M}'.-]/gu, '').slice(0, 24);
-  return clean.length >= 2 ? clean : null;
+  return (clean.match(/\p{L}/gu) ?? []).length >= 2 ? clean : null;
 }
 
 const PAY = { upi: 'UPI', card: 'card', cash: 'cash' } as const;
@@ -152,10 +153,11 @@ export async function sweep(store: WaStore, now = Date.now()): Promise<{ sent: n
   const out = { sent: 0, failed: 0 };
   if (!waReady()) return out;
   const s = await store.getWa();
-  const rows = (await store.waRows(new Date(now - WA_KEEP_MS - 3600_000).toISOString())).filter(
-    (r) => r.status === 'queued',
-  );
+  const rows = await store.waRows(new Date(now - WA_KEEP_MS - 3600_000).toISOString(), 'queued');
   for (const row of rows) {
+    // a review request cannot be due sooner than the shortest wait after it was queued (it is queued
+    // when the bill goes, before the food): until then its order is not even read
+    if (row.kind === 'review' && now - Date.parse(row.at) < reviewWaitMs('dine_in')) continue;
     const o = await store.getOrder(row.orderId);
     const v = verdict(row, o, s, now);
     if (v === 'wait') continue;
@@ -168,28 +170,34 @@ export async function sweep(store: WaStore, now = Date.now()): Promise<{ sent: n
       await store.waMove(row.orderId, row.kind, 'queued', 'skipped', null);
       continue;
     }
-    // claimed first: whoever moves it out of "queued" is the only one to send it
+    // Claimed first: whoever moves it out of "queued" is the only one to send it. For a review
+    // request the store also refuses the claim while another for the same number is being sent or
+    // was sent, so two orders of one customer handed over together still get one request.
     if (!(await store.waMove(row.orderId, row.kind, 'queued', 'sending', null))) continue;
     try {
       await send(row.phone, row.kind === 'bill' ? billMessage(o!) : reviewMessage(o!));
-      await store.waMove(row.orderId, row.kind, 'sending', 'sent', null);
-      out.sent++;
-      // the review request is only for someone who was sent their bill
-      if (row.kind === 'bill' && s.review) await store.waQueue(row.orderId, 'review', row.phone);
     } catch (e) {
       const why = e instanceof Error ? e.message : String(e);
       out.failed++;
       await store.waMove(row.orderId, row.kind, 'sending', 'failed', why.slice(0, 300)).catch(() => {});
+      // Kept for the owner to read, as a note: WhatsApp refusing a message (a number not on
+      // WhatsApp, a daily cap) is not an order failing, and must never raise that alarm.
       await store
         .logError({
           source: 'server',
-          message: `WhatsApp ${row.kind} not sent`,
+          message: `${NOTE}WhatsApp ${row.kind} not sent`,
           detail: why,
           build: null,
           device: null,
         })
         .catch(() => {});
+      continue;
     }
+    // It went. Nothing after this may make it look as if it did not.
+    out.sent++;
+    await store.waMove(row.orderId, row.kind, 'sending', 'sent', null).catch(() => {});
+    // the review request is only for someone who was sent their bill
+    if (row.kind === 'bill' && s.review) await store.waQueue(row.orderId, 'review', row.phone).catch(() => {});
   }
   return out;
 }
@@ -219,6 +227,8 @@ export function waTally(rows: WaRow[]) {
     reviews: n('review', 'sent'),
     failed: n('bill', 'failed') + n('review', 'failed'),
     waiting: n('bill', 'queued') + n('review', 'queued'),
+    // why the latest one was not sent, in WhatsApp's own words (no number is in them)
+    lastError: [...rows].reverse().find((r) => r.status === 'failed')?.error ?? null,
   };
 }
 
@@ -228,7 +238,3 @@ export function offersTickSince(stampsSince: string | null, waSince: string | nu
   if (!stampsSince || !waSince) return stampsSince ?? waSince;
   return stampsSince < waSince ? stampsSince : waSince;
 }
-
-// The review link the templates carry (benne 14's Google page).
-export const REVIEW_URL = 'https://search.google.com/local/writereview?placeid=ChIJ2-eofKz7DDkR8tPHU8R36Gk';
-export const BILL_URL_BASE = 'https://benne14.vercel.app/r/';

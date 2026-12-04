@@ -51,6 +51,9 @@ export async function POST(req: Request) {
         before: before[k] ? 'On' : 'Off',
         after: patch[k] ? 'On' : 'Off',
       }));
+    // Without the account's keys the kiosk's box cannot change, so the switch cannot go on.
+    if ((patch.bill || patch.review) && !waReady())
+      return json({ error: 'Set the WhatsApp account’s keys in Vercel first.' }, 409);
     // The first day the bill goes on is the day the kiosk's number box stops meaning "offers"; it never moves after.
     if (patch.bill && !before.since) patch.since = istDay();
     await store.saveWa(patch, events);

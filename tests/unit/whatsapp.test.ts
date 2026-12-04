@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlaceOrderInput } from '@/lib/orders';
 import { priceOrder } from '@/lib/pricing';
 import { MemoryStore } from '@/lib/store/memory';
+import { isNote } from '@/lib/system';
+import { systemReport } from '@/lib/watch';
 import {
   billMessage,
   greetName,
@@ -36,6 +38,7 @@ describe('the words of a WhatsApp message', () => {
     expect(greetName('')).toBeNull();
     expect(greetName(null)).toBeNull();
     expect(greetName('12345')).toBeNull();
+    expect(greetName('--')).toBeNull();
     expect(greetName('Anu\n\nFREE')).toBe('Anu'); // nothing after a line break gets in
   });
 
@@ -232,10 +235,57 @@ describe('sending what is due', () => {
     expect(rows).toEqual([
       expect.objectContaining({ status: 'failed', error: expect.stringContaining('does not exist') }),
     ]);
-    expect(waTally(rows)).toEqual({ bills: 0, reviews: 0, failed: 1, waiting: 0 });
-    expect((await s.listErrors(5))[0]).toMatchObject({ message: 'WhatsApp bill not sent' });
+    expect(waTally(rows)).toEqual({
+      bills: 0,
+      reviews: 0,
+      failed: 1,
+      waiting: 0,
+      lastError: expect.stringContaining('does not exist'),
+    });
+    // kept as a note, never as an error: a refused message must not raise the "orders failing" alarm
+    const logged = (await s.listErrors(5))[0];
+    expect(logged).toMatchObject({ message: 'NOTE: WhatsApp bill not sent' });
+    expect(isNote(logged)).toBe(true);
+    expect((await systemReport(s)).problems.filter((p) => p.key === 'errors')).toEqual([]);
     // nor is a review request queued for an order whose bill never went
     expect(rows.some((r) => r.kind === 'review')).toBe(false);
+  });
+
+  it('WhatsApp out of reach is the same: noted, the order untouched, not tried again', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('fetch failed');
+      }),
+    );
+    const o = await s.placeOrder(input());
+    await s.waQueue(o.id, 'bill', '9876543210');
+    await s.setStatus(o.id, 'new');
+    expect(await sweep(s)).toEqual({ sent: 0, failed: 1 });
+    expect(await sweep(s)).toEqual({ sent: 0, failed: 0 });
+    expect((await s.getOrder(o.id))!.status).toBe('new');
+  });
+
+  it('two orders of one number handed over together, swept by two servers at once: one review request', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      const o = await s.placeOrder(input());
+      ids.push(o.id);
+      await s.waQueue(o.id, 'bill', '9876543210');
+      await s.setStatus(o.id, 'new');
+    }
+    await sweep(s); // both bills, and a review request queued for each
+    for (const id of ids) {
+      await s.setStatus(id, 'cooking');
+      await s.setStatus(id, 'ready');
+      await s.setStatus(id, 'handed_over');
+    }
+    // each server claims a different order's request at the same moment
+    const claims = await Promise.all(ids.map((id) => s.waMove(id, 'review', 'queued', 'sending', null)));
+    expect(claims.filter(Boolean)).toHaveLength(1);
+    sent.length = 0;
+    await Promise.all([sweep(s), sweep(s)]);
+    expect(names()).toEqual([]); // the one claimed is that server's to send; nobody sends a second
   });
 
   it('with no keys nothing is read or sent', async () => {
