@@ -43,7 +43,7 @@ interface Plan {
   code: string | null;
   fate: Fate;
   listPrice: number; // what the menu says, worked out here and not by the app
-  pack: number; // packaging on a takeaway: ₹15 a dish, ₹5 a coffee or tea
+  pack: number; // packaging on a takeaway: nothing is charged (owner, 2026-12-04)
 }
 
 // The menu's prices, written out again on purpose: the test must not trust the app's own sums.
@@ -68,7 +68,6 @@ function plan(): Plan[] {
   for (let n = 1; n <= 40; n++) {
     const lines: Plan['lines'] = [];
     let listPrice = 0;
-    let packed = 0;
     for (let j = 0; j < 1 + (n % 3); j++) {
       const itemId = DISHES[(n * 3 + j * 5) % DISHES.length];
       const qty = 1 + ((n + j) % 3);
@@ -93,7 +92,6 @@ function plan(): Plan[] {
         notes: itemId === 'masala-dosa' && n % 2 ? ['potato-side'] : [],
       });
       listPrice += qty * (PRICE[itemId] + extras.reduce((a, x) => a + EXTRA[x], 0));
-      packed += qty * (DRINK.has(itemId) ? 5 : 15);
     }
     const fate: Fate =
       n % 10 === 0
@@ -111,7 +109,7 @@ function plan(): Plan[] {
       n,
       lines,
       listPrice,
-      pack: n % 2 ? 0 : packed,
+      pack: 0,
       payMethod: (['upi', 'card', 'cash'] as const)[n % 3],
       type: n % 2 ? 'dine_in' : 'takeaway',
       code: n % 7 === 0 ? 'DAY10' : null,

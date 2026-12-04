@@ -129,13 +129,13 @@ describe('an order priced with whichever rule it gets', () => {
     expect(from).toBeNull();
     expect(priced).toMatchObject({ discountCode: null, savings: 0, discountShort: 291 });
   });
-  it('packaging on a takeaway does not count towards the minimum, and the discount does not reduce it', () => {
-    // ₹209 of food and ₹15 of packaging is ₹224 before tax, but an offer from ₹220 is not reached
+  it('a takeaway is priced with the offer exactly as a dine-in is: nothing is added for packaging', () => {
     const from220 = rule({ minOrder: 220 });
     const g = priceWithOffers([line('masala-dosa')], BASE_CATALOG, null, from220, 'takeaway');
-    expect([g.gross, g.from, g.priced.subtotal]).toEqual([209, null, 224]);
+    expect([g.gross, g.from, g.priced.subtotal]).toEqual([209, null, 209]);
     const t = priceWithOffers(cart, BASE_CATALOG, null, OPEN, 'takeaway');
-    expect(t.priced.subtotal).toBe(258 - 30 + 15 + 5);
+    expect(t.priced.subtotal).toBe(258 - 30);
+    expect(t.priced).toEqual(priceWithOffers(cart, BASE_CATALOG, null, OPEN, 'dine_in').priced);
   });
 });
 

@@ -175,7 +175,7 @@ describe('the free dish as an order line', () => {
     expect(hasReward(priced)).toBe(false); // the order it was given is not touched
   });
 
-  it('keeps every amount a whole number and the bill adding up, with a code and packaging too', () => {
+  it('keeps every amount a whole number and the bill adding up, with a code on a takeaway too', () => {
     const rule = { code: 'TEN', kind: 'percent' as const, value: 10, minOrder: null, maxDiscount: null };
     const priced = priceOrder(
       [{ itemId: 'masala-dosa', qty: 2, choices: {}, notes: [] }],
@@ -184,7 +184,7 @@ describe('the free dish as an order line', () => {
       'takeaway',
     );
     const out = withReward(priced, BASE_CATALOG);
-    expect(packagingOf(out.lines)).toBe(packagingOf(priced.lines)); // the free dish is packed free
+    expect(packagingOf(out.lines)).toBe(packagingOf(priced.lines)); // (no packaging is charged, with or without the free dish)
     expect(out.lines.reduce((a, l) => a + l.lineTotal, 0)).toBe(priced.lines.reduce((a, l) => a + l.lineTotal, 0));
     for (const l of out.lines) expect(Number.isInteger(l.unitPrice) && Number.isInteger(l.lineTotal)).toBe(true);
     expect(out.total).toBe(billFor(out.subtotal).total);
