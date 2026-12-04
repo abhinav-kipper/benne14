@@ -46,6 +46,7 @@ export const api = {
     phone?: string | null;
     expectTotal?: number; // the total the customer was shown; the server refuses if its own differs
     offers?: boolean; // the stamp card's tick box: offers on WhatsApp too
+    bill?: boolean; // the number was typed under "Get your bill on WhatsApp"
     reward?: boolean; // the kiosk showed the stamp card's free dish; the server refuses if it cannot add it
   }) => callOrder<Order>('/api/orders', { method: 'POST', body: JSON.stringify(b), headers: kioskHeader() }),
   // A test run's checkout: the same cart, with the staff PIN typed at the pay step. No payment follows.

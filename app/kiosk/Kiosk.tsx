@@ -357,7 +357,9 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
                   phone: asks.phone ? cleanPhone(phone) : null,
                   expectTotal: priced.total,
                   // sent only with the stamp card on, so an order without it is the request it always was
-                  offers: asks.stamps && cleanPhone(phone) ? offers : undefined,
+                  offers: (asks.stamps || asks.waBill) && cleanPhone(phone) ? offers : undefined,
+                  // the number was typed under "Get your bill on WhatsApp": only then is a bill sent
+                  bill: asks.waBill && !asks.stamps && asks.phone && cleanPhone(phone) ? true : undefined,
                   reward: free ? true : undefined,
                 });
               } catch (e) {

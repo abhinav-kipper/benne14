@@ -104,7 +104,7 @@ jobs:
           - name: owner app and phones
             projects: admin android iphone
           - name: payments, a bad day, a whole day, a rush
-            projects: gateway instacollect badday day load
+            projects: gateway instacollect badday day load whatsapp
     steps:
       # The image has no git, and the build reads the commit and the committed files from it (the
       # shop screens' own version, lib/version.ts). One small package; the browsers stay in the image.

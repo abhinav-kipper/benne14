@@ -51,9 +51,26 @@ const signed = (t) => {
   return row;
 };
 
+const waSent = []; // every message the app asked WhatsApp to send, as sent
+let waFail = false;
+
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const raw = req.method === 'POST' ? await body(req) : '';
+
+  // ---- a stand-in for Meta's WhatsApp Cloud API (lib/whatsapp.ts) ----
+  if (url.pathname === '/__wa/sent') return send(res, 200, waSent);
+  if (url.pathname === '/__wa/fail') {
+    waFail = JSON.parse(raw || '{}').on !== false;
+    return send(res, 200, { fail: waFail });
+  }
+  if (req.method === 'POST' && /^\/wa\/[^/]+\/messages$/.test(url.pathname)) {
+    if (req.headers.authorization !== 'Bearer FAKEWATOKEN')
+      return send(res, 401, { error: { message: 'Invalid OAuth access token', code: 190 } });
+    if (waFail) return send(res, 400, { error: { message: 'Template name does not exist', code: 132001 } });
+    waSent.push(JSON.parse(raw));
+    return send(res, 200, { messages: [{ id: `wamid.${waSent.length}` }] });
+  }
 
   // ---- test controls ----
   if (url.pathname === '/__down') {

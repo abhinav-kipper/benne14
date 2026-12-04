@@ -1,6 +1,7 @@
 import { watchIsDue, watchQuietly } from '@/lib/watch';
 import { cleanCode, cleanPhone, usable, type DiscountRule } from '@/lib/discounts';
 import { openOffer, priceWithOffers, ruleOf } from '@/lib/offer';
+import { sweepIsDue, sweepQuietly, waOnKiosk } from '@/lib/whatsapp';
 import { hasDeal, type CartLine } from '@/lib/pricing';
 import { itemById, mergeCatalog } from '@/lib/menu';
 import { hasReward, stampsOn } from '@/lib/loyalty';
@@ -49,6 +50,7 @@ async function place(req: Request) {
       phone?: unknown;
       expectTotal?: unknown;
       offers?: unknown;
+      bill?: unknown;
       reward?: unknown;
     };
     if (!isCheckoutKey(b.key)) return json({ error: 'Missing checkout key' }, 400);
@@ -73,6 +75,8 @@ async function place(req: Request) {
     // The stamp card's two extras: the offers tick box, and whether the kiosk showed the free dish.
     if (b.offers !== undefined && typeof b.offers !== 'boolean') return json({ error: 'Bad offers choice' }, 400);
     if (b.reward !== undefined && typeof b.reward !== 'boolean') return json({ error: 'Bad reward flag' }, 400);
+    // The number was typed under "Get your bill on WhatsApp" (lib/whatsapp.ts).
+    if (b.bill !== undefined && typeof b.bill !== 'boolean') return json({ error: 'Bad bill choice' }, 400);
     const store = getStore();
 
     // Is this a retry? The same key with the same request is: hand back the order already saved,
@@ -81,7 +85,16 @@ async function place(req: Request) {
       // (the offers tick is part of the request only when ticked, so every request without it keeps
       // the fingerprint it always had)
       .update(
-        JSON.stringify([b.type, b.payMethod, name, phone, code, b.lines, ...(b.offers === true ? ['offers'] : [])]),
+        JSON.stringify([
+          b.type,
+          b.payMethod,
+          name,
+          phone,
+          code,
+          b.lines,
+          ...(b.offers === true ? ['offers'] : []),
+          ...(b.bill === true ? ['bill'] : []),
+        ]),
       )
       .digest('hex')
       .slice(0, 24);
@@ -172,6 +185,19 @@ async function place(req: Request) {
     });
     // With the card on, offers on WhatsApp are the customer's own tick. Keeping the answer must never fail the order.
     if (stamps && b.offers === true) await store.saveConsent(phone, true).catch(() => {});
+    // The bill on WhatsApp: queued now, sent once the order is paid (lib/whatsapp.ts), and only when
+    // the kiosk said the number was typed under those words and the owner's switch is on. There too
+    // offers are the customer's own tick. None of it may fail the order.
+    if (phone && b.bill === true && settings?.phone && !stamps) {
+      const wa = await store
+        .getWa()
+        .then((w) => waOnKiosk(w, false))
+        .catch(() => null);
+      if (wa?.bill) {
+        await store.waQueue(order.id, 'bill', phone).catch(() => {});
+        if (b.offers === true) await store.saveConsent(phone, true).catch(() => {});
+      }
+    }
     // Test mode: treat cash as paid so the whole flow can be tried without the counter step.
     if (isTestMode() && order.payMethod === 'cash' && order.status === 'awaiting_cash')
       order = await store.setStatus(order.id, 'new');
@@ -206,6 +232,8 @@ async function list(req: Request) {
       after(() => Promise.all(left.map((o) => store.setStatus(o.id, 'handed_over', 'ready').catch(() => {}))));
     // The same poll keeps the owner's alerts current: the system check runs at most once a minute.
     if (watchIsDue()) after(() => watchQuietly(store));
+    // …and sends the WhatsApp messages that are due (a bill for an order just paid, a review request).
+    if (sweepIsDue()) after(() => sweepQuietly(store));
     // Payments still open are re-checked with the gateway after this answer is sent, so a customer who
     // pays after the kiosk moved on still gets their order (see lib/gateway.ts).
     if (gatewayOn()) {

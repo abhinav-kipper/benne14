@@ -26,6 +26,7 @@ import {
   isTestId,
 } from '../orders';
 import { DEFAULT_SETTINGS, type Customer, type DiscountCode, type KioskSettings } from '../discounts';
+import { WA_OFF, type WaKind, type WaRow, type WaSettings, type WaStatus } from '../whatsapp';
 import { optionKey, type CustomItem, type ExtrasLayout, type Overrides, type SectionsLayout } from '../menu';
 import type { LayoutPatch, MenuEdit } from './index';
 import { StoreError } from './error';
@@ -399,6 +400,40 @@ export class MemoryStore extends MemoryMoney {
   }
   async listConsents() {
     return Object.fromEntries(this.consents);
+  }
+
+  // WhatsApp messages (lib/whatsapp.ts). MEMORY_WA=1 starts with both switches on, for the browser tests.
+  private wa: WaSettings =
+    process.env.MEMORY_WA === '1' ? { bill: true, review: true, since: istDay() } : { ...WA_OFF };
+  private waLog = new Map<string, WaRow>(); // "order id/kind" -> the message
+  async getWa() {
+    return { ...this.wa };
+  }
+  async saveWa(patch: Partial<WaSettings>, events: Omit<AdminEvent, 'at'>[]) {
+    this.wa = { ...this.wa, ...patch };
+    for (const e of events) await this.addEvent(e);
+    return { ...this.wa };
+  }
+  async waQueue(orderId: string, kind: WaKind, phone: string) {
+    const k = `${orderId}/${kind}`;
+    if (!this.waLog.has(k))
+      this.waLog.set(k, { orderId, kind, phone, status: 'queued', error: null, at: new Date().toISOString() });
+  }
+  async waRows(sinceIso: string) {
+    return [...this.waLog.values()]
+      .filter((r) => r.at >= sinceIso)
+      .sort((a, b) => a.at.localeCompare(b.at))
+      .map((r) => ({ ...r }));
+  }
+  async waMove(orderId: string, kind: WaKind, from: WaStatus, to: WaStatus, error: string | null) {
+    const r = this.waLog.get(`${orderId}/${kind}`);
+    if (!r || r.status !== from) return false;
+    r.status = to;
+    r.error = error;
+    return true;
+  }
+  async waReviewed(phone: string) {
+    return [...this.waLog.values()].some((r) => r.kind === 'review' && r.phone === phone && r.status === 'sent');
   }
 
   async dbStats(): Promise<DbStats> {

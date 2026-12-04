@@ -3,6 +3,7 @@ import { openOffer } from '@/lib/offer';
 import { stampsOn } from '@/lib/loyalty';
 import { istDay } from '@/lib/orders';
 import { getStore } from '@/lib/store';
+import { WA_OFF, waOnKiosk } from '@/lib/whatsapp';
 import { fail, json, kioskOk, newKioskKey, staffCheck, staffDenied } from '@/lib/server';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +15,10 @@ export async function GET(req: Request) {
     const store = getStore();
     // a test run on? (asked alongside, and never what fails this answer)
     const testing = store.testRunOn().catch(() => false);
+    // what the number box is for (never what fails this answer: the box then says what it always said)
+    const waSet = store.getWa().catch(() => WA_OFF);
     const s = await store.getSettings();
+    const wa = waOnKiosk(await waSet, stampsOn(s));
     const today = istDay();
     const all = await store.listCodes();
     const codes = s.codes && all.some((c) => usable(c, today));
@@ -29,6 +33,9 @@ export async function GET(req: Request) {
       // the open offer: a code the kiosk shows and applies by itself (works with the code box off too)
       offer: openOffer(all, today),
       enrolled: kioskOk(req),
+      // the number box says "Get your bill on WhatsApp" (and that one message follows to ask how it was)
+      waBill: s.phone && wa.bill,
+      waReview: s.phone && wa.review,
       // a test run is on: the kiosk says so on every screen and places test orders (lib/store/testrun.ts)
       test: await testing,
     });
