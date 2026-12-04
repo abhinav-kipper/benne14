@@ -39,6 +39,7 @@ interface ItemRow {
   desc: string | null;
   price: number | null;
   soldOutOn: string | null;
+  stock?: number | null; // counted dishes only (migration 0024)
 }
 
 export { StoreError } from './error';
@@ -190,6 +191,7 @@ export class MemoryStore extends MemoryMoney {
       given: unticked(o, to) ? [] : o.given,
     };
     this.orders.set(id, next);
+    if (!o.paidAt && next.paidAt) this.takeStock(next);
     this.log(id, { kind: 'status', from: o.status, to, note: null });
     return next;
   }
@@ -228,6 +230,7 @@ export class MemoryStore extends MemoryMoney {
       payRef: p.ref,
     };
     this.orders.set(id, next);
+    this.takeStock(next);
     const name = p.gateway[0].toUpperCase() + p.gateway.slice(1);
     this.log(id, {
       kind: 'status',
@@ -270,7 +273,13 @@ export class MemoryStore extends MemoryMoney {
     const today = istDay();
     const items: Overrides['items'] = {};
     for (const [id, r] of this.items)
-      items[id] = { name: r.name, desc: r.desc, price: r.price, soldOut: r.soldOutOn === today };
+      items[id] = {
+        name: r.name,
+        desc: r.desc,
+        price: r.price,
+        soldOut: r.soldOutOn === today,
+        stock: r.stock ?? null,
+      };
     return {
       items,
       options: Object.fromEntries(this.options),
@@ -302,6 +311,22 @@ export class MemoryStore extends MemoryMoney {
 
   async savePhoto(jpeg: Uint8Array) {
     return `data:image/jpeg;base64,${Buffer.from(jpeg).toString('base64')}`; // no file store in memory
+  }
+
+  // A paid order takes its counted dishes out of stock, as the database's trigger does (never below 0).
+  private takeStock(o: Order) {
+    for (const l of o.lines) {
+      const r = this.items.get(l.itemId);
+      if (r && typeof r.stock === 'number') r.stock = Math.max(0, r.stock - l.qty);
+    }
+  }
+
+  async setStock(itemId: string, stock: number | null, seen: number | null, event: Omit<AdminEvent, 'at'> | null) {
+    const r: ItemRow = this.items.get(itemId) ?? { name: null, desc: null, price: null, soldOutOn: null };
+    if ((r.stock ?? null) !== seen) return false;
+    this.items.set(itemId, { ...r, stock });
+    if (event) await this.addEvent(event);
+    return true;
   }
 
   async saveMenuEdit(e: MenuEdit) {

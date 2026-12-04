@@ -58,6 +58,13 @@ export const admin = {
       options?: { groupId: string; optionId: string; price: number }[];
     },
   ) => call('/api/admin/menu', { method: 'POST', body: JSON.stringify(b), headers: pinHeader(pin) }),
+  // How many of a dish are left: set it (null = stop counting) or change it by some (a delivery).
+  stock: (pin: string, b: { itemId: string; seen: number | null; stock?: number | null; add?: number }) =>
+    call<{ left: number | null }>('/api/admin/stock', {
+      method: 'POST',
+      body: JSON.stringify(b),
+      headers: pinHeader(pin),
+    }),
   // The owner's whole menu (drafts and hidden dishes included) and one change to it at a time.
   dishes: (pin: string) => call<Overrides>('/api/admin/dishes', { headers: pinHeader(pin) }),
   menuChange: (

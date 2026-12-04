@@ -2,11 +2,21 @@
 // The menu as the kiosk shows it: sold-out switches, and a sheet to edit price, name, description and extras.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { admin, ApiError } from '@/lib/client';
-import { TEST_CAT, extrasOf, mergeCatalog, photoFor, placeholderFor, type Catalog, type MenuItem } from '@/lib/menu';
+import {
+  LOW_STOCK,
+  TEST_CAT,
+  extrasOf,
+  mergeCatalog,
+  photoFor,
+  placeholderFor,
+  type Catalog,
+  type MenuItem,
+} from '@/lib/menu';
 import { SectionsSheet } from './Sections';
 import { Check, DishSheet, HideButton } from './Dish';
 import { DishExtras, extrasChanged, rowsOf } from './DishExtras';
 import { PhotoField } from './PhotoField';
+import { StockField } from './Stock';
 import { Chevron, Top, type Ctx } from './shared';
 import { Grab } from './Grab';
 import { onBack } from '../back';
@@ -45,6 +55,8 @@ export function Menu(p: Ctx & { openHistory: () => void }) {
     setErr(e instanceof ApiError ? e.message : `${what}: no internet.`);
   };
   const toggle = async (i: MenuItem) => {
+    // none left: switching it on means adding stock, on its sheet
+    if (i.left === 0) return setView({ edit: i.id });
     setItems((c) => c && c.map((x) => (x.id === i.id ? { ...x, soldOut: !i.soldOut } : x)));
     try {
       await admin.saveItem(p.pin, { itemId: i.id, soldOut: !i.soldOut });
@@ -207,7 +219,18 @@ export function Menu(p: Ctx & { openHistory: () => void }) {
                               {i.draft && <span className="tag">Draft</span>}
                               {i.soldOut && <span className="so">Sold out</span>}
                             </b>
-                            <span className="p">₹{i.price}</span>
+                            <span className="p">
+                              ₹{i.price}
+                              {i.left !== undefined && i.left > 0 && (
+                                <span
+                                  className={`left ${i.left <= LOW_STOCK ? 'low' : ''}`}
+                                  data-testid={`left-${i.id}`}
+                                >
+                                  {' '}
+                                  · {i.left} left
+                                </span>
+                              )}
+                            </span>
                           </div>
                         </button>
                         {i.draft ? (
@@ -325,6 +348,7 @@ export function Menu(p: Ctx & { openHistory: () => void }) {
         <DishSheet
           {...p}
           item={sel}
+          changed={load}
           cat={cat}
           close={() => setView(null)}
           saved={(id, live) => {
@@ -333,12 +357,16 @@ export function Menu(p: Ctx & { openHistory: () => void }) {
           }}
         />
       )}
-      {sel && cat && !sel.custom && <EditSheet {...p} item={sel} cat={cat} close={() => setView(null)} saved={done} />}
+      {sel && cat && !sel.custom && (
+        <EditSheet {...p} item={sel} cat={cat} close={() => setView(null)} saved={done} changed={load} />
+      )}
     </section>
   );
 }
 
-function EditSheet(p: Ctx & { item: MenuItem; cat: Catalog; close: () => void; saved: () => void }) {
+function EditSheet(
+  p: Ctx & { item: MenuItem; cat: Catalog; close: () => void; saved: () => void; changed: () => void },
+) {
   const { item, cat } = p;
   const [price, setPrice] = useState(String(item.price));
   const [name, setName] = useState(item.name);
@@ -432,6 +460,7 @@ function EditSheet(p: Ctx & { item: MenuItem; cat: Catalog; close: () => void; s
             {withGst ? `customers pay about ₹${withGst} with GST` : 'Enter a price'}
           </div>
         </div>
+        <StockField {...p} item={item} changed={p.changed} />
         <div className="field">
           <label htmlFor="ed-name">Name on the kiosk</label>
           <input

@@ -2,6 +2,7 @@
 // the shop's screens and the server have reported, work out what is wrong (lib/system.ts), and
 // tell the phones about anything new.
 import 'server-only';
+import { mergeCatalog } from './menu';
 import { MIGRATIONS } from './migrations';
 import { istHour } from './orders';
 import { pushToAll } from './push';
@@ -13,14 +14,19 @@ import { isTestMode } from './testmode';
 import { BUILD_ID, SCREENS_ID } from './version';
 
 export async function systemReport(store: Store) {
-  const [devices, logged, applied, events, alerts, subs] = await Promise.all([
+  const [devices, logged, applied, events, alerts, subs, overrides] = await Promise.all([
     store.listDevices(),
     store.listErrors(40),
     store.appliedMigrations(),
     store.listEvents(100),
     store.listAlerts(30),
     store.listSubs(),
+    store.getOverrides().catch(() => null), // the menu not read this minute: no stock alerts, the rest as usual
   ]);
+  // the dishes the owner counts that customers can order now (not hidden, not test)
+  const stock = (overrides ? mergeCatalog(overrides).items : [])
+    .filter((i) => i.left !== undefined && !i.testOnly)
+    .map((i) => ({ id: i.id, name: i.name, left: i.left! }));
   const errors = logged.filter((e) => !isNote(e)); // what a screen says about itself is not an error
   const now = Date.now();
   const hour = istHour(new Date(now).toISOString());
@@ -50,6 +56,7 @@ export async function systemReport(store: Store) {
       ownerPinSet: !!ownerPin(),
       upiBackAt: upiState(logged).backAt,
       fssaiFeePaidUpto: SHOP.fssai.feePaidUpto,
+      stock,
       payments: events
         .filter((e) => e.kind === 'payment')
         .map((e) => ({ at: e.at, subject: e.subject, note: e.note ?? e.after })),

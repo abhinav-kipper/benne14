@@ -337,6 +337,35 @@ test('open offer API: a bad "auto" is a 400, and with no offer the kiosk and the
   expect(o).toMatchObject({ savings: 0, discountCode: null });
 });
 
+test('stock: bad counts get a clear 400, and the owner PIN is needed', async ({ request }) => {
+  const send = (data: unknown, pin: string | null = PIN) =>
+    request.post('/api/admin/stock', { data: data as object, headers: pin ? { 'x-staff-pin': pin } : {} });
+  expect((await send({ itemId: 'filter-coffee', seen: null, stock: 5 }, null)).status()).toBe(401);
+  for (const bad of [
+    {},
+    { itemId: 'pizza', seen: null, stock: 5 },
+    { itemId: 'filter-coffee', seen: null },
+    { itemId: 'filter-coffee', stock: 5 }, // what the count was is not said
+    { itemId: 'filter-coffee', seen: null, stock: -1 },
+    { itemId: 'filter-coffee', seen: null, stock: 2.5 },
+    { itemId: 'filter-coffee', seen: null, stock: '7' },
+    { itemId: 'filter-coffee', seen: null, stock: 10000 },
+    { itemId: 'filter-coffee', seen: null, add: 0 },
+    { itemId: 'filter-coffee', seen: null, add: 'lots' },
+    [],
+  ]) {
+    const r = await send(bad);
+    expect(r.status(), JSON.stringify(bad)).toBe(400);
+    expect((await r.json()).error).toBeTruthy();
+  }
+  expect(await (await send({ itemId: 'filter-coffee', seen: null, add: 24 })).json()).toEqual({ left: 24 });
+  // the same delivery sent again (its reply was lost): refused, not added twice
+  const again = await send({ itemId: 'filter-coffee', seen: null, add: 24 });
+  expect(again.status()).toBe(409);
+  expect((await again.json()).left).toBe(24);
+  expect(await (await send({ itemId: 'filter-coffee', seen: 24, stock: null })).json()).toEqual({ left: null });
+});
+
 test('the test run’s two doors refuse bad requests, and nothing is placed while no run is on', async ({ request }) => {
   const ip = { 'x-forwarded-for': '10.7.7.7' };
   const staffed = { 'x-staff-pin': PIN, ...ip };

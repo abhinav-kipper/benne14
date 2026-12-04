@@ -142,6 +142,7 @@ describe('memory store', () => {
         desc: null,
         price: 219,
         soldOut: true,
+        stock: null,
       });
       vi.setSystemTime(new Date('2026-11-13T19:00:00Z')); // 00:30 IST next day
       expect((await s.getOverrides()).items['masala-dosa'].soldOut).toBe(false);

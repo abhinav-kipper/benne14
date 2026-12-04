@@ -640,6 +640,27 @@ test('owner app Money: no internet says so, keeps what was typed, and saves when
   await expect(page.getByTestId('money-sheet')).toHaveCount(0);
 });
 
+test('owner app stock: no internet says so, keeps the count as it was, and saves when it is back', async ({ page }) => {
+  await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), PIN);
+  await page.setViewportSize({ width: 390, height: 844 });
+  let down = true;
+  await page.route('**/api/admin/stock', (r) => (down ? r.abort() : r.fallback()));
+  await page.goto('/admin');
+  await page.getByTestId('tab-menu').click();
+  await page.getByTestId('mi-masala-tea').locator('.open').click();
+  await page.getByTestId('stock-add').fill('24');
+  await page.getByTestId('stock-add-go').click();
+  await expect(page.getByTestId('stock')).toContainText('no internet');
+  await expect(page.getByTestId('stock-left')).toHaveValue(''); // nothing pretended
+  await expect(page.getByTestId('stock-add')).toHaveValue('24'); // what was typed is kept
+  down = false;
+  await page.getByTestId('stock-add-go').click();
+  await expect(page.getByTestId('stock-left')).toHaveValue('24');
+  await page.getByTestId('stock-left').fill('');
+  await page.getByTestId('stock-left').press('Enter'); // stop counting again: this server's other tests expect tea uncounted
+  await expect(page.getByTestId('stock-left')).toHaveValue('');
+});
+
 // The cook gives plates one at a time, faster than the shop's Wi-Fi answers. Every tap must count
 // once, in order, and the chit must never show a count the server does not hold.
 const dosas = async (page: Page, qty: number, coffee = 0) => {

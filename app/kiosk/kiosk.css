@@ -2788,6 +2788,18 @@
   }
 }
 
+/* Counted dishes (cans): how many are left once few are, and a + that stops at the last one. */
+.k-menu .item .left {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--t-min);
+  font-weight: 700;
+  color: var(--chilli);
+}
+.kiosk .step button:disabled {
+  opacity: 0.3;
+}
+
 /* ---------- A test run (TestRun.tsx): a strip across every screen, and the PIN at the pay step ---------- */
 .kiosk .k-testbar {
   position: absolute;

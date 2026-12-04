@@ -18,8 +18,13 @@ export async function getOverrides(db: Db): Promise<Overrides> {
   };
   // All four reads go out together: this runs on every order and every menu load, so one round
   // trip to the database instead of two is time the customer does not wait.
+  // The stock column comes with migration 0024: until it is run, read the row without it.
+  const readItems = async () => {
+    const r = await db.from('menu_overrides').select('item_id,name,description,price,sold_out_on,stock');
+    return noColumn(r.error) ? db.from('menu_overrides').select('item_id,name,description,price,sold_out_on') : r;
+  };
   const [items, options, dishes, layout] = await Promise.all([
-    db.from('menu_overrides').select('item_id,name,description,price,sold_out_on'),
+    readItems(),
     db.from('option_overrides').select('group_id,option_id,price'),
     db.from('menu_dishes').select('id,cat,name,description,price,groups,photo,live').order('created_at'),
     readLayout(),
@@ -40,8 +45,15 @@ export async function getOverrides(db: Db): Promise<Overrides> {
     description: string | null;
     price: number | null;
     sold_out_on: string | null;
+    stock?: number | null;
   }[]) {
-    out.items[r.item_id] = { name: r.name, desc: r.description, price: r.price, soldOut: r.sold_out_on === today };
+    out.items[r.item_id] = {
+      name: r.name,
+      desc: r.description,
+      price: r.price,
+      soldOut: r.sold_out_on === today,
+      stock: r.stock ?? null,
+    };
   }
   for (const r of options.data as { group_id: string; option_id: string; price: number }[])
     out.options[optionKey(r.group_id, r.option_id)] = r.price;
@@ -127,6 +139,34 @@ export async function savePhoto(db: Db, jpeg: Uint8Array) {
     throw new StoreError('The photo could not be stored (has migration 0009 been run?)', 503);
   }
   return bucket.getPublicUrl(path).data.publicUrl;
+}
+
+// How many of a dish are left (null = not counted), only if it is still `seen`: one conditional UPDATE,
+// so a sale (the trigger) between the owner reading the count and saving it is never written over.
+// Only this column is written: the rest of the row (name, price, sold out today) stays as it was.
+export async function setStock(
+  db: Db,
+  itemId: string,
+  stock: number | null,
+  seen: number | null,
+  event: Omit<AdminEvent, 'at'> | null,
+) {
+  const fail = (error: { code?: string; message: string } | null) => {
+    if (noColumn(error)) throw new StoreError('Counting stock needs a database update (migration 0024)', 503);
+    if (error) throw new StoreError(error.message, 500);
+  };
+  // a dish with no changes yet has no row: make an empty one (not counted) to update
+  if (seen === null)
+    fail(
+      (await db.from('menu_overrides').upsert({ item_id: itemId }, { onConflict: 'item_id', ignoreDuplicates: true }))
+        .error,
+    );
+  const q = db.from('menu_overrides').update({ stock, updated_at: new Date().toISOString() }).eq('item_id', itemId);
+  const { data, error } = await (seen === null ? q.is('stock', null) : q.eq('stock', seen)).select('item_id');
+  fail(error);
+  if (!data?.length) return false;
+  if (event) await addEvent(db, event);
+  return true;
 }
 
 export async function saveMenuEdit(db: Db, e: MenuEdit) {

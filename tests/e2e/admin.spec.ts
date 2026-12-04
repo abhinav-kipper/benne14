@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { counterPaid } from '../support/kiosk';
+import { counterPaid, ownerPaid } from '../support/kiosk';
 
 // Owner dashboard. Own server (port 3103): these tests change prices and sold-out state, which
 // would upset the other suites' expected totals.
@@ -2329,4 +2329,78 @@ test('the stamp card is held back: no switch in the owner app, the API refuses i
   await expect(page.getByTestId('set-phone')).toBeVisible();
   await expect(page.getByTestId('set-stamps')).toHaveCount(0);
   await expect(page.getByText('Stamp card')).toHaveCount(0);
+});
+
+test('stock: the owner counts a drink, the kiosk stops at what is left, paid orders take it down, 0 is sold out', async ({
+  page,
+  request,
+  browser,
+}) => {
+  const id = 'masala-tea';
+  const cup = (qty: number) =>
+    request.post('/api/orders', {
+      data: {
+        key: `stock-${Date.now()}-${k++}`,
+        type: 'takeaway',
+        name: null,
+        payMethod: 'cash',
+        lines: [{ itemId: id, qty, choices: { sugar: ['regular'] }, notes: [] }],
+      },
+    });
+  await owner(page);
+  await page.getByTestId('tab-menu').click();
+  await page.getByTestId(`mi-${id}`).locator('.open').click();
+  await page.getByTestId('stock-left').fill('3');
+  await page.getByTestId('stock-left').press('Enter');
+  await expect(page.getByTestId(`left-${id}`)).toContainText('3 left');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
+  const kiosk = await browser.newPage({ viewport: { width: 800, height: 1280 } });
+  await kiosk.goto('/kiosk');
+  await kiosk.getByTestId('start').click();
+  await expect(kiosk.getByTestId(`left-${id}`)).toHaveText('Only 3 left');
+  await kiosk.getByTestId(`item-${id}`).click();
+  for (let i = 0; i < 5; i++) await kiosk.getByTestId('sheet-more').click({ force: true });
+  await expect(kiosk.getByTestId('sheet-more')).toBeDisabled();
+  await kiosk.getByTestId('add-to-order').click();
+  await expect(kiosk.getByTestId(`more-${id}`)).toBeDisabled(); // three in the order: no fourth
+  await kiosk.close();
+
+  const four = await cup(4);
+  expect(four.status()).toBe(409);
+  expect((await four.json()).error).toContain('only 3');
+  const two = await (await cup(2)).json();
+  await expect(page.getByTestId(`left-${id}`)).toContainText('3 left'); // placed is not paid
+  await ownerPaid(request, two.id);
+  await ownerPaid(request, (await (await cup(1)).json()).id);
+
+  // none left: sold out everywhere, and the owner is told
+  const k2 = await browser.newPage({ viewport: { width: 800, height: 1280 } });
+  await k2.goto('/kiosk');
+  await k2.getByTestId('start').click();
+  await expect(k2.getByTestId(`item-${id}`)).toContainText('Sold out');
+  await k2.close();
+  expect((await cup(1)).status()).toBe(409);
+  const sys = await (await request.get('/api/admin/system', { headers: H })).json();
+  expect(sys.problems.map((p: { text: string }) => p.text)).toContain('Masala Tea is sold out');
+
+  // the Off switch takes the owner to the count; a delivery puts it back on
+  await page.reload();
+  await page.getByTestId('tab-menu').click();
+  await expect(page.getByTestId(`mi-${id}`)).toContainText('Sold out');
+  await page.getByTestId(`sw-${id}`).click();
+  await page.getByTestId('stock-add').fill('48');
+  await page.getByTestId('stock-add-go').click();
+  await expect(page.getByTestId('stock-left')).toHaveValue('48');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByTestId(`mi-${id}`)).not.toContainText('Sold out');
+  await expect(page.getByTestId(`left-${id}`)).toContainText('48 left');
+  expect((await cup(1)).status()).toBe(201);
+  await page.getByTestId('open-history').click();
+  await expect(page.getByTestId('history')).toContainText('Masala Tea · 48 left');
+
+  // stop counting: back to an ordinary dish
+  expect(
+    (await request.post('/api/admin/stock', { data: { itemId: id, seen: 48, stock: null }, headers: H })).ok(),
+  ).toBe(true);
 });

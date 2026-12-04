@@ -1,5 +1,7 @@
 // What the owner app's System page says: is every screen alive, is anything wrong. Pure, so the
 // rules can be tested without a clock or a database.
+import { LOW_STOCK } from './menu';
+
 export const DEVICE_KINDS = ['kiosk', 'kitchen', 'board', 'owner'] as const;
 export type DeviceKind = (typeof DEVICE_KINDS)[number];
 export const ERROR_SOURCES = [...DEVICE_KINDS, 'bill', 'server'] as const;
@@ -69,6 +71,7 @@ export interface SystemInput {
   ownerPinSet?: boolean; // does the owner app have its own PIN yet?
   upiBackAt?: string | null; // when a QR was last made after UPI had failed (lib/system.ts upiState)
   fssaiFeePaidUpto?: string; // YYYY-MM-DD: the registration lapses if the yearly fee is not paid by then
+  stock?: { id: string; name: string; left: number }[]; // dishes the owner counts (cans), on the kiosk
 }
 
 // The server marks an error this way when the payment provider would not start a UPI payment, so
@@ -178,6 +181,23 @@ export function problems(s: SystemInput): Problem[] {
         hint: `Pay the yearly fee at foscos.fssai.gov.in (paid up to ${s.fssaiFeePaidUpto}), then ask for the date in the app to be updated.`,
       });
   }
+  // Counted dishes running out (cans): told once at 3 left and once at none, and over when more is added.
+  for (const d of s.stock ?? []) {
+    if (d.left === 0)
+      out.push({
+        key: `stock-out:${d.id}`,
+        level: 'warn',
+        text: `${d.name} is sold out`,
+        hint: 'The kiosk shows it as Sold out. Add the new count on its page in Menu when more comes.',
+      });
+    else if (d.left <= LOW_STOCK)
+      out.push({
+        key: `stock-low:${d.id}`,
+        level: 'warn',
+        text: `${d.name}: only ${d.left} left`,
+        hint: 'Add the new count on its page in Menu when a delivery comes.',
+      });
+  }
   if (s.testMode)
     out.push({
       key: 'test',
@@ -198,7 +218,9 @@ export const clip = (v: unknown, max: number): string =>
 
 // Which problems are worth waking the owner's phone for: anything that may be losing orders or
 // money now, and any shop screen gone silent. A stale version or test mode can wait for a look.
-export const worthAPush = (p: Problem) => p.level === 'bad' || p.key.startsWith('silent:');
+// A counted dish running low or out is pushed too: it is stock to buy before customers find none.
+export const worthAPush = (p: Problem) =>
+  p.level === 'bad' || p.key.startsWith('silent:') || p.key.startsWith('stock-');
 
 export interface Alert {
   key: string;

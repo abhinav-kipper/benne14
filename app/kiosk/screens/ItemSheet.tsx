@@ -2,7 +2,7 @@
 // One dish: extras, kitchen notes, the filter-coffee pairing and quantity.
 import { useState } from 'react';
 import { useCatalog } from '@/components/Catalog';
-import { itemById, notesFor, pairingFor } from '@/lib/menu';
+import { itemById, notesFor, pairingFor, roomFor } from '@/lib/menu';
 import { priceLine, type CartLine } from '@/lib/pricing';
 import { Photo, type Line } from './shared';
 
@@ -10,12 +10,14 @@ export function ItemSheet({
   itemId,
   editing,
   inCart,
+  already = 0,
   onClose,
   onAdd,
 }: {
   itemId: string;
   editing?: Line;
   inCart: string[]; // item ids already in the order: a drink in it is not offered again
+  already?: number; // how many of this dish the order has besides the line being edited (a counted dish stops at what is left)
   onClose: () => void;
   onAdd: (l: CartLine, drinks: Record<string, number>) => void;
 }) {
@@ -40,6 +42,8 @@ export function ItemSheet({
   // "Goes well with": one drink beside a food dish, with its own counter. How many dosas and how many
   // coffees are two separate numbers, as a family orders them.
   const [drinkQty, setDrinkQty] = useState(0);
+  const room = roomFor(item, already); // a counted dish: no more than are left
+  const most = Math.max(1, room);
   const line: CartLine = { itemId, qty, choices, notes };
   const pairing = itemById(pairingFor(item.id), catalog); // undefined when the owner has hidden it
   const showPair = !!pairing && item.cat !== 'drinks' && !inCart.includes(pairing.id) && !editing && !pairing.soldOut;
@@ -169,7 +173,7 @@ export function ItemSheet({
                   </button>
                   <span data-testid="pair-qty">{drinks}</span>
                   <button
-                    onClick={() => setDrinkQty((n) => Math.min(10, n + 1))}
+                    onClick={() => setDrinkQty((n) => Math.min(10, roomFor(pairing, 0), n + 1))}
                     aria-label={`One more ${pairing.name}`}
                   >
                     +
@@ -183,14 +187,21 @@ export function ItemSheet({
           <div className="step">
             <button onClick={() => setQty((q) => Math.max(1, q - 1))}>−</button>
             <span>{qty}</span>
-            <button onClick={() => setQty((q) => Math.min(20, q + 1))}>+</button>
+            <button
+              onClick={() => setQty((q) => Math.min(20, most, q + 1))}
+              disabled={qty >= most}
+              data-testid="sheet-more"
+            >
+              +
+            </button>
           </div>
           <button
             className="btn-benne"
             onClick={() => onAdd(line, showPair && drinks ? { [pairing.id]: drinks } : {})}
+            disabled={room === 0}
             data-testid="add-to-order"
           >
-            <span>{editing ? 'Update order' : 'Add to order'}</span>
+            <span>{room === 0 ? 'No more left' : editing ? 'Update order' : 'Add to order'}</span>
             <span className="amt">₹{total}</span>
           </button>
         </div>

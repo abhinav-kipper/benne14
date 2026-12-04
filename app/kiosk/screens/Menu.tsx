@@ -2,7 +2,8 @@
 // The menu: categories on the left, the house special, then every dish with its quick + / − stepper.
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useCatalog } from '@/components/Catalog';
-import { visibleItems, type MenuItem } from '@/lib/menu';
+import { roomFor, visibleItems, type MenuItem } from '@/lib/menu';
+import { lowStock } from '@/lib/stock';
 import { Chevron, Photo, StartOverIcon, type Line } from './shared';
 
 export function MenuScreen(p: {
@@ -57,7 +58,12 @@ export function MenuScreen(p: {
           −
         </button>
         <span>{q}</span>
-        <button aria-label="more" onClick={() => p.setQty(last.uid, last.qty + 1)}>
+        <button
+          aria-label="more"
+          onClick={() => p.setQty(last.uid, last.qty + 1)}
+          disabled={roomFor(i, q) === 0}
+          data-testid={`more-${i.id}`}
+        >
           +
         </button>
       </div>
@@ -191,6 +197,11 @@ export function MenuScreen(p: {
                       <h4>{i.name}</h4>
                       <p className="hdesc">{i.desc}</p>
                       <span className="price">₹{i.price}</span>
+                      {lowStock(i) && (
+                        <span className="left" data-testid={`left-${i.id}`}>
+                          Only {i.left} left
+                        </span>
+                      )}
                     </div>
                     {stepper(i)}
                   </div>
