@@ -123,7 +123,8 @@ test('a ticked box puts the number on the offers list; a number typed under othe
   await page.getByTestId('add-to-order').click();
   await page.getByTestId('cartbar').click();
   await page.getByTestId('phone-input').fill(phone);
-  await page.getByTestId('offers-tick').check({ force: true });
+  await page.locator('.wa-tick').click(); // the customer taps the words or the box
+  await expect(page.getByTestId('offers-tick')).toBeChecked();
   await page.getByTestId('dine-in').click();
   await page.getByTestId('continue-to-pay').click();
   await page.getByTestId('pay-cash').click();

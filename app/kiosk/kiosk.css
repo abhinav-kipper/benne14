@@ -1071,6 +1071,7 @@
   user-select: text;
 }
 .k-cart .name .wa-tick {
+  position: relative;
   margin-top: 12px;
   display: flex;
   align-items: center;
