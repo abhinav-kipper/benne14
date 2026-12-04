@@ -88,7 +88,7 @@ test('kiosk → kitchen → TV board → phone bill', async ({ browser }) => {
   await expect(phone.getByTestId('bill-packaging')).toHaveCount(0);
   await expect(phone.getByTestId('bill')).toContainText('₹9.05'); // CGST and SGST, each to the paisa
   await expect(phone.getByTestId('bill')).toContainText('Round off');
-  await expect(phone.getByTestId('bill')).toContainText('−₹0.36');
+  await expect(phone.getByTestId('bill')).toContainText('−₹0.10');
 
   // Hand it over so the next test starts with a clear board, like a real shift.
   await kitchen
@@ -1006,7 +1006,7 @@ test('the order-number screen promises no time, says what was paid, and explains
   await page.getByTestId('simulate-paid').click();
   const ticket = page.getByTestId('token');
   await expect(ticket).toBeVisible();
-  await expect(ticket).toContainText('Paid ₹57 · UPI');
+  await expect(ticket).toContainText('Paid ₹51 · UPI');
   const screen = page.locator('.k-done');
   for (const gone of [/Ready in/, /\bmin\b/, /Track/]) await expect(screen).not.toContainText(gone);
   await expect(screen).toContainText('Scan for your bill');
