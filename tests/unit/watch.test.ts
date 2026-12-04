@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { vapid } from '@/lib/push';
 import { MemoryStore } from '@/lib/store/memory';
 import { alertChanges, isPushEndpoint, worthAPush, type Problem } from '@/lib/system';
-import { watch } from '@/lib/watch';
+import { systemReport, watch } from '@/lib/watch';
 
 const prob = (key: string, level: Problem['level'] = 'bad'): Problem => ({ key, level, text: key });
 const phone = (n: number) => ({
@@ -88,5 +88,27 @@ describe('alerts to the owner’s phone', () => {
       null,
     ])
       expect(isPushEndpoint(bad), String(bad)).toBe(false);
+  });
+});
+
+describe('when a silent screen is worth an alert', () => {
+  afterEach(() => vi.useRealTimers());
+  const silent = async (s: MemoryStore) =>
+    (await systemReport(s)).problems.map((p) => p.key).filter((k) => k.startsWith('silent:'));
+
+  it('the shop’s screens are watched from noon to closing, IST: an hour before the shop opens at 1 pm', async () => {
+    vi.useFakeTimers();
+    const s = new MemoryStore();
+    vi.setSystemTime(new Date('2026-12-04T22:00:00+05:30')); // last night, the kiosk was last heard from
+    await s.beat({ id: 'k1', kind: 'kiosk', screen: null, build: 'v' });
+    await s.markDevice('k1', true);
+    vi.setSystemTime(new Date('2026-12-05T11:59:00+05:30'));
+    expect(await silent(s)).toEqual([]);
+    vi.setSystemTime(new Date('2026-12-05T12:00:00+05:30'));
+    expect(await silent(s)).toEqual(['silent:kiosk']);
+    vi.setSystemTime(new Date('2026-12-05T22:59:00+05:30'));
+    expect(await silent(s)).toEqual(['silent:kiosk']);
+    vi.setSystemTime(new Date('2026-12-05T23:00:00+05:30'));
+    expect(await silent(s)).toEqual([]);
   });
 });

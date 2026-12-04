@@ -60,5 +60,5 @@ Safety and money. None of this is visible to customers, all of it matters.
 2. ~~GSTIN, FSSAI number, shop address; whether prices include GST~~ On the bill since 2026-11-16; GST is 5% added on top of the menu price.
 3. ~~Go-ahead for the paid Vercel and Supabase plans~~ Yes (2026-11-14); the upgrade itself is still open.
 4. Tablet model and Android version; whether a receipt printer is wanted.
-5. Opening hours: the shop opens at 1 pm (owner, 2026-12-04); closing is still assumed to be 11 pm (`SHOP.hours` in `lib/shop.ts`).
+5. Opening hours: the shop opens at 1 pm (owner, 2026-12-04); closing is still assumed to be 11 pm, and the screens are watched from noon (`SHOP.hours` in `lib/shop.ts`).
 6. ~~A launch date to work back from~~ Live since 2026-11-28.
