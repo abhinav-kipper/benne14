@@ -160,6 +160,15 @@ test('a test run: PIN to start, test orders through kiosk, kitchen and TV, and n
   await again.getByTestId('pay-cash').click();
   await expect(again.getByTestId('at-counter')).toBeVisible(); // a real order: it waits for the money
   await expect(again.getByTestId('test-pin')).toHaveCount(0);
+
+  // Handed over, the test order is off the rail and the TV, and the "Test run" bar goes with it
+  // (it used to stay ten more minutes on an empty screen).
+  await expect(kitchen.getByTestId('kitchen-testbar')).toBeVisible();
+  const done = await request.post(`/api/orders/${t1.id}/status`, { data: { to: 'handed_over' }, headers: H });
+  expect(done.ok()).toBe(true);
+  await expect(kitchen.getByTestId('chit-T1')).toHaveCount(0, { timeout: TV_WAIT });
+  await expect(kitchen.getByTestId('kitchen-testbar')).toHaveCount(0);
+  await expect(tv.getByTestId('board-testbar')).toHaveCount(0, { timeout: TV_WAIT });
 });
 
 test('the test checkout is locked: kiosk key, staff PIN and a run that is on, all three', async ({

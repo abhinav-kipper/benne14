@@ -46,7 +46,7 @@ export async function systemReport(store: Store) {
     phones: subs.length, // how many phones have notifications on
     problems: problems({
       now,
-      open: hour >= SHOP.hours.open && hour < SHOP.hours.close,
+      open: hour >= SHOP.hours.watchFrom && hour < SHOP.hours.close,
       build: BUILD_ID,
       screensBuild: SCREENS_ID,
       devices,

@@ -207,7 +207,7 @@ export function Offers(p: Ctx) {
                 <p className="i-foot" data-testid={st.offer?.minOrder ? 'offer-min-note' : undefined}>
                   Paid orders only. Order sizes are dishes and drinks, before GST and the discount.
                   {st.offer?.minOrder
-                    ? ` The ₹${st.offer.minOrder} minimum is counted the same way, so a bill a little over ₹${st.offer.minOrder} (GST and takeaway packaging added) can still miss it.`
+                    ? ` The ₹${st.offer.minOrder} minimum is counted the same way, so a bill a little over ₹${st.offer.minOrder} (GST added) can still miss it.`
                     : ''}
                 </p>
               </div>

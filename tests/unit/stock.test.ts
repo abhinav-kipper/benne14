@@ -1,7 +1,6 @@
-// Counting stock (cans of cold drink): the count, the kiosk's limits, packaging and the owner's alerts.
+// Counting stock (cans of cold drink): the count, the kiosk's limits and the owner's alerts.
 import { describe, expect, it } from 'vitest';
 import { mergeCatalog, roomFor, type Overrides } from '@/lib/menu';
-import { priceOrder } from '@/lib/pricing';
 import { lowStock, nextStock, shortOf } from '@/lib/stock';
 import { problems, worthAPush } from '@/lib/system';
 
@@ -63,28 +62,6 @@ describe('stock', () => {
       { seen: '3', add: 1 },
     ])
       expect(nextStock(b)).toHaveProperty('error');
-  });
-
-  it('a counted dish has no packaging on takeaway; other dishes keep theirs', () => {
-    const cat = mergeCatalog(with_({ [coffee]: { stock: 10 } }));
-    const p = priceOrder(
-      [
-        { itemId: coffee, qty: 2, choices: { sugar: ['regular'] }, notes: [] },
-        { itemId: 'masala-dosa', qty: 1, choices: {}, notes: [] },
-      ],
-      cat,
-      null,
-      'takeaway',
-    );
-    expect(p.lines.map((l) => l.pack)).toEqual([0, 15]);
-    expect(
-      priceOrder(
-        [{ itemId: coffee, qty: 1, choices: { sugar: ['regular'] }, notes: [] }],
-        mergeCatalog(with_({})),
-        null,
-        'takeaway',
-      ).lines[0].pack,
-    ).toBe(5);
   });
 
   it("tells the owner's phone once at 3 left and once when sold out", () => {

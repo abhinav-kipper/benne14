@@ -24,18 +24,11 @@ export function billFor(taxable: number) {
 }
 const MAX_QTY = 20;
 
-// Packaging on a takeaway order (owner's call, 2026-11-28): a charge per item packed, less for a cup
-// of coffee or tea than for a dish. Extras are packed with their dish and add nothing. It is part of
-// the taxable value (GST is charged on it, as on the food) and a discount code does not reduce it.
-// Dine-in orders have none.
-export const PACK_PER_DISH = 15;
-export const PACK_PER_DRINK = 5;
-const DRINK_SECTIONS = ['drinks'];
-// (The ₹1 payment-test item, which exists only in test mode, stays exactly ₹1.)
-export const packFor = (cat: string) =>
-  cat === 'test' ? 0 : DRINK_SECTIONS.includes(cat) ? PACK_PER_DRINK : PACK_PER_DISH;
-// What packaging an order was charged, read from its own lines: each line of a takeaway order
-// carries what packing one of it cost, so later changes to the rates never alter a past bill.
+// Packaging on a takeaway order was charged from 2026-11-28 to 2026-12-04 (₹15 a dish, ₹5 a coffee
+// or tea, in the taxable value). The owner took it off: customers did not like it. Nothing is
+// charged now, for any order type. Orders from those days keep theirs: each line of such an order
+// carries what packing one of it cost (`pack`), which is why the bill, the owner's Orders tab and
+// the reports still read it with packagingOf, and why it must stay.
 export const packagingOf = (lines: { qty: number; pack?: number }[]) =>
   lines.reduce((a, l) => a + (l.pack ?? 0) * l.qty, 0);
 
@@ -61,14 +54,14 @@ export interface PricedLine {
   lineTotal: number; // rupees
   mods: PricedMod[];
   notes: { id: string; label: string }[];
-  pack?: number; // takeaway only: packaging for one of this line, rupees. Not part of lineTotal.
+  pack?: number; // on takeaway orders of 28 Nov to 4 Dec 2026 only: packaging for one of this line, rupees. Not part of lineTotal.
   reward?: true; // the stamp card's free dish (lib/loyalty.ts): ₹0, made by the kitchen like any other line
 }
 
 export interface PricedOrder {
   lines: PricedLine[];
   itemCount: number;
-  subtotal: number; // taxable value: item total minus any discount, plus packaging (takeaway), rupees, 2dp
+  subtotal: number; // taxable value: item total minus any discount (plus packaging on an old takeaway), rupees, 2dp
   cgst: number;
   sgst: number;
   roundOff: number; // what rounding the total to the rupee added (+) or took (−), rupees, 2dp
@@ -150,21 +143,15 @@ export function priceLine(line: CartLine, cat: Catalog = BASE_CATALOG): PricedLi
   };
 }
 
-// `type`: a takeaway order is charged packaging; dine-in (and a cart whose type is not chosen yet) is not.
+// `_type`: kept for its callers; a takeaway is priced like a dine-in since packaging came off (above).
 export function priceOrder(
   cart: CartLine[],
   cat: Catalog = BASE_CATALOG,
   code?: DiscountRule | null,
-  type?: 'dine_in' | 'takeaway' | null,
+  _type?: 'dine_in' | 'takeaway' | null,
 ): PricedOrder {
   if (!cart.length) throw new OrderError('Cart is empty');
-  const lines = cart.map((l) => {
-    const line = priceLine(l, cat);
-    if (type !== 'takeaway') return line;
-    const it = cat.items.find((i) => i.id === line.itemId)!;
-    // a counted dish (a can of cold drink) is handed over as it comes: nothing to pack
-    return { ...line, pack: it.left !== undefined ? 0 : packFor(it.cat) };
-  });
+  const lines: PricedLine[] = cart.map((l) => priceLine(l, cat));
   const gross = lines.reduce((a, l) => a + l.lineTotal, 0);
   // (an order with a combo or deal in it takes no discount)
   const d = code && !hasDeal(lines, cat) ? discountFor(gross, code) : { amount: 0, short: 0 };

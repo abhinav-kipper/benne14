@@ -76,9 +76,9 @@ test('the server sets every price; whatever the client sends is ignored', async 
   });
   const o = await r.json();
   expect(o.lines[0].unitPrice).toBe(234); // 209 + 25 extra benne
-  expect(o.lines[0].pack).toBe(15); // takeaway: packaging is the server's to add, too
-  expect(o.subtotal).toBe(249);
-  expect(o.total).toBe(261); // 234 + ₹15 packaging = 249, + ₹12.45 GST = 261.45
+  expect(o.lines[0].pack).toBeUndefined(); // a takeaway is charged no packaging (owner, 2026-12-04)
+  expect(o.subtotal).toBe(234);
+  expect(o.total).toBe(246); // 234 + ₹11.70 GST = 245.70
 });
 
 test('names are cleaned before they reach the TV', async ({ request }) => {
