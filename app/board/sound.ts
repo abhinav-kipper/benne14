@@ -16,9 +16,11 @@ export function collectable(orders: Order[]): Map<string, number> {
 // Did any order gain something to collect? Taking a tick back, or handing an order over, is not news.
 export const rose = (before: Map<string, number>, now: Map<string, number>) =>
   [...now].some(([id, n]) => n > (before.get(id) ?? 0));
-// What the TV remembers having announced. An order that is handed over, or gone from the list, keeps
-// its count: if the kitchen takes the hand-over back it returns as ready, and that was already called.
-// An order still being made is counted afresh, so one sent back to the tawa is called again.
+// What the TV remembers having announced. An order that is handed over keeps its count: if the
+// kitchen takes the hand-over back it returns as ready, and that was already called. An order still
+// being made is counted afresh, so one sent back to the tawa is called again. A hand-over taken back
+// much later, once the order has left the TV's list (ten minutes), is called again: hold.ts shows it
+// as new to the TV, and by then the customer has walked away.
 export function remember(before: Map<string, number> | null, orders: Order[]): Map<string, number> {
   const m = new Map(before ?? []);
   const now = collectable(orders);
@@ -58,9 +60,10 @@ export const ringAt = (now: number, last: number | null): number | null =>
 function dingDong(c: AudioContext, last: number | null): number | null {
   const at = ringAt(c.currentTime, last);
   if (at === null) return last;
-  // A TV's speaker goes to sleep in a silence and swallows the first moment of the next sound: the
-  // "ding" was sometimes lost and only the "dong" heard (owner, 2026-12-04). A hum too quiet to hear
-  // wakes it first, and the bells start once it is awake.
+  // The "ding" was sometimes lost and only the "dong" heard (owner, 2026-12-04). The suspected cause:
+  // a TV's speaker goes to sleep in a silence and swallows the first moment of the next sound. A hum
+  // too quiet to hear plays first to wake it. Not proven on the shop's TV: if the ding still goes
+  // missing, make the hum louder or longer before trying anything else.
   const o = c.createOscillator(),
     g = c.createGain();
   o.frequency.value = 110;

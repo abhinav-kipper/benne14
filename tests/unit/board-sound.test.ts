@@ -37,8 +37,6 @@ describe('when the TV chimes', () => {
     const ready = remember(null, [o('a', 'ready', [2, 1])]);
     const gone = remember(ready, [o('a', 'handed_over', [2, 1])]);
     expect(rose(gone, collectable([o('a', 'ready', [2, 1])]))).toBe(false);
-    // the same once it has left the TV's list altogether
-    expect(rose(remember(gone, []), collectable([o('a', 'ready', [2, 1])]))).toBe(false);
   });
   it('marked ready by mistake, sent back with its ticks cleared, is called again when it really is ready', () => {
     const ready = remember(null, [o('a', 'ready', [2, 1])]);
