@@ -367,8 +367,8 @@ export default function Board() {
           </div>
         </div>
       )}
-      {/* a test run's orders are on screen (owner app → Technical detail) */}
-      {live?.some((o) => o.test) && (
+      {/* a test run's orders are on screen (owner app → Technical detail); a collected one is not */}
+      {live?.some((o) => o.test && o.status !== 'handed_over') && (
         <div className="testbar" data-testid="board-testbar">
           Test run<small>Orders marked T are tests, not customer orders.</small>
         </div>

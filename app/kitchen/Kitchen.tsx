@@ -335,8 +335,9 @@ export default function Kitchen() {
           onUnready={(o) => move(o, 'cooking', false)}
         />
       )}
-      {/* a test run's orders are on the rail (owner app → Technical detail) */}
-      {(orders ?? []).some((o) => o.test) && (
+      {/* a test run's orders are on the rail (owner app → Technical detail); one already handed over
+          is off the rail, so it no longer keeps the bar up (owner, 2026-12-04) */}
+      {(orders ?? []).some((o) => o.test && o.status !== 'handed_over') && (
         <div className="testbar" data-testid="kitchen-testbar">
           Test run<small>Orders marked T are tests.</small>
         </div>
