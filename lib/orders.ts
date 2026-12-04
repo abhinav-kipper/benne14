@@ -257,6 +257,9 @@ export const isDay = (s: unknown): s is string =>
   new Date(Date.parse(s + 'T00:00:00Z')).toISOString().startsWith(s);
 
 export const formatToken = (n: number) => String(n);
+// The day's first order number (owner, 2026-12-04: a day starts at 10, not 1). The database's own
+// counter says the same in migration 0025.
+export const FIRST_TOKEN = 10;
 
 // Orders placed before plain numbers were stored as "A-042"; show them as "42" too.
 export const plainToken = (t: string) => t.replace(/^[A-Z]-0*(?=\d)/, '');

@@ -45,7 +45,14 @@ export type KioskSwitch = (typeof KIOSK_SWITCHES)[number];
 export type KioskAsks = Pick<KioskSettings, KioskSwitch>;
 // …and the open offer, if a code is one today (lib/offer.ts). Missing in an answer = none.
 // …and whether a test run is on (lib/store/testrun.ts). Missing = no.
-export type KioskSays = KioskAsks & { offer?: DiscountRule | null; test?: boolean };
+// …and what the number box is for: the bill on WhatsApp, and a review request after it
+// (lib/whatsapp.ts). Missing = neither: the box is for offers, as it always was.
+export type KioskSays = KioskAsks & {
+  offer?: DiscountRule | null;
+  test?: boolean;
+  waBill?: boolean;
+  waReview?: boolean;
+};
 
 // "welcome 10" → "WELCOME10". null when it can't be a code.
 export function cleanCode(v: unknown): string | null {

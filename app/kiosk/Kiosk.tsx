@@ -38,6 +38,9 @@ import { TestBanner, useTestPin } from './TestRun';
 
 const UPI_RETRY_MS = 60_000;
 
+// A fresh answer taken while a customer is paying: everything but what the number box said. The
+// number was typed under the words the cart showed, and the order must say those, not newer ones.
+const asShown = (cur: KioskSays, k: KioskSays): KioskSays => ({ ...k, waBill: cur.waBill, waReview: cur.waReview });
 const TEST_RUN_MS = 20_000; // how often an idle or browsing kiosk asks whether a test run is on
 const PAY_WAYS_MS = 4000; // how often the pay screens re-read the owner's Card and Cash switches
 
@@ -98,7 +101,7 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
   usePoll(
     async () => {
       const k = await api.kiosk();
-      setAsks(k);
+      setAsks((cur) => asShown(cur, k));
     },
     PAY_WAYS_MS,
     screen === 'pay' || screen === 'upi',
@@ -357,7 +360,9 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
                   phone: asks.phone ? cleanPhone(phone) : null,
                   expectTotal: priced.total,
                   // sent only with the stamp card on, so an order without it is the request it always was
-                  offers: asks.stamps && cleanPhone(phone) ? offers : undefined,
+                  offers: (asks.stamps || asks.waBill) && cleanPhone(phone) ? offers : undefined,
+                  // the number was typed under "Get your bill on WhatsApp": only then is a bill sent
+                  bill: asks.waBill && !asks.stamps && asks.phone && cleanPhone(phone) ? true : undefined,
                   reward: free ? true : undefined,
                 });
               } catch (e) {

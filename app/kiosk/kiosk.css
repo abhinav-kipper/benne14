@@ -1070,6 +1070,44 @@
   -webkit-user-select: text;
   user-select: text;
 }
+.k-cart .name .wa-tick {
+  position: relative;
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--t-min);
+  color: var(--cream);
+}
+.k-cart .name .wa-tick input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.k-cart .name .wa-tick i {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 2px solid var(--cream-2);
+  background: var(--s1);
+  display: grid;
+  place-items: center;
+}
+.k-cart .name .wa-tick input:checked + i {
+  background: var(--benne);
+  border-color: var(--benne);
+}
+.k-cart .name .wa-tick input:checked + i::after {
+  content: '';
+  width: 14px;
+  height: 7px;
+  margin-top: -3px;
+  border-left: 3px solid #111;
+  border-bottom: 3px solid #111;
+  transform: rotate(-45deg);
+}
 .k-cart .foot {
   border-top: 1px solid var(--line);
   padding: 18px 24px 22px;

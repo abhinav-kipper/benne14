@@ -1066,7 +1066,7 @@ test('TV: one key press switches sound on, then every newly ready dish and order
   ).json();
   await request.post(`/api/orders/${o.id}/status`, { data: { to: 'new' }, headers: staffPin });
   const tv = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-  // count the notes the page plays (a ding-dong is two bells of four notes each)
+  // count the notes the page plays (a ding-dong is a hum to wake the speaker and two bells of four notes each)
   await tv.addInitScript(() => {
     const w = window as unknown as { notes: number };
     w.notes = 0;
@@ -1099,7 +1099,21 @@ test('TV: one key press switches sound on, then every newly ready dish and order
   await tick(1, 1);
   await request.post(`/api/orders/${o.id}/status`, { data: { to: 'ready' }, headers: staffPin });
   // said a few seconds after the kitchen, and a ding-dong keeps its distance from the one before
-  await expect.poll(notes, { timeout: 25_000 }).toBeGreaterThanOrEqual(quiet + 8);
+  await expect.poll(notes, { timeout: 25_000 }).toBeGreaterThanOrEqual(quiet + 9);
+
+  // Handed over, and then the hand-over taken back: the order is on the TV again, with no second call
+  const onTv = tv.locator(`[data-testid="board-hero"], [data-testid="board-ready-${o.token}"]`).filter({
+    has: tv.locator('.num', { hasText: new RegExp(`^${o.token}$`) }),
+  });
+  await expect(onTv).toHaveCount(1, { timeout: TV_WAIT });
+  await tv.waitForTimeout(1000); // the ding-dong above has been drawn in full
+  const rung = await notes();
+  await request.post(`/api/orders/${o.id}/status`, { data: { to: 'handed_over' }, headers: staffPin });
+  await expect(onTv).toHaveCount(0, { timeout: TV_WAIT });
+  await request.post(`/api/orders/${o.id}/status`, { data: { to: 'ready' }, headers: staffPin });
+  await expect(onTv).toHaveCount(1, { timeout: TV_WAIT + 8000 });
+  await tv.waitForTimeout(2500);
+  expect(await notes()).toBe(rung);
   await tv.close();
 });
 

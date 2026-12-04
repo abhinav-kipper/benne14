@@ -25,4 +25,6 @@ export const MIGRATIONS = [
   '0021_money',
   '0022_money_items',
   '0023_test_run',
+  '0024_whatsapp',
+  '0025_first_token',
 ];

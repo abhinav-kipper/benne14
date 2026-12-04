@@ -31,6 +31,12 @@ export interface SystemReport {
   phones: number; // phones with notifications on
 }
 // until: when the run switches itself off (null: none is on). orders: today's test orders.
+// Owner app → Offers → WhatsApp (lib/whatsapp.ts)
+export interface WhatsApp {
+  settings: { bill: boolean; review: boolean; since: string | null };
+  ready: boolean; // are the account's keys set?
+  day: { bills: number; reviews: number; failed: number; waiting: number; lastError: string | null }; // the last 24 hours
+}
 export interface TestRun {
   until: string | null;
   orders: number;
@@ -158,6 +164,9 @@ export const admin = {
     }>('/api/admin/offers', {
       headers: pinHeader(pin),
     }),
+  whatsapp: (pin: string) => call<WhatsApp>('/api/admin/whatsapp', { headers: pinHeader(pin) }),
+  setWhatsapp: (pin: string, patch: { bill?: boolean; review?: boolean }) =>
+    call<WhatsApp>('/api/admin/whatsapp', { method: 'POST', body: JSON.stringify(patch), headers: pinHeader(pin) }),
   saveSettings: (pin: string, settings: Partial<KioskSettings>) =>
     call<{ settings: KioskSettings }>('/api/admin/offers', {
       method: 'POST',

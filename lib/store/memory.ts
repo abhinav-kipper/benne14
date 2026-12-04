@@ -6,6 +6,7 @@ import {
   givenOf,
   tickAgainst,
   tickProblem,
+  FIRST_TOKEN,
   formatToken,
   HANDED_MIN,
   isPaid,
@@ -26,6 +27,7 @@ import {
   isTestId,
 } from '../orders';
 import { DEFAULT_SETTINGS, type Customer, type DiscountCode, type KioskSettings } from '../discounts';
+import { WA_OFF, type WaKind, type WaRow, type WaSettings, type WaStatus } from '../whatsapp';
 import { optionKey, type CustomItem, type ExtrasLayout, type Overrides, type SectionsLayout } from '../menu';
 import type { LayoutPatch, MenuEdit } from './index';
 import { StoreError } from './error';
@@ -91,7 +93,9 @@ export class MemoryStore extends MemoryMoney {
     const existing = this.byKey.get(input.key);
     if (existing) return this.orders.get(existing)!;
     const day = istDay();
-    const n = (this.counters.get(day) ?? 0) + 1;
+    // MEMORY_FIRST_TOKEN: the browser tests were written when a day started at 1
+    const first = Number(process.env.MEMORY_FIRST_TOKEN) || FIRST_TOKEN;
+    const n = (this.counters.get(day) ?? first - 1) + 1;
     this.counters.set(day, n);
     const now = new Date().toISOString();
     const { discountShort: _short, ...priced } = input.priced;
@@ -399,6 +403,46 @@ export class MemoryStore extends MemoryMoney {
   }
   async listConsents() {
     return Object.fromEntries(this.consents);
+  }
+
+  // WhatsApp messages (lib/whatsapp.ts). MEMORY_WA=1 starts with both switches on, for the browser tests.
+  private wa: WaSettings =
+    process.env.MEMORY_WA === '1' ? { bill: true, review: true, since: istDay() } : { ...WA_OFF };
+  private waLog = new Map<string, WaRow>(); // "order id/kind" -> the message
+  async getWa() {
+    return { ...this.wa };
+  }
+  async saveWa(patch: Partial<WaSettings>, events: Omit<AdminEvent, 'at'>[]) {
+    this.wa = { ...this.wa, ...patch };
+    for (const e of events) await this.addEvent(e);
+    return { ...this.wa };
+  }
+  async waQueue(orderId: string, kind: WaKind, phone: string) {
+    const k = `${orderId}/${kind}`;
+    if (!this.waLog.has(k))
+      this.waLog.set(k, { orderId, kind, phone, status: 'queued', error: null, at: new Date().toISOString() });
+  }
+  async waRows(sinceIso: string, status?: WaStatus) {
+    return [...this.waLog.values()]
+      .filter((r) => r.at >= sinceIso && (!status || r.status === status))
+      .sort((a, b) => a.at.localeCompare(b.at))
+      .map((r) => ({ ...r }));
+  }
+  async waMove(orderId: string, kind: WaKind, from: WaStatus, to: WaStatus, error: string | null) {
+    const r = this.waLog.get(`${orderId}/${kind}`);
+    if (!r || r.status !== from) return false;
+    // checked and set in one go (nothing is awaited in between), as the database's unique index does
+    const going = (x: WaRow) =>
+      x.kind === 'review' && x.phone === r.phone && (x.status === 'sent' || x.status === 'sending');
+    if (kind === 'review' && to === 'sending' && [...this.waLog.values()].some(going)) return false;
+    r.status = to;
+    r.error = error;
+    return true;
+  }
+  async waReviewed(phone: string) {
+    return [...this.waLog.values()].some(
+      (r) => r.kind === 'review' && r.phone === phone && (r.status === 'sent' || r.status === 'sending'),
+    );
   }
 
   async dbStats(): Promise<DbStats> {

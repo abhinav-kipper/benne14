@@ -13,6 +13,7 @@ import { TestOrders } from '../testrun';
 import { DB_TIMEOUT_MS, type Db } from './shared';
 import { supabaseTestBackend } from './testrun';
 import * as system from './system';
+import * as whatsapp from './whatsapp';
 
 // (db, ...args) => result  becomes  (...args) => result
 type Bound<T> = { [K in keyof T]: T[K] extends (db: Db, ...args: infer A) => infer R ? (...args: A) => R : never };
@@ -60,5 +61,6 @@ export function supabaseStore(url: string, serviceKey: string, fetchImpl?: typeo
     ...bind(db, offers),
     ...bind(db, system),
     ...bind(db, money),
+    ...bind(db, whatsapp),
   };
 }

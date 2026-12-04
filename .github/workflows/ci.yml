@@ -104,7 +104,7 @@ jobs:
           - name: owner app and phones
             projects: admin android iphone
           - name: payments, a bad day, a whole day, a rush
-            projects: gateway instacollect badday day load
+            projects: gateway instacollect badday day load whatsapp
     steps:
       # The image has no git, and the build reads the commit and the committed files from it (the
       # shop screens' own version, lib/version.ts). One small package; the browsers stay in the image.
@@ -121,7 +121,7 @@ jobs:
       - name: Every suite is in a group
         run: |
           have=$(npx playwright test --list --reporter=json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.log([...new Set(j.config.projects.map(p=>p.name))].sort().join(" "))})')
-          want=$(echo "flow test-mode stamps offer testrun robustness admin android iphone gateway instacollect badday day load" | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//')
+          want=$(echo "flow test-mode stamps offer testrun robustness admin android iphone gateway instacollect badday day load whatsapp" | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//')
           echo "in the config: $have"; echo "in the groups: $want"
           [ "$have" = "$want" ]
         env:

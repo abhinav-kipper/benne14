@@ -19,6 +19,7 @@ lib/client/                          every browser API call and hook, one file p
 lib/gateway.ts  easebuzz.ts          payments; lib/kioskkey.ts the kiosk's signed key
 lib/system.ts  watch.ts  push.ts     System page rules, the check that runs them, notifications
 lib/tech.ts                          technical page: step timings, grouped errors, the report to paste
+lib/whatsapp.ts                      WhatsApp bill and review request to a customer: queued with the order, sent by a sweep after polls (docs/whatsapp.md)
 lib/store/testrun.ts                 the owner's test run: test orders kept apart from the real ones (docs/payments.md)
 scripts/                             serve-local.sh, stop-server.sh
 lib/store/memory.ts  supabase/       storage behind one interface (supabase/ has one file per area); both pass tests/support/store-contract.ts
@@ -80,6 +81,7 @@ Commands: `npm run dev` · `npm run check` (typecheck, lint, format check, unit 
 - A setting only takes effect after a redeploy, and only in the environments it is ticked for. `PAYMENTS` exists twice in Vercel, once for Production and once for Preview: edit each on its own (making one cover both fails with "already exists").
 - InstaCollect needs `PAYMENTS=instacollect` plus `EASEBUZZ_WIRE_KEY` and `EASEBUZZ_WIRE_SALT`. The gateway's `EASEBUZZ_KEY` is refused by InstaCollect ("Invalid key"). Owner app → System → Technical detail → Check InstaCollect proves the keys with no money moving.
 - Test mode is off unless `TEST_MODE=1` (previews only). Card and cash at the kiosk are not Vercel settings: owner app → Offers → On the kiosk → Card / Cash, each off by default (UPI only).
+- WhatsApp messages need `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_ID` (Meta's Cloud API) and migration 0024; `GET /api/health` shows `whatsapp`. Without them nothing is sent and the kiosk's number box stays "offers". The two switches are in the owner app → Offers → WhatsApp, off by default.
 - Keys go into Vercel, never the chat. The Wire pair was once pasted in chat (2026-11-21): ask Easebuzz for a fresh pair before launch.
 
 ## Debugging a live problem

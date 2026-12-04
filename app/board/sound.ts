@@ -16,9 +16,21 @@ export function collectable(orders: Order[]): Map<string, number> {
 // Did any order gain something to collect? Taking a tick back, or handing an order over, is not news.
 export const rose = (before: Map<string, number>, now: Map<string, number>) =>
   [...now].some(([id, n]) => n > (before.get(id) ?? 0));
+// What the TV remembers having announced. An order that is handed over keeps its count: if the
+// kitchen takes the hand-over back it returns as ready, and that was already called. An order still
+// being made is counted afresh, so one sent back to the tawa is called again. A hand-over taken back
+// much later, once the order has left the TV's list (ten minutes), is called again: hold.ts shows it
+// as new to the TV, and by then the customer has walked away.
+export function remember(before: Map<string, number> | null, orders: Order[]): Map<string, number> {
+  const m = new Map(before ?? []);
+  const now = collectable(orders);
+  for (const o of orders) if (o.status !== 'handed_over') m.set(o.id, now.get(o.id) ?? 0);
+  return m;
+}
 
 // The ding-dong (owner's pick, 2026-12-03): two bells, the second lower, drawn here so there is
 // nothing to download. A bell is a note with a few higher partials that die away sooner.
+const LEAD_S = 0.7; // the quiet hum before the bells, to wake the speaker
 const GAP_S = 8; // from one ding-dong to the next: a busy counter is called now and then, not rung at
 function bell(c: AudioContext, f: number, t: number, len: number, vol: number) {
   for (const [m, v] of [
@@ -48,8 +60,19 @@ export const ringAt = (now: number, last: number | null): number | null =>
 function dingDong(c: AudioContext, last: number | null): number | null {
   const at = ringAt(c.currentTime, last);
   if (at === null) return last;
-  bell(c, 659, at + 0.05, 1.6, 0.3);
-  bell(c, 523, at + 0.6, 2.0, 0.3);
+  // The "ding" was sometimes lost and only the "dong" heard (owner, 2026-12-04). The suspected cause:
+  // a TV's speaker goes to sleep in a silence and swallows the first moment of the next sound. A hum
+  // too quiet to hear plays first to wake it. Not proven on the shop's TV: if the ding still goes
+  // missing, make the hum louder or longer before trying anything else.
+  const o = c.createOscillator(),
+    g = c.createGain();
+  o.frequency.value = 110;
+  g.gain.value = 0.002;
+  o.connect(g).connect(c.destination);
+  o.start(at);
+  o.stop(at + LEAD_S + 0.1);
+  bell(c, 659, at + LEAD_S, 1.6, 0.3);
+  bell(c, 523, at + LEAD_S + 0.55, 2.0, 0.3);
   return at;
 }
 
@@ -93,7 +116,7 @@ export function useBoardSound(orders: Order[] | null): boolean | null {
     // not on the first load: what was already waiting when the TV started is not news
     if (seen.current && rose(seen.current, now) && audio.current?.state === 'running')
       lastRing.current = dingDong(audio.current, lastRing.current);
-    seen.current = now;
+    seen.current = remember(seen.current, orders);
   }, [orders]);
   return on;
 }

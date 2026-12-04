@@ -166,7 +166,7 @@ test('a test run: PIN to start, test orders through kiosk, kitchen and TV, and n
   await expect(kitchen.getByTestId('kitchen-testbar')).toBeVisible();
   const done = await request.post(`/api/orders/${t1.id}/status`, { data: { to: 'handed_over' }, headers: H });
   expect(done.ok()).toBe(true);
-  await expect(kitchen.getByTestId('chit-T1')).toHaveCount(0, { timeout: TV_WAIT });
+  await expect(kitchen.getByTestId('ready-T1')).toHaveCount(0, { timeout: TV_WAIT });
   await expect(kitchen.getByTestId('kitchen-testbar')).toHaveCount(0);
   await expect(tv.getByTestId('board-testbar')).toHaveCount(0, { timeout: TV_WAIT });
 });

@@ -5,6 +5,7 @@ import type { Customer, DiscountCode, KioskSettings } from '../discounts';
 import type { CustomItem, ExtrasLayout, Overrides, SectionsLayout } from '../menu';
 import type { MonthlyCost, Spend, SpendItem } from '../money';
 import type { AdminEvent, GatewayPayment, Order, OrderEvent, OrderStatus, PlaceOrderInput } from '../orders';
+import type { WaKind, WaRow, WaSettings, WaStatus } from '../whatsapp';
 import type { Alert, Device, DeviceKind, ErrorEntry } from '../system';
 import type { DbStats, Timing } from '../tech';
 import { MemoryStore, StoreError } from './memory';
@@ -72,6 +73,16 @@ export interface Store {
   // visit, so leaving it alone is not taking the yes back (ok = false is kept only for a number with
   // no answer yet). Before 0019 is run nothing is kept and nothing is listed.
   saveConsent(phone: string, ok: boolean): Promise<void>;
+  // WhatsApp messages to customers (lib/whatsapp.ts, migration 0024). Before it is run: both switches
+  // read as off, nothing can be queued, and no list ever throws for that reason.
+  getWa(): Promise<WaSettings>;
+  saveWa(patch: Partial<WaSettings>, events: Omit<AdminEvent, 'at'>[]): Promise<WaSettings>;
+  waQueue(orderId: string, kind: WaKind, phone: string): Promise<void>; // once per order and kind; a second call does nothing
+  waRows(sinceIso: string, status?: WaStatus): Promise<WaRow[]>; // queued since then (in that state only, if given), oldest first
+  // Move one message from one state to another; false when it was not in `from` (someone else has it),
+  // and for a review request going to "sending" while the same number has another being sent or sent.
+  waMove(orderId: string, kind: WaKind, from: WaStatus, to: WaStatus, error: string | null): Promise<boolean>;
+  waReviewed(phone: string): Promise<boolean>; // has this number been sent a review request (or is one going now)?
   listConsents(): Promise<Record<string, boolean>>;
   // Money out (owner app → Money, lib/money.ts, migration 0021). Before it is run the lists are empty
   // and the writes refuse (503), so the Money tab can say the update is needed.

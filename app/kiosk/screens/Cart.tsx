@@ -21,7 +21,7 @@ export function Cart(p: {
   setType: (t: OrderType) => void;
   name: string;
   setName: (n: string) => void;
-  asks: KioskAsks; // which optional fields the owner has switched on
+  asks: KioskAsks & { waBill?: boolean; waReview?: boolean }; // which optional fields the owner has switched on
   popular: string[]; // the shop's best sellers, best first
   phone: string;
   setPhone: (p: string) => void;
@@ -307,15 +307,35 @@ export function Cart(p: {
           />
         ) : (
           p.asks.phone && (
-            <div className="name">
+            <div className={`name ${p.asks.waBill ? 'wa' : ''}`} data-testid="phone-box">
               <div>
-                <b>Get offers and discounts</b>
+                <b>{p.asks.waBill ? 'Get your bill on WhatsApp' : 'Get offers and discounts'}</b>
                 {badPhone ? (
                   <span className="warn" data-testid="phone-error">
                     A mobile number has 10 digits. Fix it or clear the box.
                   </span>
+                ) : p.asks.waBill ? (
+                  <span>
+                    {p.asks.waReview
+                      ? 'We will send the bill, and one message later to ask how it was.'
+                      : 'We will send your bill there.'}{' '}
+                    Optional. Never shared.
+                  </span>
                 ) : (
                   <span>Share your number and we’ll send them on WhatsApp now and then. Optional. Never shared.</span>
+                )}
+                {/* with the box for the bill, offers are the customer's own tick, never ticked for them */}
+                {p.asks.waBill && (
+                  <label className="wa-tick">
+                    <input
+                      type="checkbox"
+                      checked={p.offers}
+                      onChange={(e) => p.setOffers(e.target.checked)}
+                      data-testid="offers-tick"
+                    />
+                    <i aria-hidden="true" />
+                    Send me offers and discounts too. If you want them, tick this.
+                  </label>
                 )}
               </div>
               <input

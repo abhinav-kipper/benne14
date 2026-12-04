@@ -27,13 +27,13 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       s = await fresh();
     });
 
-    it('places an order once per checkout key, with numbers 1, 2, 3…', async () => {
+    it('places an order once per checkout key, with numbers 10, 11, 12…', async () => {
       const first = input();
       const a = await s.placeOrder(first);
       const again = await s.placeOrder(first);
       const b = await s.placeOrder(input('upi', null));
       expect(again.id).toBe(a.id);
-      expect([a.token, b.token]).toEqual(['1', '2']);
+      expect([a.token, b.token]).toEqual(['10', '11']);
       expect(a).toMatchObject({
         status: 'awaiting_cash',
         customerName: 'Rahul',
@@ -46,11 +46,11 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       expect(await s.getOrder('00000000-0000-0000-0000-000000000000')).toBeNull();
     });
 
-    it('gives 30 orders placed at the same moment the numbers 1 to 30, none skipped or repeated', async () => {
+    it('gives 30 orders placed at the same moment the numbers 10 to 39, none skipped or repeated', async () => {
       const placed = await Promise.all(Array.from({ length: 30 }, () => s.placeOrder(input())));
-      expect(placed.map((o) => +o.token).sort((a, b) => a - b)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
+      expect(placed.map((o) => +o.token).sort((a, b) => a - b)).toEqual(Array.from({ length: 30 }, (_, i) => i + 10));
       expect(new Set(placed.map((o) => o.id)).size).toBe(30);
-      expect((await s.placeOrder(input())).token).toBe('31');
+      expect((await s.placeOrder(input())).token).toBe('40');
     });
 
     it('finds the order behind a kiosk checkout key, with the fingerprint it was placed under', async () => {
@@ -531,6 +531,56 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       expect(await s.listConsents()).toEqual({ '9876543210': true, '9123456780': false });
       await s.saveConsent('9123456780', true);
       expect(await s.listConsents()).toEqual({ '9876543210': true, '9123456780': true });
+    });
+
+    it('WhatsApp messages: switches off to begin with, a message queued once, claimed by one, a review once per number', async () => {
+      expect(await s.getWa()).toEqual({ bill: false, review: false, since: null });
+      expect(await s.saveWa({ bill: true, since: '2026-12-04' }, [])).toEqual({
+        bill: true,
+        review: false,
+        since: '2026-12-04',
+      });
+      expect(await s.getWa()).toEqual({ bill: true, review: false, since: '2026-12-04' });
+
+      const a = '11111111-1111-4111-8111-111111111111';
+      const b = '22222222-2222-4222-8222-222222222222';
+      const before = new Date(Date.now() - 60_000).toISOString();
+      await s.waQueue(a, 'bill', '9876543210');
+      await s.waQueue(a, 'bill', '9123456780'); // a second time: nothing changes
+      await s.waQueue(b, 'bill', '9876543210');
+      const rows = await s.waRows(before);
+      expect(rows.map((r) => [r.orderId, r.kind, r.phone, r.status, r.error])).toEqual([
+        [a, 'bill', '9876543210', 'queued', null],
+        [b, 'bill', '9876543210', 'queued', null],
+      ]);
+      expect(await s.waRows(new Date(Date.now() + 60_000).toISOString())).toEqual([]);
+      expect(await s.waRows(before, 'sent')).toEqual([]);
+      expect(await s.waRows(before, 'queued')).toHaveLength(2);
+
+      // only one of two servers moves it out of "queued"
+      expect(await s.waMove(a, 'bill', 'queued', 'sending', null)).toBe(true);
+      expect(await s.waMove(a, 'bill', 'queued', 'sending', null)).toBe(false);
+      expect(await s.waMove(a, 'bill', 'sending', 'failed', 'refused')).toBe(true);
+      expect(await s.waMove(a, 'review', 'queued', 'sending', null)).toBe(false); // no such message
+      expect((await s.waRows(before)).find((r) => r.orderId === a)).toMatchObject({
+        status: 'failed',
+        error: 'refused',
+      });
+
+      // a review request counts for the number only once it was sent
+      await s.waQueue(a, 'review', '9876543210');
+      expect(await s.waReviewed('9876543210')).toBe(false);
+      await s.waMove(a, 'review', 'queued', 'sending', null);
+      await s.waMove(a, 'review', 'sending', 'sent', null);
+      expect(await s.waReviewed('9876543210')).toBe(true);
+      expect(await s.waReviewed('9123456780')).toBe(false);
+      // a second request for the same number cannot even start going out; another number's can
+      await s.waQueue(b, 'review', '9876543210');
+      expect(await s.waMove(b, 'review', 'queued', 'sending', null)).toBe(false);
+      const c = '33333333-3333-4333-8333-333333333333';
+      await s.waQueue(c, 'review', '9123456780');
+      expect(await s.waMove(c, 'review', 'queued', 'sending', null)).toBe(true);
+      expect(await s.waReviewed('9123456780')).toBe(true); // one is going now
     });
 
     it('one device of each kind can be the shop’s own; the rest can be forgotten', async () => {

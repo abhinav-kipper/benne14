@@ -8,6 +8,7 @@ import type { CodeStats } from '@/lib/codestats';
 import { codeWords, offerWords } from './offerWords';
 import { CodeSheet } from './CodeSheet';
 import { KioskSwitches } from './KioskSwitches';
+import { WhatsAppCard } from './WhatsAppCard';
 import { Chevron, Top, dayLabel, inr, Say, type Ctx } from './shared';
 
 const SHOWN = 30; // customers listed on the phone; the CSV has all of them
@@ -92,6 +93,7 @@ export function Offers(p: Ctx) {
               flip={flip}
               stampsAvailable={data.stampsAvailable === true}
             />
+            <WhatsAppCard pin={pin} />
 
             <div className="mcat">
               <div className="hidden-h">

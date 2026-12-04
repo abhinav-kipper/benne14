@@ -7,6 +7,7 @@ const safeEnv = {
   STAFF_PIN: '2468',
   PAYMENTS: 'mock',
   MEMORY_CASH: '1', // tests place orders by cash; the switch itself is tested in admin.spec.ts
+  MEMORY_FIRST_TOKEN: '1', // the specs name orders 1, 2, 3; the shop's day starts at 10 (whatsapp.spec.ts checks that)
   // Blank the Supabase vars so tests never write to the real database, even on a machine that has
   // them set (the specs check /api/health before anything else runs).
   NEXT_PUBLIC_SUPABASE_URL: '',
@@ -56,6 +57,8 @@ export default defineConfig({
     },
     // The stamp card: switching it on changes the kiosk's cart and the phone bill, so a server of its own.
     { name: 'stamps', testMatch: 'stamp-card.spec.ts', use: { baseURL: 'http://localhost:3109' } },
+    // WhatsApp messages to customers: a server with made-up keys, talking to a stand-in for Meta.
+    { name: 'whatsapp', testMatch: 'whatsapp.spec.ts', use: { baseURL: 'http://localhost:3110' } },
     // The open offer: it changes every cart on its server, so it runs on the stamp card's server once
     // that suite is done (and leaves no offer behind).
     {
@@ -182,6 +185,26 @@ export default defineConfig({
       reuseExistingServer: false,
       // STAMPS_CARD=1: the stamp card is held back everywhere else (lib/loyalty.ts); this server tries it
       env: { ...safeEnv, TEST_MODE: '0', OWNER_PIN: '246810', STAMPS_CARD: '1' },
+    },
+    {
+      command: 'npx next start -p 3110',
+      url: 'http://localhost:3110',
+      timeout: 60_000,
+      reuseExistingServer: false,
+      // WhatsApp messages against the stand-in (made-up keys); both switches start on, a review
+      // request goes at once after hand-over, and the sweep runs on every poll
+      env: {
+        ...safeEnv,
+        TEST_MODE: '0',
+        OWNER_PIN: '246810',
+        WHATSAPP_TOKEN: 'FAKEWATOKEN',
+        WHATSAPP_PHONE_ID: '1234567890',
+        WHATSAPP_API_URL: 'http://localhost:3199/wa',
+        MEMORY_WA: '1',
+        MEMORY_FIRST_TOKEN: '', // as in the shop: the day's first order is number 10
+        WA_REVIEW_MIN: '0',
+        WA_EVERY_MS: '1',
+      },
     },
     {
       command: 'npx next start -p 3102',
