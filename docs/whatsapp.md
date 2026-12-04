@@ -8,7 +8,7 @@ What a customer gets after typing their number at the kiosk under "Get your bill
 1. **The bill**, within a few seconds of the order being paid (UPI at once; card or cash when the owner taps Paid).
 2. **One review request**, 30 minutes after hand-over for dine-in and 45 for takeaway. A number gets it once, ever. Never after a refund, and only to someone who was sent their bill.
 
-Nothing is sent: with the keys not set, with the bill switch off, with the stamp card on (its box says other words), for a cancelled or refunded order, for a test order, or more than three hours late. A message WhatsApp refuses is kept as "not sent" with the reason (owner app → Offers → WhatsApp shows the count and the latest reason) and is not tried again. It is logged as a note, never as an error: it must not raise the "orders failing" alarm.
+Nothing is sent: on a Vercel preview (previews share the shop's database, so WhatsApp never runs there, keys or not), with the keys not set, with the bill switch off, with the stamp card on (its box says other words), for a cancelled or refunded order, for a test order, or more than three hours late. A message WhatsApp refuses is kept as "not sent" with the reason (owner app → Offers → WhatsApp shows the count and the latest reason) and is not tried again. It is logged as a note, never as an error: it must not raise the "orders failing" alarm.
 
 Offers are separate: the tick "Send me offers and discounts too" starts unticked, and only a ticked box puts a number on the offers list (India's DPDP Act and WhatsApp's rules both want a clear yes).
 
@@ -19,7 +19,7 @@ Offers are separate: the tick "Send me offers and discounts too" starts unticked
 3. Add the shop's WhatsApp number to it. A number in use in the WhatsApp Business app usually has to be removed from the app first; a spare SIM is the safe choice.
 4. Verify the business with Meta.
 5. Create the four templates below (WhatsApp Manager → Message templates), language plain "English" (code `en`, not English US or UK), names exactly as written.
-6. In Vercel (Production): `WHATSAPP_TOKEN` (a permanent System User token with `whatsapp_business_messaging`) and `WHATSAPP_PHONE_ID` (the number's "Phone number ID", not the phone number). Redeploy. Keys go into Vercel, never the chat.
+6. In Vercel (Production): `WHATSAPP_TOKEN` (a permanent System User token with `whatsapp_business_messaging`) and `WHATSAPP_PHONE_ID` (the number's "Phone number ID", not the phone number). Redeploy. Keys go into Vercel, never the chat. Tick Production only, and first check that both switches in the owner app read Off.
 7. Run migration `0024_whatsapp.sql` in Supabase.
 8. `GET /api/health` shows `whatsapp: keys set`. Then owner app → Offers → WhatsApp → switch the bill on, place a test order with your own number, and switch the review request on.
 

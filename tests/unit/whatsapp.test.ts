@@ -13,6 +13,7 @@ import {
   sweep,
   verdict,
   waOnKiosk,
+  waReady,
   waTally,
   WA_KEEP_MS,
   type WaRow,
@@ -148,6 +149,21 @@ describe('the switches', () => {
     expect(offersTickSince(null, '2026-12-04')).toBe('2026-12-04');
     expect(offersTickSince('2026-12-10', '2026-12-04')).toBe('2026-12-04');
     expect(offersTickSince('2026-12-01', '2026-12-04')).toBe('2026-12-01');
+  });
+});
+
+describe('where WhatsApp can run', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it('needs both keys, and never runs on a preview (previews share the shop’s database)', () => {
+    vi.stubEnv('WHATSAPP_TOKEN', 't');
+    vi.stubEnv('WHATSAPP_PHONE_ID', '');
+    expect(waReady()).toBe(false);
+    vi.stubEnv('WHATSAPP_PHONE_ID', '1');
+    expect(waReady()).toBe(true);
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    expect(waReady()).toBe(false);
+    vi.stubEnv('VERCEL_ENV', 'production');
+    expect(waReady()).toBe(true);
   });
 });
 
