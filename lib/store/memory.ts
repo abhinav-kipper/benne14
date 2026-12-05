@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   canMove,
+  counts,
   givenOf,
   tickAgainst,
   tickProblem,
@@ -250,6 +251,10 @@ export class MemoryStore extends MemoryMoney {
     return [...this.orders.values()]
       .filter((o) => o.tokenDay >= fromDay && o.tokenDay <= toDay)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+  async firstOrderDay() {
+    const days = [...this.orders.values()].filter(counts).map((o) => o.tokenDay);
+    return days.length ? days.reduce((a, b) => (b < a ? b : a)) : null;
   }
 
   async refund(id: string, reason: string) {

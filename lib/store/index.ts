@@ -4,6 +4,7 @@ import 'server-only';
 import type { Customer, DiscountCode, KioskSettings } from '../discounts';
 import type { CustomItem, ExtrasLayout, Overrides, SectionsLayout } from '../menu';
 import type { MonthlyCost, Spend, SpendItem } from '../money';
+import type { StockCount } from '../stock';
 import type { AdminEvent, GatewayPayment, Order, OrderEvent, OrderStatus, PlaceOrderInput } from '../orders';
 import type { WaKind, WaRow, WaSettings, WaStatus } from '../whatsapp';
 import type { Alert, Device, DeviceKind, ErrorEntry } from '../system';
@@ -96,6 +97,12 @@ export interface Store {
   removeMonthlyCost(id: string): Promise<void>; // 404 if there is none
   listQuietDays(fromDay: string, toDay: string): Promise<string[]>; // days marked "nothing bought"
   setQuietDay(day: string, on: boolean): Promise<void>;
+  // The owner's counts of the food left at the end of a day (lib/stock.ts, migration 0026). Before it
+  // is run there are none and a save refuses (503).
+  stockCounts(): Promise<StockCount[]>; // oldest first
+  saveStockCount(c: StockCount): Promise<void>; // creates or replaces by day
+  removeStockCount(day: string): Promise<void>; // nothing there is not an error
+  firstOrderDay(): Promise<string | null>; // IST day of the earliest order that counts() (lib/orders.ts)
   // Watching the system (migration 0012). Before it is run these do nothing and list nothing:
   // a screen saying "I'm here" must never be what breaks the screen.
   beat(d: { id: string; kind: DeviceKind; screen: string | null; build: string | null }): Promise<void>;

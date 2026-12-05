@@ -146,7 +146,7 @@ export function stockOn(lots: Lot[], counts: StockCount[], day: string): { amoun
 
 // The most a count on `day` can be: the stock at the count before it (or 0) plus the stock bought
 // since, on the days as moved to opening day, so food used is never negative.
-export function maxCount(lots: Lot[], counts: StockCount[], _spends: Spend[], day: string): number {
+export function maxCount(lots: Lot[], counts: StockCount[], day: string): number {
   const before = counts.filter((c) => c.day < day).sort((a, b) => b.day.localeCompare(a.day))[0];
   const since = before ? before.day : '';
   const bought = lots.filter((l) => l.day > since && l.day <= day).reduce((a, l) => a + l.amount, 0);

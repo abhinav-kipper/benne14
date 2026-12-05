@@ -147,14 +147,14 @@ describe('the most a count can be', () => {
       buy('cups', '2026-12-03', 400, 10, 'packaging'),
     ];
     const lots = lotsOf(spends, null);
-    expect(maxCount(lots, [], spends, '2026-12-05')).toBe(4200);
-    expect(maxCount(lots, [{ day: '2026-11-30', amount: 800 }], spends, '2026-12-05')).toBe(800 + 1200);
-    expect(maxCount(lots, [{ day: '2026-12-05', amount: 99 }], spends, '2026-12-05')).toBe(4200);
+    expect(maxCount(lots, [], '2026-12-05')).toBe(4200);
+    expect(maxCount(lots, [{ day: '2026-11-30', amount: 800 }], '2026-12-05')).toBe(800 + 1200);
+    expect(maxCount(lots, [{ day: '2026-12-05', amount: 99 }], '2026-12-05')).toBe(4200);
   });
   it('is 0 before opening day, as purchases before it count from opening day', () => {
     const spends = [buy('rice', '2026-11-20', 3000)];
     const lots = lotsOf(spends, '2026-11-28');
-    expect(maxCount(lots, [{ day: '2026-11-25', amount: 3000 }], spends, '2026-11-25')).toBe(0);
+    expect(maxCount(lots, [{ day: '2026-11-25', amount: 3000 }], '2026-11-25')).toBe(0);
     expect(
       foodUsed(spends, [{ day: '2026-11-25', amount: 3000 }], '2026-11-28', '2026-11-01', '2026-11-30'),
     ).toMatchObject({ start: 0, used: 3000 - leftOf(lots[0], '2026-11-30') });

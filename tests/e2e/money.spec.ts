@@ -194,6 +194,42 @@ test('the Money API: owner PIN, bad input refused in words, retries saved once',
   expect((await change(request, { trip })).ok()).toBe(true);
   expect((await change(request, { trip: { ...trip, lines: [{ ...trip.lines[0], amount: 9999 }] } })).ok()).toBe(true);
   expect((await money(request)).summary.spent).toBe(spent + 90);
+
+  // the owner's count of food left: owner PIN, whole rupees, a day up to today, no more than was bought
+  const tomorrow = new Date(Date.parse(today() + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
+  expect((await change(request, { count: { day: today(), amount: 50 } }, ip)).status()).toBe(401);
+  for (const [count, error] of [
+    [{ day: today(), amount: 1.5 }, 'The amount is whole rupees'],
+    [{ day: today(), amount: -1 }, 'The amount is whole rupees'],
+    [{ day: tomorrow, amount: 50 }, 'Pick a day up to today'],
+    [
+      { day: today(), amount: 10_000_000 },
+      'That is more than everything bought since the last count. Check the figure.',
+    ],
+  ] as const) {
+    const r = await change(request, { count });
+    expect(r.status(), JSON.stringify(count)).toBe(400);
+    expect((await r.json()).error).toBe(error);
+  }
+  // a second count for the same day replaces the first (the cap is against the other counts, not itself)
+  expect((await change(request, { count: { day: today(), amount: 40 } })).ok()).toBe(true);
+  expect(await (await change(request, { count: { day: today(), amount: 50 } })).json()).toEqual({
+    count: { day: today(), amount: 50 },
+  });
+  let d = await money(request);
+  expect(d.counts.filter((c: { day: string }) => c.day === today())).toEqual([{ day: today(), amount: 50 }]);
+  expect(d.summary.stock).toMatchObject({ end: 50, endCounted: true });
+  expect(d).toMatchObject({ stockReady: true, usual: [], repeat: null });
+  // the month's calendar has the day of the purchase
+  const days = await (await request.get(`/api/admin/money/days?month=${today().slice(0, 7)}`, { headers: H })).json();
+  expect(days.added).toContain(today());
+  expect(days.missed).not.toContain(today());
+  // and the count is taken back
+  expect(await (await change(request, { uncount: today() })).json()).toEqual({ uncounted: today() });
+  expect((await change(request, { uncount: today() })).ok()).toBe(true); // nothing there: still fine
+  d = await money(request);
+  expect(d.counts.filter((c: { day: string }) => c.day === today())).toEqual([]);
+  expect(d.summary.stock.endCounted).toBe(false);
   expect((await change(request, { removeTrip: trip.key })).ok()).toBe(true);
 });
 

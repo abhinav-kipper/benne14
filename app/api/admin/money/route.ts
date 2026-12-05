@@ -4,25 +4,29 @@ import {
   allItems,
   buyersOf,
   cleanCost,
+  cleanCount,
   cleanItem,
   cleanTrip,
   isBaseItem,
+  LOOK_BACK,
   summarize,
   tilesFor,
   tripsOf,
 } from '@/lib/money';
 import { addDays, daysBetween, isDay, istDay } from '@/lib/orders';
+import { lotsOf, maxCount } from '@/lib/stock';
 import { getStore } from '@/lib/store';
 import { fail, json, readJson } from '@/lib/server';
 
 export const dynamic = 'force-dynamic';
 
 const newId = (prefix: string) => `${prefix}-${randomBytes(6).toString('hex').slice(0, 8)}`;
-const LOOK_BACK = 60; // days of purchases behind the tiles' last prices and "prices that moved"
 const MAX_DAYS = 400;
+const EVER = '2000-01-01'; // before any purchase: food still in the store needs every one of them
 
 // Owner app → Money. ?from&to (IST days): what came in, what went out and what was kept, with the
-// tiles to add a purchase from, the monthly costs and the purchases in the period.
+// tiles to add a purchase from, the monthly costs and the purchases in the period, and the owner's
+// counts of food left.
 export async function GET(req: Request) {
   const denied = adminDenied(req);
   if (denied) return denied;
@@ -34,35 +38,32 @@ export async function GET(req: Request) {
     if (!isDay(from) || !isDay(to) || from > to || daysBetween(from, to) > MAX_DAYS)
       return json({ error: 'Bad period' }, 400);
     const store = getStore();
-    const back = addDays(from < today ? from : today, -LOOK_BACK);
-    const [orders, spends, own, costs, quiet, applied] = await Promise.all([
+    const [orders, spends, own, costs, quiet, applied, counts, openingDay] = await Promise.all([
       store.listRange(from, to),
-      store.listSpends(back, to > today ? to : today),
+      store.listSpends(EVER, to > today ? to : today),
       store.listSpendItems(),
       store.listMonthlyCosts(),
       store.listQuietDays(from, to),
       store.appliedMigrations(),
+      store.stockCounts(),
+      store.firstOrderDay(),
     ]);
     const items = allItems(own);
     const hiddenItems = allItems(own, true).filter((i) => i.hidden);
     const recent = spends.filter((s) => s.day >= addDays(today, -LOOK_BACK));
     return json({
       ready: store.kind === 'memory' || applied.includes('0021_money'),
+      stockReady: store.kind === 'memory' || applied.includes('0026_stock_counts'),
       today,
-      summary: summarize(
-        orders,
-        spends.filter((s) => s.day <= to),
-        costs,
-        quiet,
-        from,
-        to,
-        today,
-      ),
+      summary: summarize(orders, spends, costs, quiet, from, to, today, { counts, openingDay }),
       tiles: tilesFor(items, recent),
       hiddenItems,
       buyers: buyersOf(recent),
       costs: costs.sort((a, b) => Number(a.varies) - Number(b.varies) || b.amount - a.amount),
       trips: tripsOf(spends.filter((s) => s.day >= from && s.day <= to)).slice(0, 40),
+      counts,
+      usual: [],
+      repeat: null,
     });
   } catch (e) {
     return fail(e);
@@ -75,6 +76,7 @@ export async function GET(req: Request) {
 // { item: { id?, name, kind, unit? } }   a new thing to buy, or a change to one; { hideItem: id, on? }
 // { cost: { id?, name, kind, amount, varies } } / { removeCost: id }   a monthly cost
 // { quiet: day, on? }                    "nothing bought" that day (on: false takes it back)
+// { count: { day, amount } } / { uncount: day }   the owner's count of food left at the end of a day
 export async function POST(req: Request) {
   const denied = adminDenied(req);
   if (denied) return denied;
@@ -152,6 +154,27 @@ export async function POST(req: Request) {
       if (b.on !== undefined && typeof b.on !== 'boolean') return json({ error: 'on must be true or false' }, 400);
       await store.setQuietDay(b.quiet, b.on !== false);
       return json({ quiet: b.quiet, on: b.on !== false });
+    }
+    // { count: { day, amount } }  replaces any count for that day. It may not be more than the food at
+    // the count before it plus all bought since (lib/stock.ts), or food used would come out negative.
+    if (b.count !== undefined) {
+      const c = cleanCount(b.count, today);
+      if ('error' in c) return json({ error: c.error }, 400);
+      const [spends, counts, openingDay] = await Promise.all([
+        store.listSpends(EVER, today),
+        store.stockCounts(),
+        store.firstOrderDay(),
+      ]);
+      const others = counts.filter((x) => x.day !== c.day);
+      if (c.amount > maxCount(lotsOf(spends, openingDay), others, c.day))
+        return json({ error: 'That is more than everything bought since the last count. Check the figure.' }, 400);
+      await store.saveStockCount(c);
+      return json({ count: c });
+    }
+    if (b.uncount !== undefined) {
+      if (!isDay(b.uncount)) return json({ error: 'Bad day' }, 400);
+      await store.removeStockCount(b.uncount);
+      return json({ uncounted: b.uncount });
     }
     return json({ error: 'Nothing to do' }, 400);
   } catch (e) {

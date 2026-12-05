@@ -1,6 +1,8 @@
 // Money out in the database (migration 0021): purchases, the owner's own items, monthly costs and the
-// days nothing was bought. Before 0021 is run the lists are empty and the writes refuse with 503.
+// days nothing was bought; the counts of food left (0026). Before a migration is run its lists are
+// empty and its writes refuse with 503.
 import type { MonthlyCost, Spend, SpendItem } from '../../money';
+import type { StockCount } from '../../stock';
 import { StoreError } from '../memory';
 import { missing, type Db } from './shared';
 
@@ -159,4 +161,28 @@ export async function setQuietDay(db: Db, day: string, on: boolean) {
     ? await db.from('spend_quiet_days').upsert({ day }, { onConflict: 'day', ignoreDuplicates: true })
     : await db.from('spend_quiet_days').delete().eq('day', day);
   check(error);
+}
+
+const COUNTS_NOT_YET = () =>
+  new StoreError('Counting food needs database update 0026_stock_counts. Run it in Supabase first.', 503);
+
+export async function stockCounts(db: Db): Promise<StockCount[]> {
+  const { data, error } = await db.from('stock_counts').select('day,amount').order('day');
+  if (missing(error)) return [];
+  if (error) throw new StoreError(error.message, 500);
+  return (data as StockCount[]).map((r) => ({ day: r.day, amount: r.amount }));
+}
+
+export async function saveStockCount(db: Db, c: StockCount) {
+  const { error } = await db
+    .from('stock_counts')
+    .upsert({ day: c.day, amount: c.amount, updated_at: new Date().toISOString() });
+  if (missing(error)) throw COUNTS_NOT_YET();
+  if (error) throw new StoreError(error.message, 500);
+}
+
+export async function removeStockCount(db: Db, day: string) {
+  const { error } = await db.from('stock_counts').delete().eq('day', day);
+  if (missing(error)) throw COUNTS_NOT_YET();
+  if (error) throw new StoreError(error.message, 500);
 }

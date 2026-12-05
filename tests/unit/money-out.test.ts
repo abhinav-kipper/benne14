@@ -281,6 +281,15 @@ describe('what the shop kept', () => {
       { day: '2026-12-03', takings: 7000 },
     ]);
   });
+  it('prices that moved look back 60 days and no further, and never past the period', () => {
+    const more = [
+      spend('2026-09-01', 'oil', 1000, { itemId: 'oil', name: 'Oil', qty: 10, unit: 'litre' }), // over 60 days back
+      spend('2026-12-02', 'oil', 1500, { itemId: 'oil', name: 'Oil', qty: 10, unit: 'litre' }),
+      spend('2026-12-10', 'butter', 3500, { qty: 5, unit: 'kg' }), // after the period
+    ];
+    const m = summarize(orders, [...spends, ...more], costs, [], '2026-12-01', '2026-12-03', '2026-12-12');
+    expect(m.moved).toEqual(s.moved);
+  });
   it('a loss is said as one, and with nothing set up nothing is guessed', () => {
     const loss = summarize(
       orders,

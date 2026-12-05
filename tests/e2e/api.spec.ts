@@ -438,3 +438,36 @@ test('WhatsApp messages with no account keys (as the shop is until set up): noth
     waiting: 0,
   });
 });
+
+test('Money: a count of food left and the month calendar refuse bad input in words', async ({ request }) => {
+  const owner = { 'x-staff-pin': PIN, 'x-forwarded-for': '10.21.3.1' };
+  expect(
+    (
+      await request.get('/api/admin/money/days?month=2026-12', { headers: { 'x-forwarded-for': '10.21.3.2' } })
+    ).status(),
+  ).toBe(401);
+  for (const month of ['', '2026-13', '2026-00', '2026-1', '26-12', '2026-12-01', 'x']) {
+    const r = await request.get(`/api/admin/money/days?month=${month}`, { headers: owner });
+    expect(r.status(), `month ${month}`).toBe(400);
+    expect((await r.json()).error).toBe('Bad month');
+  }
+  expect(await (await request.get('/api/admin/money/days?month=2000-02', { headers: owner })).json()).toEqual({
+    added: [],
+    missed: [],
+  });
+  for (const bad of [
+    { count: null },
+    { count: { day: '2026-12-01' } },
+    { count: { day: '2026-12-01', amount: 1.5 } },
+    { count: { day: '2026-12-01', amount: -1 } },
+    { count: { day: '2026-12-01', amount: '900' } },
+    { count: { day: 'yesterday', amount: 0 } },
+    { count: { day: '2999-01-01', amount: 0 } },
+    { uncount: 7 },
+    { uncount: '2026-02-30' },
+  ]) {
+    const r = await request.post('/api/admin/money', { data: bad, headers: owner });
+    expect(r.status(), JSON.stringify(bad)).toBe(400);
+    expect((await r.json()).error).toBeTruthy();
+  }
+});

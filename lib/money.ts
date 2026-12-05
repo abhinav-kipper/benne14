@@ -268,8 +268,9 @@ export interface MoneySummary {
   costsSet: boolean; // at least one monthly cost is entered
 }
 
-// `spends` may reach back before `from` (for prices that moved, and for the food still in the store);
-// only those in the period are counted as bought.
+// `spends` may reach back before `from` (for prices that moved, and for the food still in the store)
+// and past `to` (a lot lasts until its item is bought again); only those in the period count as bought.
+export const LOOK_BACK = 60; // days of purchases behind the tiles' last prices and "prices that moved"
 export function summarize(
   orders: Order[],
   spends: Spend[],
@@ -313,8 +314,9 @@ export function summarize(
 
   // a price that moved: the latest purchase in the period against the one before it
   const moved: Moved[] = [];
+  const back = addDays(from < today ? from : today, -LOOK_BACK);
   const priced = spends
-    .filter((s) => unitPrice(s))
+    .filter((s) => s.day >= back && s.day <= to && unitPrice(s))
     .sort((a, b) => a.day.localeCompare(b.day) || a.at.localeCompare(b.at));
   for (const id of new Set(inRange.filter((s) => unitPrice(s)).map((s) => s.itemId))) {
     const all = priced.filter((s) => s.itemId === id);
