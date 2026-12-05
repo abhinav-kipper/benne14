@@ -159,12 +159,9 @@ The new sheet replaces the three steps of `MoneyAdd.tsx` (pick, item, review). C
 
 Component split (keep files under about 400 lines, as `MoneyAdd.tsx` is already at the limit), CSS, calendar markup, exact rounding helper names, how the client creates a new item and its purchase (two calls as today is fine).
 
-## Question for the owner (asked 2026-12-05)
+## Answers from the owner (2026-12-05)
 
-May a finished month's figure move a little when later purchases are entered, until a count pins it? Suggested: yes. The alternative is to lock each month when it ends, which needs stored month-end figures.
-
-## Questions for the owner's brother (do not block the build)
-
-1. The row "Approx food cost left last month ₹9,000" on 1 December: was ₹9,000 the food in the store on the night of 30 November? If yes, it becomes the count for 30 November and the purchase row is removed. Nothing is deleted without his word; until then it stays and is counted as a purchase.
-2. "Gas 10 Cylinder ₹27,000" is a monthly cost and "Gas cylinder" is also an item that can be bought. Entering a cylinder purchase would count gas twice. Which one should stay?
-3. "EaseBuzz + 1% of Sales to add ₹625" is a fixed figure. Should the app work the 1% out from the month's sales instead?
+- A finished month's estimate may move until a count pins it. In return the app must say how it estimates: the slip on screen 5 carries a "How the app estimates" paragraph, and `docs/money.md` holds the rules.
+- The ₹9,000 entered on 1 December was the brother's own estimate, made in the store, of the food left for December. It becomes the count for 30 November, and the purchase row "Approx food cost left last month" is then removed. That is a change to live data: done by hand at release, only after the owner says go.
+- Gas stays a monthly cost for now. Nothing changes for the "Gas cylinder" item.
+- Easebuzz's 1% is left for later.
