@@ -12,6 +12,9 @@ export const viewport: Viewport = {
   maximumScale: 5,
   userScalable: true,
   themeColor: '#FBF7EF',
+  // Android: the page shrinks to the space above the keyboard, so a sheet's Save button stays in
+  // sight while an amount is typed (without this the keyboard lies over the bottom of the page)
+  interactiveWidget: 'resizes-content',
 };
 
 export const metadata = { title: 'benne 14 — Owner', manifest: '/admin.webmanifest' };
