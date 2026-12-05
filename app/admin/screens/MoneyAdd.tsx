@@ -6,7 +6,7 @@
 // things itself. This file holds the state and the saving; MoneyPick and MoneySlip draw it.
 import { useRef, useState } from 'react';
 import { admin, ApiError, newKey } from '@/lib/client';
-import { MAX_LINES, unitsFor, type PaidWith, type SpendItem, type Tile, type Trip } from '@/lib/money';
+import { MAX_LINES, PAID_WITH, unitsFor, type PaidWith, type SpendItem, type Tile, type Trip } from '@/lib/money';
 import { similarTo, type Usual } from '@/lib/money-add';
 import { Arrange, asTile, Bin, ItemForm, NEW, newTile, rowFor, type ItemDraft, type Row } from './MoneyAddParts';
 import { MoneyDay } from './MoneyDay';
@@ -60,7 +60,7 @@ export function MoneyAdd(
     ed ? { paid: ed.paidWith, buyer: ed.buyer } : null,
   );
   const [phone] = useState(() => ({
-    paid: (remembered(PAID_KEY) as PaidWith | null) ?? 'upi',
+    paid: PAID_WITH.find((k) => k === remembered(PAID_KEY)) ?? 'upi',
     buyer: remembered(BUYER_KEY),
   }));
   const [day, setDay] = useState(ed?.day ?? p.day);
