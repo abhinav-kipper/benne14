@@ -6,7 +6,6 @@ import type { CustomItem, ExtrasLayout, Overrides, SectionsLayout } from '../men
 import type { MonthlyCost, Spend, SpendItem } from '../money';
 import type { AdminEvent, GatewayPayment, Order, OrderEvent, OrderStatus, PlaceOrderInput } from '../orders';
 import type { WaKind, WaRow, WaSettings, WaStatus } from '../whatsapp';
-import type { InboxMsg } from '../inbox';
 import type { Alert, Device, DeviceKind, ErrorEntry } from '../system';
 import type { DbStats, Timing } from '../tech';
 import { MemoryStore, StoreError } from './memory';
@@ -84,12 +83,6 @@ export interface Store {
   // and for a review request going to "sending" while the same number has another being sent or sent.
   waMove(orderId: string, kind: WaKind, from: WaStatus, to: WaStatus, error: string | null): Promise<boolean>;
   waReviewed(phone: string): Promise<boolean>; // has this number been sent a review request (or is one going now)?
-  // Customers' WhatsApp messages and the owner's replies (lib/inbox.ts, migration 0026). Before it is
-  // run nothing is kept and the lists are empty.
-  inboxAdd(m: InboxMsg): Promise<boolean>; // false when that message was already kept (Meta delivers twice)
-  inboxSince(sinceIso: string, phone?: string): Promise<InboxMsg[]>; // oldest first; one number's only, if given
-  inboxDone(phone: string, atIso: string): Promise<void>; // the owner put this number's messages aside
-  inboxDones(): Promise<Record<string, string>>;
   listConsents(): Promise<Record<string, boolean>>;
   // Money out (owner app → Money, lib/money.ts, migration 0021). Before it is run the lists are empty
   // and the writes refuse (503), so the Money tab can say the update is needed.

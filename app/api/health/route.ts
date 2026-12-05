@@ -4,7 +4,6 @@ import { isTestMode } from '@/lib/testmode';
 import { MIGRATIONS } from '@/lib/migrations';
 import { BUILD_ID } from '@/lib/version';
 import { waReady } from '@/lib/whatsapp';
-import { inboxReady } from '@/lib/inbox';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +18,6 @@ export async function GET() {
     testMode: isTestMode() ? 'on: cash counts as paid' : 'off',
     build: BUILD_ID.slice(0, 12),
     whatsapp: waReady() ? 'keys set' : 'off: no keys',
-    inbox: inboxReady() ? 'on' : 'off',
   };
   try {
     const store = getStore();

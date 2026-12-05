@@ -1,7 +1,6 @@
 // WhatsApp messages to customers in the database: the owner's switches and one row per message
 // (migration 0024). Before it is run the switches read as off and nothing is queued or listed.
 import type { AdminEvent } from '../../orders';
-import type { InboxMsg } from '../../inbox';
 import { WA_OFF, type WaKind, type WaRow, type WaSettings, type WaStatus } from '../../whatsapp';
 import { StoreError } from '../error';
 import { addEvent } from './events';
@@ -104,45 +103,4 @@ export async function waReviewed(db: Db, phone: string) {
   if (missing(error)) return false;
   if (error) throw new StoreError(error.message, 500);
   return (data as unknown[]).length > 0;
-}
-
-// Customers' messages and the owner's replies (migration 0026).
-export async function inboxAdd(db: Db, m: InboxMsg) {
-  const { data, error } = await db
-    .from('wa_inbox')
-    .upsert(
-      { id: m.id, phone: m.phone, dir: m.dir, body: m.body, created_at: m.at },
-      { onConflict: 'id', ignoreDuplicates: true },
-    )
-    .select('id');
-  if (missing(error)) return false;
-  if (error) throw new StoreError(error.message, 500);
-  return (data as unknown[]).length > 0;
-}
-
-export async function inboxSince(db: Db, sinceIso: string, phone?: string): Promise<InboxMsg[]> {
-  let q = db.from('wa_inbox').select('id,phone,dir,body,created_at').gte('created_at', sinceIso);
-  if (phone) q = q.eq('phone', phone);
-  // the newest 2000 are plenty for a month of a small shop's messages
-  const { data, error } = await q.order('created_at', { ascending: false }).order('id').limit(2000);
-  if (missing(error)) return [];
-  if (error) throw new StoreError(error.message, 500);
-  return (data as { id: string; phone: string; dir: 'in' | 'out'; body: string; created_at: string }[])
-    .map((r) => ({ id: r.id, phone: r.phone, dir: r.dir, body: r.body, at: new Date(r.created_at).toISOString() }))
-    .reverse();
-}
-
-export async function inboxDone(db: Db, phone: string, atIso: string) {
-  const { error } = await db.from('wa_threads').upsert({ phone, done_at: atIso }, { onConflict: 'phone' });
-  if (missing(error)) return;
-  if (error) throw new StoreError(error.message, 500);
-}
-
-export async function inboxDones(db: Db): Promise<Record<string, string>> {
-  const { data, error } = await db.from('wa_threads').select('phone,done_at').limit(5000);
-  if (missing(error)) return {};
-  if (error) throw new StoreError(error.message, 500);
-  return Object.fromEntries(
-    (data as { phone: string; done_at: string }[]).map((r) => [r.phone, new Date(r.done_at).toISOString()]),
-  );
 }

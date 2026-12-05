@@ -27,7 +27,6 @@ import {
   isTestId,
 } from '../orders';
 import { DEFAULT_SETTINGS, type Customer, type DiscountCode, type KioskSettings } from '../discounts';
-import type { InboxMsg } from '../inbox';
 import { WA_OFF, type WaKind, type WaRow, type WaSettings, type WaStatus } from '../whatsapp';
 import { optionKey, type CustomItem, type ExtrasLayout, type Overrides, type SectionsLayout } from '../menu';
 import type { LayoutPatch, MenuEdit } from './index';
@@ -444,26 +443,6 @@ export class MemoryStore extends MemoryMoney {
     return [...this.waLog.values()].some(
       (r) => r.kind === 'review' && r.phone === phone && (r.status === 'sent' || r.status === 'sending'),
     );
-  }
-
-  private inbox = new Map<string, InboxMsg>();
-  private inboxAside = new Map<string, string>();
-  async inboxAdd(m: InboxMsg) {
-    if (this.inbox.has(m.id)) return false;
-    this.inbox.set(m.id, { ...m });
-    return true;
-  }
-  async inboxSince(sinceIso: string, phone?: string) {
-    return [...this.inbox.values()]
-      .filter((m) => m.at >= sinceIso && (!phone || m.phone === phone))
-      .sort((a, b) => a.at.localeCompare(b.at))
-      .map((m) => ({ ...m }));
-  }
-  async inboxDone(phone: string, atIso: string) {
-    this.inboxAside.set(phone, atIso);
-  }
-  async inboxDones() {
-    return Object.fromEntries(this.inboxAside);
   }
 
   async dbStats(): Promise<DbStats> {
