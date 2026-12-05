@@ -89,7 +89,7 @@ export function TripRow({ t, edit, remove }: { t: Trip; edit: () => void; remove
     <div className={`mn-trip ${open ? 'open' : ''}`} data-testid="money-trip">
       <button className="mn-it i-row" onClick={() => setOpen(!open)} aria-expanded={open}>
         <div className="i-t">
-          {one ? t.lines[0].name : `Shopping trip · ${t.lines.length} items`}
+          {one ? t.lines[0].name : `Bill · ${t.lines.length} items`}
           <small>
             {dayLabel(t.day, { weekday: 'short', day: 'numeric', month: 'short' })}
             {t.buyer ? ` · ${t.buyer}` : ''} · {PAID_NAME[t.paidWith]}

@@ -630,14 +630,84 @@ test('owner app Money: no internet says so, keeps what was typed, and saves when
   await expect(page.getByTestId('money-takings')).toBeVisible();
   await page.getByTestId('money-add').click();
   await page.getByTestId('mn-tile-sugar').click();
-  await page.getByTestId('mn-amount').fill('90');
+  await page.getByTestId('mn-row-0-amount').fill('90');
   down = true;
   await page.getByTestId('mn-save').click();
   await expect(page.getByTestId('mn-err')).toContainText('no internet');
-  await expect(page.getByTestId('mn-amount')).toHaveValue('90');
+  await expect(page.getByTestId('mn-row-0-amount')).toHaveValue('90');
   down = false;
   await page.getByTestId('mn-save').click();
   await expect(page.getByTestId('money-sheet')).toHaveCount(0);
+});
+
+test('owner app Money: a bill whose save fails keeps its rows, and the retry saves it once', async ({
+  page,
+  request,
+}) => {
+  await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), PIN);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const H = { 'x-staff-pin': PIN };
+  const day = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  const trips = async () =>
+    (await (await request.get(`/api/admin/money?from=${day}&to=${day}`, { headers: H })).json()) as {
+      trips: { key: string; total: number; lines: unknown[] }[];
+      tiles: { id: string; name: string }[];
+    };
+  // the purchase is lost once on the way; the new item made just before it is not
+  let lose = 1;
+  await page.route('**/api/admin/money', (r) =>
+    r.request().method() === 'POST' && r.request().postData()?.includes('"trip"') && lose-- > 0
+      ? r.abort()
+      : r.fallback(),
+  );
+  await page.goto('/admin');
+  await page.getByTestId('tab-money').click();
+  await page.getByTestId('money-add').click();
+  await page.getByTestId('mn-tile-onions').click();
+  await page.getByTestId('mn-row-0-amount').fill('205');
+  await page.getByTestId('mn-tile-ghee').click();
+  await page.getByTestId('mn-row-1-amount').fill('790');
+  await page.getByTestId('mn-find').fill('Jaggery');
+  await page.getByTestId('mn-new').fill('60');
+  await expect(page.getByTestId('mn-save')).toHaveText('Save bill · ₹1,055');
+  await page.getByTestId('mn-save').click();
+  await expect(page.getByTestId('mn-err')).toContainText('no internet');
+  await expect(page.getByTestId('mn-row-0-amount')).toHaveValue('205');
+  await expect(page.getByTestId('mn-row-1-amount')).toHaveValue('790');
+  await page.getByTestId('mn-save').click();
+  await expect(page.getByTestId('money-sheet')).toHaveCount(0);
+  const d = await trips();
+  const bills = d.trips.filter((t) => t.total === 1055);
+  expect(bills).toHaveLength(1);
+  expect(bills[0].lines).toHaveLength(3);
+  expect(d.tiles.filter((t) => t.name === 'Jaggery')).toHaveLength(1); // made once, not again on the retry
+  await request.post('/api/admin/money', { data: { removeTrip: bills[0].key }, headers: H });
+});
+
+test('owner app Money: the calendar still opens and a day is picked when its marks do not load', async ({ page }) => {
+  await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), PIN);
+  await page.setViewportSize({ width: 390, height: 844 });
+  let asked = 0;
+  await page.route('**/api/admin/money/days*', (r) => {
+    asked++;
+    return r.abort();
+  });
+  await page.goto('/admin');
+  await page.getByTestId('tab-money').click();
+  await page.getByTestId('money-add').click();
+  await page.getByTestId('mn-pickday').click();
+  const cal = page.getByTestId('mn-cal');
+  await expect(cal).toBeVisible();
+  await expect.poll(() => asked).toBeGreaterThan(0);
+  await expect(cal.locator('button[data-mark]')).toHaveCount(0);
+  await expect(page.getByTestId('mn-err')).toHaveCount(0);
+  await expect(page.getByTestId('money-sheet')).toBeVisible(); // no sign-out, no error, still here
+  // a day of last month: picked, the calendar closes and the third segment reads it
+  await page.getByTestId('mn-cal-prev').click();
+  await cal.locator('.mn-cal-g button').nth(12).click();
+  await expect(cal).toHaveCount(0);
+  await expect(page.getByTestId('mn-pickday')).toContainText('tap to change');
+  await expect(page.getByTestId('mn-pickday')).toHaveAttribute('aria-pressed', 'true');
 });
 
 // The cook gives plates one at a time, faster than the shop's Wi-Fi answers. Every tap must count

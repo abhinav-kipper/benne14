@@ -274,6 +274,8 @@ export function Money(p: Ctx) {
           hidden={d.hiddenItems ?? []}
           editing={adding.editing ?? null}
           buyers={d.buyers}
+          usual={d.usual ?? []}
+          repeat={d.repeat ?? null}
           today={today}
           day={adding.day}
           close={() => setAdding(null)}

@@ -3809,6 +3809,252 @@
   font-size: 15px;
   color: var(--cream-2);
 }
+/* "What did you buy?" on one sheet (MoneyAdd, MoneyPick, MoneySlip). Scoped to the sheet so the
+   owner app's sheet look (ios.css) underneath is kept; the colours are the sheet's --i- ones. */
+.adm .sheet.i-sheet.mn-sheet {
+  padding-bottom: 0; /* the foot is the bottom: the sheet's own space would lift it off the edge */
+}
+.adm .sheet.mn-sheet .mn-usual {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 10px 12px 10px 14px;
+  border-radius: 14px;
+  background: var(--i-card);
+}
+.adm .sheet.mn-sheet :is(.mn-usual, .mn-again, .mn-r) .n {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.adm .sheet.mn-sheet :is(.mn-usual, .mn-again, .mn-r) .n small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--i-ink2);
+}
+/* a box to type in: rupees, or a quantity with its unit */
+.adm .sheet.mn-sheet .mn-box {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 92px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--i-fill);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.adm .sheet.mn-sheet .mn-usual .mn-box {
+  width: 108px;
+  background: var(--paper);
+}
+.adm .sheet.mn-sheet .mn-box:focus-within {
+  outline: 2px solid var(--benne);
+  background: var(--paper);
+}
+.adm .sheet.mn-sheet .mn-box i {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--i-ink2);
+}
+.adm .sheet.mn-sheet .mn-box input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: none;
+  padding: 0;
+  text-align: right;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--i-ink);
+}
+.adm .sheet.mn-sheet .mn-box.q {
+  width: 76px;
+}
+.adm .sheet.mn-sheet .mn-box .mn-u,
+.adm .sheet.mn-sheet .mn-box.q i {
+  margin-left: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--i-ink2);
+}
+.adm .sheet.mn-sheet .mn-box .mn-u {
+  min-height: 44px;
+}
+.adm .sheet.mn-sheet .mn-body > .mn-grp {
+  margin-left: 4px; /* in line with the rows and tiles under it */
+}
+.adm .sheet.mn-sheet .mn-newrow {
+  margin-top: 10px;
+}
+.adm .sheet.mn-sheet .mn-note {
+  margin: 0 4px 4px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--i-ink2);
+}
+.adm .sheet.mn-sheet .mn-lede {
+  margin: 14px 4px -4px;
+  font-size: 13px;
+  color: var(--i-ink2);
+}
+.adm .sheet.mn-sheet .mn-tiles.mn-three {
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.adm .sheet.mn-sheet .mn-three .mn-tile {
+  min-height: 0;
+  gap: 3px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  justify-content: flex-start;
+}
+.adm .sheet.mn-sheet .mn-three .mn-tile b {
+  font-size: 15px;
+}
+.adm .sheet.mn-sheet .mn-three .mn-tile small {
+  font-size: 12px;
+}
+/* the last big bill, to repeat: a dashed row, as a slip not yet filled */
+.adm .sheet.mn-sheet .mn-again {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px dashed rgba(70, 60, 40, 0.3);
+  border-radius: 14px;
+  background: none;
+  text-align: left;
+  color: var(--i-ink);
+}
+.adm .sheet.mn-sheet .mn-again svg {
+  flex: none;
+  stroke: var(--i-tint);
+}
+/* the bill: a paper slip with a torn foot */
+.adm .sheet.mn-sheet .mn-tripslip.mn-slip {
+  position: relative;
+  margin: 14px 4px 18px;
+  padding: 2px 12px 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 1px var(--i-sep),
+    0 2px 6px rgba(60, 45, 20, 0.08);
+}
+.adm .sheet.mn-sheet .mn-slip::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 6px;
+  background: radial-gradient(circle at 6px 0, var(--paper) 5px, transparent 5.5px) 0 0 / 12px 6px repeat-x;
+}
+.adm .sheet.mn-sheet .mn-r {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.adm .sheet.mn-sheet .mn-r-name {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--i-ink);
+}
+.adm .sheet.mn-sheet .mn-r .mn-per {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 12.5px;
+}
+.adm .sheet.mn-sheet .mn-r .mn-per b {
+  font-weight: 400;
+  color: var(--i-ink2);
+}
+.adm .sheet.mn-sheet .mn-r .mn-per span {
+  display: block;
+  text-align: left;
+}
+.adm .sheet.mn-sheet .mn-r.mn-was .mn-box,
+.adm .sheet.mn-sheet .mn-r.mn-was .mn-box input {
+  color: #a59d8b;
+  font-weight: 500;
+}
+.adm .sheet.mn-sheet .mn-r-x {
+  flex: none;
+  width: 28px;
+  height: 44px;
+  margin-right: -6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 20px;
+  color: var(--i-ink2);
+}
+.adm .sheet.mn-sheet .mn-slip .mn-tot {
+  padding: 12px 0 10px;
+}
+.adm .sheet.mn-sheet .mn-slip .mn-tot b {
+  font-size: 28px;
+}
+/* the foot: who paid how above the one yellow button, or the question about grey rows */
+.adm .sheet.mn-sheet .mn-foot.mn-go {
+  flex-direction: column;
+  gap: 8px;
+}
+.adm .sheet.mn-sheet .mn-go > .field {
+  margin-top: 0;
+}
+.adm .sheet.mn-sheet .mn-go .mn-save {
+  flex: none;
+  width: 100%;
+}
+.adm .sheet.mn-sheet .mn-who {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 4px;
+  font-size: 14px;
+  color: var(--i-ink2);
+}
+.adm .sheet.mn-sheet .mn-who button {
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--i-tint);
+}
+.adm .sheet.mn-sheet .mn-grey p {
+  margin: 0 4px 10px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.adm .sheet.mn-sheet .mn-grey div {
+  display: flex;
+  gap: 10px;
+}
 .adm .mn-cgroup {
   margin-top: 18px;
 }
