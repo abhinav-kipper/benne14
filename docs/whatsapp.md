@@ -84,3 +84,12 @@ If Meta refuses a bill template for ending on a variable, add a closing line aft
 - A sent bill queues the review row; the sweep sends it once the order is handed over and the wait has passed, unless that number was ever sent one.
 - Replies from customers arrive in the shop's WhatsApp inbox at Meta (Business Suite), not in this app.
 - Tests: `tests/unit/whatsapp.test.ts`, `tests/e2e/whatsapp.spec.ts` (a stand-in for Meta in `tests/support/fake-easebuzz.mjs`).
+
+## Customer replies: an inbox in the owner app (parked 2026-12-05, half built)
+
+With Meta's Cloud API a customer's reply does not reach a WhatsApp app on a phone: Meta delivers it to a webhook. The owner chose an inbox in the owner app (Today → Customer messages → one conversation with quick replies; mockup approved 2026-12-05) and then parked it for other work.
+
+- The half-built code is commit `f2cb83c` on `claude/eager-pasteur-rsr8la`, reverted straight after: revert the revert to carry on. Written: `lib/inbox.ts`, storage in both stores, migration `0026_wa_inbox`, `app/api/whatsapp/webhook`, `app/api/admin/inbox`, client types. Not written: the screens, tests, an alert when every send fails.
+- It needs two more keys in Vercel (`WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`) and the "Configure Webhooks" step on Meta's page.
+- Owner's answers still open: the wording of the quick replies (none may promise free food unless the owner says so), 30 days of messages kept, owner PIN only.
+- **Until it is built, do not switch the review request on**: its text says "Just reply here. The owner reads every message", and nobody would see the reply.
