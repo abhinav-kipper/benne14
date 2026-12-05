@@ -1,9 +1,10 @@
 'use client';
-// Sections of the Money tab (Money.tsx): where each ₹100 goes, each day against what it needs, and a
-// purchase in the list with its edit and delete.
+// Sections of the Money tab (Money.tsx): the sums under what was kept, where each ₹100 goes, each day
+// against what it needs, the biggest purchases, and a purchase in the list with its edit and delete.
 import { useState } from 'react';
 import { KIND_NAME, PAID_NAME, qtyLabel, type MoneySummary, type Trip } from '@/lib/money';
 import { Bin } from './MoneyAddParts';
+import { UsedRow } from './MoneyStock';
 import { Chevron, dayLabel, inr } from './shared';
 
 const kInr = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
@@ -133,5 +134,59 @@ export function TripRow({ t, edit, remove }: { t: Trip; edit: () => void; remove
         </div>
       )}
     </div>
+  );
+}
+
+// The receipt: takings, each kind of cost (food as it is used), and a line to set up the monthly ones until there are any.
+export function Rows({ s, today, setUp }: { s: MoneySummary; today: string; setUp: () => void }) {
+  const row = (label: string, v: number, id: string, out = true) => (
+    <div className={`i-row ${out ? 'out' : ''}`} data-testid={id}>
+      <span className="i-t">{label}</span>
+      <b className="i-v">{out ? `−${inr(v)}` : inr(v)}</b>
+    </div>
+  );
+  return (
+    <div className="i-list i-sums">
+      {row('Takings, less GST', s.takings, 'money-takings', false)}
+      <UsedRow s={s} today={today} />
+      {s.costsSet ? (
+        <>
+          {row('Staff', s.out.staff, 'money-staff')}
+          {row('Rent & bills', s.out.rent, 'money-rent')}
+        </>
+      ) : (
+        <div className="i-row">
+          <span className="i-t">Rent, staff &amp; bills</span>
+          <button className="i-link" onClick={setUp} data-testid="money-setup">
+            Set up
+          </button>
+        </div>
+      )}
+      {row('Packaging & other', s.out.other, 'money-other')}
+    </div>
+  );
+}
+
+// What was bought, most money first: a list of purchases, not of food used.
+export function Biggest({ s }: { s: MoneySummary }) {
+  return (
+    <>
+      <h2 className="i-h">Biggest purchases</h2>
+      <div className="i-card i-list" data-testid="money-top">
+        {s.top.map((t) => (
+          <div className="i-row" key={t.itemId}>
+            <div className="i-t">
+              {t.name}
+              <small>
+                {t.unit && t.qty
+                  ? qtyLabel(t.qty, t.unit as 'kg')
+                  : `${t.times} ${t.times === 1 ? 'purchase' : 'purchases'}`}
+              </small>
+            </div>
+            <b className="i-v">{inr(t.amount)}</b>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }

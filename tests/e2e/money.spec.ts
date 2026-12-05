@@ -153,7 +153,7 @@ test('a five-line bill on a day picked from the calendar is one purchase and com
   expect(after.kept).toBe(after.takings - after.out.food - after.out.staff - after.out.rent - after.out.other);
   expect(after.kept).toBeLessThan(before.kept);
   if (day.slice(0, 7) === today().slice(0, 7))
-    await expect(page.getByTestId('money-food')).toContainText(inr((await money(request)).summary.out.food));
+    await expect(page.getByTestId('money-used')).toContainText(inr((await money(request)).summary.out.food));
   // butter remembers its price
   expect((await money(request)).tiles.find((t: { id: string }) => t.id === 'butter').last.per).toEqual({
     price: 560,
@@ -776,4 +776,163 @@ test('a purchase dated in an earlier month shows straight away, in its month, an
     const r = await (await request.get(`/api/admin/money?from=${day}&to=${day}`, { headers: H })).json();
     for (const x of r.trips) expect((await change(request, { removeTrip: x.key })).ok()).toBe(true);
   }
+});
+
+// ---------- food used, and the owner's count of food left ----------
+
+const figure = async (page: Page, id: string) =>
+  Number(((await page.getByTestId(id).locator('.i-v').textContent()) ?? '').replace(/[^\d]/g, ''));
+const short = (d: string) =>
+  new Date(d + 'T12:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+test('food bought by the kilo counts as it is used, and a count of what is left changes what was kept', async ({
+  page,
+  request,
+}) => {
+  const key = `dal-${Date.now()}`;
+  const start = (await money(request)).summary;
+  expect(
+    (await change(request, trip(key, today(), [{ itemId: 'urad-dal', qty: 25, unit: 'kg', amount: 3000 }]))).ok(),
+  ).toBe(true);
+  const before = (await money(request)).summary;
+  expect(before.bought.food - start.bought.food).toBe(3000);
+  await owner(page);
+  // ₹3,000 of dal bought today is not all used today: some of it is still in the store
+  await expect(page.getByTestId('money-used')).toContainText('Food & gas used');
+  await expect(page.getByTestId('money-used')).toContainText('Counted as it is used up. Tap to see how.');
+  expect(await figure(page, 'money-used')).toBe(before.out.food);
+  expect(before.out.food - start.out.food).toBeLessThan(3000);
+  expect(await figure(page, 'money-store')).toBe(before.stock.end);
+  expect(before.stock.end).toBeGreaterThan(0);
+  await expect(page.getByTestId('money-store')).toContainText('The app worked this out. Tap if you have counted.');
+  await expect(page.getByText('Biggest purchases')).toBeVisible();
+
+  // the slip: the three figures that make "used", and how the app estimates
+  await page.getByTestId('money-used').click();
+  const slip = page.getByTestId('money-used-slip');
+  await expect(slip).toContainText(`In the store on ${short(monthStart())}`);
+  await expect(slip).toContainText(`+ ${inr(before.bought.food)}`);
+  await expect(slip).toContainText(`In the store now− ${inr(before.stock.end)}`);
+  await expect(slip).toContainText(`Used${inr(before.out.food)}`);
+  await expect(slip.locator('p').first()).toHaveText(
+    before.stock.startCounted
+      ? `The store figures are your count of ${short(new Date(Date.parse(monthStart() + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10))} and the app's estimate since.`
+      : "The store figures are the app's estimate.",
+  );
+  await expect(slip.locator('h3')).toHaveText('How the app estimates');
+  await expect(slip).toContainText('Your own count replaces the estimate for that night.');
+
+  // the count: nothing filled in for Save, a figure above all that was bought refused in words
+  await page.getByTestId('money-store').click();
+  const sheet = page.getByTestId('mn-count-sheet');
+  await expect(sheet).toContainText('Only if you want to');
+  await expect(sheet.locator('.ttl')).toHaveText('Food left in the store');
+  await page.getByTestId('mn-day-today').click();
+  await expect(sheet).toContainText('About how much food was in the store on the night of');
+  await expect(page.getByTestId('mn-count-amount')).toHaveValue('');
+  await expect(page.getByTestId('mn-count-amount')).toHaveAttribute(
+    'placeholder',
+    before.stock.end.toLocaleString('en-IN'),
+  );
+  await expect(sheet).toContainText(`${inr(before.stock.end)} is the app's estimate`);
+  await expect(page.getByTestId('mn-count-save')).toBeDisabled();
+  await page.getByTestId('mn-count-amount').fill('9999999');
+  await page.getByTestId('mn-count-save').click();
+  await expect(page.getByTestId('mn-count-err')).toHaveText(
+    'That is more than everything bought since the last count. Check the figure.',
+  );
+  await page.getByTestId('mn-count-amount').fill('1000');
+  await expect(page.getByTestId('mn-count-slip')).toContainText(`Still in the store on ${short(today())}− ₹1,000`);
+  await expect(page.getByTestId('mn-count-save')).toHaveText('Save ₹1,000');
+  await page.getByTestId('mn-count-save').click();
+  await expect(sheet).toHaveCount(0);
+
+  // "Kept" moves by exactly what food used moved by
+  const after = (await money(request)).summary;
+  expect(after.stock).toMatchObject({ end: 1000, endCounted: true });
+  expect(after.out.food).toBe(after.stock.start + after.bought.food - 1000);
+  expect(after.kept - before.kept).toBe(before.out.food - after.out.food);
+  await expect(page.getByTestId('money-kept')).toHaveText(after.kept < 0 ? `−${inr(-after.kept)}` : inr(after.kept));
+  expect(await figure(page, 'money-used')).toBe(after.out.food);
+  await expect(slip.locator('p').first()).toContainText(`your count of ${short(today())}.`);
+  await expect(page.getByTestId('money-store')).toContainText('₹1,000, your count. Tap to change it.');
+
+  // the count is taken away from the same sheet, and the figure is the app's again
+  await page.getByTestId('money-store').click();
+  await page.getByTestId('mn-day-today').click();
+  await expect(sheet).toContainText('₹1,000 is your count for this night.');
+  await page.getByTestId('mn-count-remove').click();
+  await page.getByTestId('mn-count-remove').click();
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(async () => (await money(request)).summary.out.food).toBe(before.out.food);
+  expect(await figure(page, 'money-used')).toBe(before.out.food);
+  await removeFrom(request, [key]);
+});
+
+test('before the database update, the count sheet says so and has no Save', async ({ page }) => {
+  await page.route('**/api/admin/money?*', async (route) => {
+    const r = await route.fetch();
+    await route.fulfill({ response: r, json: { ...(await r.json()), stockReady: false } });
+  });
+  await owner(page);
+  await page.getByTestId('money-store').click();
+  await expect(page.getByTestId('mn-count-update')).toHaveText(
+    'Counts need a one-time database update (0026_stock_counts) before one can be saved.',
+  );
+  await expect(page.getByTestId('mn-count-save')).toHaveCount(0);
+  await expect(page.getByTestId('mn-count-ask')).toHaveCount(0);
+});
+
+test('the card about food counted when used shows once on a phone', async ({ page }) => {
+  await owner(page);
+  const card = page.getByTestId('money-intro');
+  await expect(card).toContainText('Food now counts when it is used.');
+  await expect(card).toContainText('Figures for past months have changed because of this.');
+  await page.getByTestId('money-intro-ok').click();
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  await page.getByTestId('tab-money').click();
+  await expect(page.getByTestId('money-slip')).toBeVisible();
+  await expect(card).toHaveCount(0);
+});
+
+test('"Add more" on the saved line reopens the sheet on the same day', async ({ page, request }) => {
+  await owner(page);
+  const day = back(2);
+  await page.getByTestId('money-add').click();
+  await pickDay(page, day);
+  await page.getByTestId('mn-tile-sugar').click();
+  await page.getByTestId('mn-row-0-amount').fill('45');
+  await page.getByTestId('mn-save').click();
+  await page.getByTestId('money-add-more').click();
+  await expect(page.getByTestId('money-sheet')).toBeVisible();
+  await expect(page.getByTestId('mn-pickday')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('mn-pickday').click();
+  await expect(page.getByTestId(`mn-cal-${day}`)).toHaveAttribute('aria-pressed', 'true');
+  const r = await (await request.get(`/api/admin/money?from=${day}&to=${day}`, { headers: H })).json();
+  await removeFrom(
+    request,
+    r.trips.filter((x: { total: number }) => x.total === 45).map((x: { key: string }) => x.key),
+  );
+});
+
+test('the yellow add button never covers the last purchase', async ({ page, request }) => {
+  const stamp = Date.now();
+  const keys = Array.from({ length: 6 }, (_, i) => `low-${i}-${stamp}`);
+  for (const [i, key] of keys.entries())
+    expect((await change(request, trip(key, today(), [{ itemId: 'cleaning', amount: 10 + i }]))).ok()).toBe(true);
+  await owner(page);
+  const last = page.getByTestId('money-trip').last();
+  await expect(last).toBeVisible();
+  await page.mouse.wheel(0, 20_000);
+  await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    for (const el of document.querySelectorAll('*'))
+      if (el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY !== 'visible')
+        el.scrollTop = el.scrollHeight;
+  });
+  const row = (await last.boundingBox())!;
+  const fab = (await page.getByTestId('money-add').boundingBox())!;
+  expect(row.y + row.height).toBeLessThanOrEqual(fab.y);
+  await removeFrom(request, keys);
 });
