@@ -1,0 +1,396 @@
+/* The closing checklist (owner app → Today → Closing): the owner app's one dark page, for the end of
+   the night. Everything is scoped to the page's root, .ck, and its colours are the variables set
+   there; the rest of the owner app stays light. Green is for done, whoever ticked it; yellow for the
+   big number, the back arrow and the Add buttons. */
+.adm:has(> .ck),
+body:has(.adm > .ck) {
+  background: #14120f;
+}
+.adm:has(> .ck) .tabs {
+  display: none !important; /* a page of its own, like the mockup: the way out is the arrow, or Back */
+}
+.adm > .ck {
+  --ck-bg: #14120f;
+  --ck-card: #211e19;
+  --ck-lift: #2b2721;
+  --ck-press: #2a261f;
+  --ck-sep: #2e2a23;
+  --ck-ring: #5a5346;
+  --ck-ink: #f3ecdc;
+  --ck-ink2: #a39b89;
+  --ck-ink3: #8c8473;
+  --ck-strike: #4a443a;
+  --ck-yellow: #f2c230;
+  --ck-green: #4caf78;
+  --ck-red: #d2452f;
+  --ck-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  position: relative;
+  min-height: 100vh;
+  background: var(--ck-bg);
+  color: var(--ck-ink);
+  font-size: 16px;
+  line-height: 1.3;
+  padding: 0 14px calc(40px + env(safe-area-inset-bottom, 0px));
+  font-variant-numeric: tabular-nums;
+}
+:where(.adm > .ck) button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* top: back arrow and the page's name */
+.ck .ck-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 4px 4px;
+}
+.ck .ck-back {
+  width: 44px;
+  height: 44px;
+  margin: 0 -10px 0 -8px;
+  display: grid;
+  place-items: center;
+  color: var(--ck-yellow);
+}
+.ck .ck-back:active {
+  opacity: 0.5;
+}
+.ck .ck-top h1 {
+  font-size: 19px;
+  font-weight: 700;
+  margin: 0;
+}
+
+/* the big number of lines done */
+.ck .ck-hero {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  padding: 10px 6px 4px;
+}
+.ck .ck-hero b {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 76px;
+  line-height: 0.9;
+  color: var(--ck-yellow);
+  letter-spacing: -0.01em;
+}
+.ck .ck-hero div {
+  padding-bottom: 8px;
+  color: var(--ck-ink2);
+  font-size: 14.5px;
+}
+.ck .ck-hero strong {
+  display: block;
+  color: var(--ck-ink);
+  font-size: 17px;
+}
+.ck .ck-bar {
+  display: flex;
+  gap: 4px;
+  margin: 12px 6px 2px;
+}
+.ck .ck-bar i {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: #36312a;
+  transition: background-color 300ms ease;
+}
+.ck .ck-bar i.on {
+  background: var(--ck-green);
+}
+
+/* "All done. Good night." */
+.ck .ck-all {
+  margin: 26px 0 0;
+  background: var(--ck-yellow);
+  color: #14120f;
+  border-radius: 18px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 18px;
+  padding: 17px;
+  animation: ck-in 380ms var(--ck-ease);
+}
+@keyframes ck-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.ck .ck-note {
+  margin: 18px 0 0;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: #3a2a1a;
+  color: #ffd9a8;
+  font-size: 14.5px;
+}
+.ck .ck-note.bad {
+  background: #45211b;
+  color: #ffc4b8;
+}
+
+.ck h2 {
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ck-ink3);
+  font-weight: 500;
+  margin: 22px 8px 8px;
+}
+.ck .ck-card {
+  background: var(--ck-card);
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+/* one line: the wrapper holds the red Delete under it, and moves when lines are reordered */
+.ck .ck-sw {
+  position: relative;
+  background: var(--ck-card);
+}
+.ck .ck-sw + .ck-sw::before,
+.ck .ck-sw + .ck-new::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--ck-sep);
+  pointer-events: none;
+}
+.ck .ck-sw.going {
+  overflow: hidden;
+  transition: height 220ms var(--ck-ease);
+}
+.ck .ck-del {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ck-red);
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.ck .ck-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 16px;
+  min-height: 60px;
+  background: var(--ck-card);
+  position: relative;
+  touch-action: pan-y; /* the page still scrolls; a sideways move is ours (swipe to delete) */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+  outline: none;
+}
+.ck .ck-row.auto {
+  cursor: default;
+}
+.ck .ck-row.press {
+  background: var(--ck-press);
+  transition: none;
+}
+.ck .ck-row:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ck-yellow);
+}
+.ck .ck-tk {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid var(--ck-ring);
+  flex: none;
+  display: grid;
+  place-items: center;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+.ck .ck-tk svg {
+  width: 16px;
+  height: 16px;
+}
+.ck .ck-tk.on {
+  background: var(--ck-green);
+  border-color: var(--ck-green);
+}
+.ck .ck-tk.pop {
+  animation: ck-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes ck-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.ck .ck-t {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 17px;
+  transition: color 200ms ease;
+}
+.ck .ck-t small {
+  display: block;
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--ck-ink3);
+  margin-top: 2px;
+}
+.ck .ck-row.done .ck-t {
+  color: var(--ck-ink3);
+  font-weight: 500;
+  text-decoration: line-through;
+  text-decoration-color: var(--ck-strike);
+}
+.ck .ck-go {
+  flex: none;
+  color: #14120f;
+  background: var(--ck-yellow);
+  font-weight: 700;
+  font-size: 14px;
+  border-radius: 14px;
+  padding: 7px 14px;
+  min-height: 34px;
+}
+.ck .ck-go:active,
+.ck .ck-pill:active {
+  transform: scale(0.96);
+  transition: transform 100ms ease-out;
+}
+.ck .ck-go:disabled {
+  opacity: 0.5;
+}
+
+/* "+ Add to Kitchen", and the box it turns into */
+.ck .ck-new {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 13px 16px;
+  min-height: 56px;
+  color: var(--ck-yellow);
+  font-weight: 600;
+  text-align: left;
+}
+.ck .ck-new .ck-pl {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px dashed #7a6a2a;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  line-height: 1;
+  flex: none;
+}
+.ck .ck-new input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid var(--ck-yellow);
+  border-radius: 0;
+  color: var(--ck-ink);
+  font: inherit;
+  font-weight: 600;
+  font-size: 17px;
+  padding: 2px 0 4px;
+  outline: none;
+  caret-color: var(--ck-yellow);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.ck .ck-new input::placeholder {
+  color: var(--ck-ink3);
+  font-weight: 500;
+}
+.ck .ck-foot {
+  color: var(--ck-ink3);
+  font-size: 13.5px;
+  line-height: 1.4;
+  margin: 12px 8px 0;
+}
+.ck .ck-foot.bad {
+  color: #ff9d8a;
+}
+/* "Ticking as Papa · change" */
+.ck .ck-as button {
+  color: var(--ck-ink2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 6px 2px;
+}
+
+/* a line lifted to be moved: a copy floats over the page and follows the finger */
+.ck .ck-float {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.ck .ck-float .ck-row {
+  position: absolute;
+  border-radius: 14px;
+  background: var(--ck-lift);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.6);
+  transition:
+    transform 180ms var(--ck-ease),
+    box-shadow 180ms ease;
+}
+.ck .ck-float .ck-row.moving {
+  transition: none;
+}
+.ck .ck-sw.hole {
+  visibility: hidden;
+}
+.ck .ck-grip {
+  color: var(--ck-ring);
+  flex: none;
+}
+
+/* Deleted lines, at the very bottom */
+.ck .ck-quiet {
+  display: block;
+  margin: 26px auto 0;
+  padding: 10px 14px;
+  color: var(--ck-ink3);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ck .ck-pill {
+  flex: none;
+  color: var(--ck-yellow);
+  font-weight: 600;
+  font-size: 15px;
+  padding: 8px 4px;
+}

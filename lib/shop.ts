@@ -4,12 +4,13 @@ export const SHOP = {
   name: 'benne 14',
   tagline: 'Authentic Bangalore Dosa',
   upiId: 'paytm.s3zpul3@pty',
-  // Opening hours (24 h, IST): the shop opens at 1 pm (owner, 2026-12-04); closing is still a guess.
-  // They lay out the busy-hours charts (which stretch to cover any order outside them) and say when
-  // a silent screen is worth an alert (lib/watch.ts): from `watchFrom`, noon, an hour before opening,
-  // when the screens are switched on and set up (owner, 2026-12-04). A release that reloads the
-  // shop's screens goes out before noon or after closing.
-  hours: { open: 13, close: 23, watchFrom: 12 },
+  // Opening hours (24 h, IST): the shop opens at 1 pm (owner, 2026-12-04) and closes at the hour
+  // closeOn() gives for the day (owner, 2026-12-05). They lay out the busy-hours charts (which
+  // stretch to cover any order outside them), say when a silent screen is worth an alert
+  // (lib/watch.ts): from `watchFrom`, noon, an hour before opening, when the screens are switched on
+  // and set up (owner, 2026-12-04), and time the closing checklist's notifications (lib/closing.ts).
+  // A release that reloads the shop's screens goes out before noon or after closing.
+  hours: { open: 13, watchFrom: 12 },
 
   // What the law asks a food business to print on every bill (docs/tax-invoice.md):
   // name, address and GSTIN of the supplier (CGST Rule 46), and the 14-digit FSSAI number.
@@ -22,6 +23,13 @@ export const SHOP = {
   // Restaurant service: 5% GST (2.5% CGST + 2.5% SGST), no input tax credit. SAC heading 9963.
   sac: '9963',
 };
+
+// The hour the shop closes on an IST day (YYYY-MM-DD): 10 pm Monday to Friday, 11 pm on Saturday
+// and Sunday (owner, 2026-12-05).
+export function closeOn(day: string): number {
+  const weekday = new Date(`${day}T12:00:00Z`).getUTCDay(); // 0 Sunday … 6 Saturday
+  return weekday === 0 || weekday === 6 ? 23 : 22;
+}
 
 export const phonePretty = (p: string) => `+91 ${p.slice(0, 5)} ${p.slice(5)}`;
 

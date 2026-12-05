@@ -28,4 +28,5 @@ export const MIGRATIONS = [
   '0024_whatsapp',
   '0025_first_token',
   '0026_stock_counts',
+  '0027_closing',
 ];

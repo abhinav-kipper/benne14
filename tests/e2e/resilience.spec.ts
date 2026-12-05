@@ -1004,3 +1004,32 @@ test('test run: a test order that cannot reach the server says so, takes nothing
     false,
   );
 });
+
+test('owner app Closing: a tick that does not save is taken back and says so', async ({ page }) => {
+  await page.addInitScript((pin) => {
+    localStorage.setItem('benne14.ownerPin', pin);
+    localStorage.setItem('benne14.closingName', 'Papa');
+  }, PIN);
+  await page.setViewportSize({ width: 390, height: 844 });
+  let down = false;
+  await page.route('**/api/admin/closing', (r) =>
+    down && r.request().method() === 'POST' ? r.abort('internetdisconnected') : r.fallback(),
+  );
+  await page.goto('/admin?open=closing');
+  const line = page.getByTestId('closing-fridges');
+  await expect(line.getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
+  const done = Number(await page.getByTestId('closing-done').innerText());
+  down = true;
+  await line.getByRole('checkbox').click();
+  await expect(page.getByTestId('closing-unsaved')).toHaveText('Not saved: no internet.');
+  await expect(line.getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByTestId('closing-done')).toHaveText(String(done));
+  // back online: the same tap saves, and the line says who
+  down = false;
+  await line.getByRole('checkbox').click();
+  await expect(line.getByRole('checkbox')).toHaveAttribute('aria-checked', 'true');
+  await expect(line).toContainText('Papa ·');
+  await expect(page.getByTestId('closing-unsaved')).toHaveCount(0);
+  await line.getByRole('checkbox').click(); // leave it as it was found
+  await expect(line.getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
+});

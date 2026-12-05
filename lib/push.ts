@@ -8,6 +8,7 @@ export interface PushMessage {
   title: string;
   body: string;
   tag: string; // a later message with the same tag replaces the earlier one on the phone
+  url?: string; // the page a tap opens (public/sw.js); without one, the owner app as it was
 }
 
 // The key pair that signs every notification (VAPID). Made on first use and kept in the database,

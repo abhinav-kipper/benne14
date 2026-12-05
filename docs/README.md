@@ -18,6 +18,7 @@ Read `state.md` first. Everything else is reference.
 | `when-upi-is-down.md` | One page for the owner and counter: what customers see and what to do when UPI or the internet stops | Yes |
 | `whatsapp.md` | WhatsApp bill and review request: what is sent, the set-up steps, the templates to submit to Meta | Yes |
 | `money.md` | The owner app's Money tab: what it counts, adding a cost, how food used is estimated and corrected by a count, its limits | Yes |
+| `closing.md` | The nightly closing checklist: the list, the gestures, when the two notifications go, the limits | Yes |
 | `backups.md` | The nightly database copy: what runs, the three secrets it needs, and how to restore on a bad day | How-to |
 | `superpowers/specs/` | Designs agreed with the owner before a build (first: 2026-12-05, Money: adding costs fast and counting food when it is used) | Until built, then history |
 | `feature-research.md` | What other restaurant systems do that we don't, ranked | Snapshot, 2026-11-15 |

@@ -759,6 +759,47 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       expect(await s.stockCounts()).toEqual([{ day: '2026-11-30', amount: 8500 }]);
     });
 
+    it('keeps the closing list’s changes, each night’s ticks and the notifications sent once', async () => {
+      expect(await s.listClosingLines()).toEqual([]);
+      await s.saveClosingLines([
+        { id: 'c-chimney1', name: 'Chimney off', grp: 'kitchen', pos: 5 },
+        { id: 'gas', name: 'Gas off at the cylinder', grp: 'kitchen', pos: 1 },
+        { id: 'bins', name: 'Dustbins emptied and inside', grp: 'shop', pos: 0, hidden: true },
+      ]);
+      // saved again: replaced by id, and put back
+      await s.saveClosingLines([{ id: 'bins', name: 'Bins in', grp: 'shop', pos: 2 }]);
+      const lines = (await s.listClosingLines()).sort((a, b) => a.id.localeCompare(b.id));
+      expect(lines).toEqual([
+        { id: 'bins', name: 'Bins in', grp: 'shop', pos: 2 },
+        { id: 'c-chimney1', name: 'Chimney off', grp: 'kitchen', pos: 5 },
+        { id: 'gas', name: 'Gas off at the cylinder', grp: 'kitchen', pos: 1 },
+      ]);
+      await s.saveClosingLines([{ id: 'gas', name: 'Gas off at the cylinder', grp: 'kitchen', pos: 1, hidden: true }]);
+      expect((await s.listClosingLines()).find((l) => l.id === 'gas')).toMatchObject({ hidden: true });
+
+      const day = '2026-12-05';
+      expect(await s.closingTicks(day)).toEqual([]);
+      await s.tickClosing(day, { lineId: 'gas', by: 'Papa', at: '2026-12-05T17:22:00.000Z' });
+      await s.tickClosing(day, { lineId: 'gas', by: 'Aditya', at: '2026-12-05T17:30:00.000Z' }); // the first stands
+      await s.tickClosing(day, { lineId: 'tawa', by: 'Aditya', at: '2026-12-05T17:25:00.000Z' });
+      await s.tickClosing('2026-12-04', { lineId: 'tawa', by: 'Papa', at: '2026-12-04T16:40:00.000Z' });
+      expect(await s.closingTicks(day)).toEqual([
+        { lineId: 'gas', by: 'Papa', at: '2026-12-05T17:22:00.000Z' },
+        { lineId: 'tawa', by: 'Aditya', at: '2026-12-05T17:25:00.000Z' },
+      ]);
+      await s.untickClosing(day, 'gas');
+      await s.untickClosing(day, 'gas'); // nothing there: no error
+      expect((await s.closingTicks(day)).map((t) => t.lineId)).toEqual(['tawa']);
+      expect((await s.closingTicks('2026-12-04')).map((t) => t.lineId)).toEqual(['tawa']);
+
+      expect(await s.closingSent(day)).toEqual([]);
+      expect(await s.markClosingSent(day, 'start')).toBe(true);
+      expect(await s.markClosingSent(day, 'start')).toBe(false);
+      expect(await s.markClosingSent(day, 'late')).toBe(true);
+      expect(await s.markClosingSent('2026-12-04', 'start')).toBe(true);
+      expect((await s.closingSent(day)).sort()).toEqual(['late', 'start']);
+    });
+
     it('knows the first day with an order that counts', async () => {
       expect(await s.firstOrderDay()).toBeNull();
       const unpaid = await s.placeOrder(input('upi'));

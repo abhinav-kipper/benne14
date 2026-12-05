@@ -1,11 +1,15 @@
 name: Uptime (shop hours)
 # Every 15 minutes while the shop is open, check that production can take orders (database reachable,
-# staff PIN set). When it fails, GitHub emails the repository owner (Settings → Notifications →
-# Actions). It also keeps the free Supabase project from pausing for inactivity.
+# staff PIN set), and run the owner's alert check, which also sends the closing checklist's two
+# notifications (lib/closing.ts). It runs until 00:30 IST, so the "not finished" one for a Saturday
+# or Sunday (11:30 pm, half an hour after closing) goes out. When it fails, GitHub emails the
+# repository owner (Settings → Notifications → Actions). It also keeps the free Supabase project
+# from pausing for inactivity.
 # Note: GitHub pauses scheduled workflows after 60 days without any commit; re-enable in the Actions tab.
 on:
   schedule:
-    - cron: '*/15 2-17 * * *' # 07:30–23:15 IST (UTC+5:30)
+    - cron: '*/15 2-18 * * *' # 07:30–00:15 IST (UTC+5:30)
+    - cron: '0 19 * * *' # and 00:30 IST
   workflow_dispatch:
 
 permissions:

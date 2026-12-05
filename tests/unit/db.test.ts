@@ -499,6 +499,32 @@ describe('database (supabase/migrations)', () => {
     await db.query("delete from discount_codes where code like 'OPEN%'");
   });
 
+  it('the closing checklist keeps only well-formed rows, a tick once a night, and is for the server alone (0027)', async () => {
+    await db.query("insert into closing_lines (id, name, grp, pos) values ('c-chimney1', 'Chimney off', 'kitchen', 5)");
+    await expect(
+      db.query("insert into closing_lines (id, name, grp) values ('c-x1', 'Roof', 'roof')"),
+    ).rejects.toThrow();
+    await expect(db.query("insert into closing_lines (id, name, grp) values ('c-x2', '', 'shop')")).rejects.toThrow();
+    await expect(
+      db.query("insert into closing_lines (id, name, grp) values ('c-x3', $1, 'shop')", ['x'.repeat(61)]),
+    ).rejects.toThrow();
+    await db.query("insert into closing_ticks (day, line_id, by) values ('2026-12-05', 'gas', 'Papa')");
+    await expect(
+      db.query("insert into closing_ticks (day, line_id, by) values ('2026-12-05', 'gas', 'Aditya')"),
+    ).rejects.toThrow();
+    await expect(
+      db.query("insert into closing_ticks (day, line_id, by) values ('2026-12-05', 'tawa', $1)", ['x'.repeat(25)]),
+    ).rejects.toThrow();
+    await db.query("insert into closing_sent (day, kind) values ('2026-12-05', 'start')");
+    await expect(db.query("insert into closing_sent (day, kind) values ('2026-12-05', 'start')")).rejects.toThrow();
+    await expect(db.query("insert into closing_sent (day, kind) values ('2026-12-05', 'shout')")).rejects.toThrow();
+    const can = await db.query<{ a: boolean; b: boolean; rls: number }>(
+      "select has_table_privilege('anon', 'public.closing_ticks', 'select') a, has_table_privilege('authenticated', 'public.closing_lines', 'select') b, (select count(*)::int from pg_class where relname in ('closing_lines','closing_ticks','closing_sent') and relrowsecurity) rls",
+    );
+    expect(can.rows[0]).toEqual({ a: false, b: false, rls: 3 });
+    await db.exec('delete from closing_lines; delete from closing_ticks; delete from closing_sent');
+  });
+
   it('migrations can run twice (safe to re-run in Supabase)', async () => {
     for (const f of readdirSync(dir)
       .filter((f) => f.endsWith('.sql'))
