@@ -88,7 +88,10 @@ test('a five-line bill on a day picked from the calendar is one purchase and com
 }) => {
   await owner(page);
   const day = back(3);
-  const before = (await money(request)).summary;
+  // the figures from that day to today, whichever month it falls in
+  const since = async () =>
+    (await (await request.get(`/api/admin/money?from=${day}&to=${today()}`, { headers: H })).json()).summary;
+  const before = await since();
   expect(page.getByTestId('money-not-ready')).toHaveCount(0);
   // until rent and salaries are entered the slip says so, and offers to set them up
   await expect(page.getByTestId('money-setup')).toBeVisible();
@@ -118,7 +121,7 @@ test('a five-line bill on a day picked from the calendar is one purchase and com
     else await expect(page.getByTestId(`mn-row-${i + 1}-qty`)).toHaveCount(0); // just an amount
     await page.getByTestId(`mn-row-${i + 1}-amount`).fill(amount);
   }
-  await expect(sheet.locator('.eyebrow')).toHaveText('One bill');
+  await expect(sheet.locator('.eyebrow')).toHaveCount(0);
   await expect(sheet.locator('.ttl')).toHaveText('5 items');
   await expect(page.getByTestId('mn-trip-total')).toHaveText(inr(3560));
   // who paid how: changed by hand
@@ -145,12 +148,12 @@ test('a five-line bill on a day picked from the calendar is one purchase and com
   const row = page.getByTestId('money-trip').filter({ hasText: 'Bill · 5 items' });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('Ravi · Cash');
-  if (day.slice(0, 7) === today().slice(0, 7)) {
-    const after = (await money(request)).summary;
-    expect(after.spent - before.spent).toBe(3560);
-    expect(after.kept).toBe(after.takings - after.out.food - after.out.staff - after.out.rent - after.out.other);
-    await expect(page.getByTestId('money-food')).toContainText(inr(after.out.food));
-  }
+  const after = await since();
+  expect(after.spent - before.spent).toBe(3560);
+  expect(after.kept).toBe(after.takings - after.out.food - after.out.staff - after.out.rent - after.out.other);
+  expect(after.kept).toBeLessThan(before.kept);
+  if (day.slice(0, 7) === today().slice(0, 7))
+    await expect(page.getByTestId('money-food')).toContainText(inr((await money(request)).summary.out.food));
   // butter remembers its price
   expect((await money(request)).tiles.find((t: { id: string }) => t.id === 'butter').last.per).toEqual({
     price: 560,
@@ -162,6 +165,7 @@ test('a five-line bill on a day picked from the calendar is one purchase and com
   await page.getByTestId('money-remove').click();
   await page.getByTestId('money-remove').click();
   await expect(row).toHaveCount(0);
+  await expect.poll(async () => (await since()).spent).toBe(before.spent);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
@@ -262,21 +266,121 @@ test('something new is added in one go, and a name like one on the list offers t
   const t = d.trips.find((x: { lines: { itemId: string }[] }) => x.lines[0].itemId === curd[0].id);
   expect(t).toMatchObject({ total: 240, day: today() });
 
-  // "Besann" when Besan is on the list: Besan is offered, and tapping it puts Besan on the slip
+  // "Besann" when Besan is on the list: Besan is offered, and tapping it puts Besan on the slip with
+  // the amount typed; last time's 5 kg came from last time, so the row stays grey
   const besan = made.ok()
     ? (await made.json()).item
     : (await money(request)).tiles.find((x: { name: string }) => x.name === 'Besan');
+  const bought = `besan-${Date.now()}`;
+  expect(
+    (await change(request, trip(bought, back(2), [{ itemId: besan.id, qty: 5, unit: 'kg', amount: 500 }]))).ok(),
+  ).toBe(true);
+  await page.reload();
+  await page.getByTestId('tab-money').click();
   await page.getByTestId('money-add').click();
   await page.getByTestId('mn-find').fill('Besann');
+  await page.getByTestId('mn-new').fill('600');
   await expect(sheet).toContainText('Did you mean');
   await page.getByTestId(`mn-similar-${besan.id}`).click();
   await expect(page.getByTestId('mn-row-0')).toContainText('Besan');
+  await expect(page.getByTestId('mn-row-0-amount')).toHaveValue('600');
+  await expect(page.getByTestId('mn-row-0-qty')).toHaveValue('5');
+  await expect(page.getByTestId('mn-row-0')).toHaveClass(/mn-was/);
   await expect(sheet.locator('.mn-newrow')).toHaveCount(0);
   await sheet.locator('.hd .mn-x').click();
   d = await money(request);
   expect(d.tiles.filter((x: { name: string }) => /besann/i.test(x.name))).toHaveLength(0);
-  await removeFrom(request, [t.key]);
+  await removeFrom(request, [t.key, bought]);
   for (const id of [curd[0].id, besan.id]) expect((await change(request, { hideItem: id })).ok()).toBe(true);
+});
+
+test('a figure from last time is replaced by what is typed, not added to', async ({ page, request }) => {
+  const key = `typed-${Date.now()}`;
+  const lines = [
+    { itemId: 'ghee', qty: 3, unit: 'kg', amount: 2363 },
+    { itemId: 'oil', qty: 40, unit: 'litre', amount: 5480 },
+  ];
+  expect((await change(request, trip(key, back(1), lines))).ok()).toBe(true);
+  await owner(page);
+  await page.getByTestId('money-add').click();
+  // a tile tapped: the cursor is in its rupees with last time's figure selected, so typing replaces it
+  await page.getByTestId('mn-tile-ghee').click();
+  await expect(page.getByTestId('mn-row-0-amount')).toBeFocused();
+  await page.keyboard.type('2400');
+  await expect(page.getByTestId('mn-row-0-amount')).toHaveValue('2,400');
+  // tapped by hand: the quantity box of a grey row is selected the same way
+  await page.getByTestId('mn-tile-oil').click();
+  await page.getByTestId('mn-row-1-qty').click();
+  await page.keyboard.type('35');
+  await expect(page.getByTestId('mn-row-1-qty')).toHaveValue('35');
+  await expect(page.getByTestId('mn-row-1')).not.toHaveClass(/mn-was/);
+  await page.getByTestId('mn-save').click();
+  await expect(page.getByTestId('money-sheet')).toHaveCount(0);
+  const d = await money(request);
+  const saved = d.trips.find((t: { day: string; total: number }) => t.day === today() && t.total === 2400 + 5480);
+  expect(saved.lines.map((l: { itemId: string; qty: number; amount: number }) => [l.itemId, l.qty, l.amount])).toEqual([
+    ['ghee', 3, 2400],
+    ['oil', 35, 5480],
+  ]);
+  await removeFrom(request, [key, saved.key]);
+});
+
+test("a new name typed under the slip is on the slip, and its total is the button's", async ({ page, request }) => {
+  await owner(page);
+  await page.getByTestId('money-add').click();
+  const sheet = page.getByTestId('money-sheet');
+  await page.getByTestId('mn-tile-potatoes').click();
+  await page.getByTestId('mn-row-0-amount').fill('300');
+  await page.getByTestId('mn-find').fill('Curry leaves');
+  await page.getByTestId('mn-new').fill('40');
+  await expect(page.getByTestId('mn-row-new')).toContainText('New: Curry leaves');
+  await expect(page.getByTestId('mn-trip-total')).toHaveText('₹340');
+  await expect(page.getByTestId('mn-save')).toHaveText('Save bill · ₹340');
+  await expect(sheet.locator('.ttl')).toHaveText('2 items');
+  // another name does not take that amount with it; the same name, corrected, keeps it
+  await page.getByTestId('mn-find').fill('Curry leave');
+  await expect(page.getByTestId('mn-new')).toHaveValue('40');
+  await page.getByTestId('mn-find').fill('Tamarind');
+  await expect(page.getByTestId('mn-new')).toHaveValue('');
+  await expect(page.getByTestId('mn-row-new')).toHaveCount(0);
+  await expect(page.getByTestId('mn-trip-total')).toHaveText('₹300');
+  await expect(page.getByTestId('mn-save')).toHaveText('Save Potatoes · ₹300');
+  // a new item given a unit from the add sheet: its name opens the item form
+  await page.getByTestId('mn-new').fill('90');
+  await page.getByTestId('mn-new-item').click();
+  await expect(page.getByTestId('mn-new-name')).toHaveValue('Tamarind');
+  await page.getByTestId('mn-new-unit-kg').click();
+  await page.getByTestId('mn-new-save').click();
+  await expect(page.getByTestId('mn-row-1')).toContainText('Tamarind');
+  await expect(page.getByTestId('mn-row-1-amount')).toHaveValue('90');
+  await page.getByTestId('mn-row-1-qty').fill('2');
+  await expect(page.getByTestId('mn-row-1').getByTestId('mn-per')).toContainText('₹45 a kg');
+  await expect(page.getByTestId('mn-trip-total')).toHaveText('₹390');
+  await expect(page.getByTestId('mn-save')).toHaveText('Save bill · ₹390');
+  await page.getByTestId('mn-save').click();
+  await expect(sheet).toHaveCount(0);
+  const d = await money(request);
+  const tamarind = d.tiles.find((t: { name: string }) => t.name === 'Tamarind');
+  expect(tamarind).toMatchObject({ kind: 'food', unit: 'kg' });
+  const saved = d.trips.find((t: { day: string; total: number }) => t.day === today() && t.total === 390);
+  expect(saved.lines[1]).toMatchObject({ itemId: tamarind.id, qty: 2, unit: 'kg', amount: 90 });
+  expect(d.tiles.filter((t: { name: string }) => t.name === 'Curry leaves')).toHaveLength(0);
+  await removeFrom(request, [saved.key]);
+  expect((await change(request, { hideItem: tamarind.id })).ok()).toBe(true);
+});
+
+test('a name taken off the list says so, and is put back from there', async ({ page, request }) => {
+  expect((await change(request, { hideItem: 'tea-leaves' })).ok()).toBe(true);
+  await owner(page);
+  await page.getByTestId('money-add').click();
+  await page.getByTestId('mn-find').fill('tea leaves');
+  await expect(page.getByTestId('mn-off-list')).toContainText('Tea leaves was taken off the list.');
+  await expect(page.getByTestId('mn-new')).toHaveCount(0);
+  await page.getByTestId('mn-off-list').getByRole('button', { name: 'Put back' }).click();
+  await expect(page.getByTestId('mn-off-list')).toHaveCount(0);
+  await page.getByTestId('mn-tile-tea-leaves').click();
+  await expect(page.getByTestId('mn-row-0')).toContainText('Tea leaves');
+  expect((await money(request)).tiles.some((t: { id: string }) => t.id === 'tea-leaves')).toBe(true);
 });
 
 test('a price that went up is said as it is typed, against last time', async ({ page, request }) => {

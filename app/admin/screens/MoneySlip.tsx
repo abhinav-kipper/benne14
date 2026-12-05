@@ -2,17 +2,33 @@
 // The bill, as a paper slip edited in place (MoneyAdd.tsx): one row per item, its quantity and
 // unit, what it cost, and the total at the foot. A row that came with last time's figures is grey
 // until it is touched.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { PAID_NAME, unitsFor, type PaidWith, type Tile, type Unit } from '@/lib/money';
 import { NEW, PaidBy, Per, qtyOk, UNIT_SHORT, type Row } from './MoneyAddParts';
 import { inr } from './shared';
 
 export const rupeesIn = (v: string) => Number(v.replace(/\D/g, '').replace(/^0+/, '').slice(0, 7) || 0);
 export const rupeesOut = (n: number) => (n ? n.toLocaleString('en-IN') : '');
+// A box holding last time's figure is selected whole when it gets the cursor, so what is typed
+// replaces it (the mouse-up after a tap would otherwise drop the selection).
+const selectAll = (grey: boolean) => ({
+  onFocus: (e: FocusEvent<HTMLInputElement>) => {
+    if (!grey) return;
+    e.currentTarget.select();
+    e.currentTarget.dataset.sel = '1';
+  },
+  onMouseUp: (e: MouseEvent<HTMLInputElement>) => {
+    if (!e.currentTarget.dataset.sel) return;
+    e.preventDefault();
+    delete e.currentTarget.dataset.sel;
+  },
+});
 
 export function MoneySlip(p: {
   rows: Row[];
+  pending: Row | null; // a new name with an amount, typed under the slip: on the bill as it is saved
   set: (i: number, r: Row) => void;
+  confirm: (i: number) => void; // a grey row tapped: it has been looked at
   remove: (i: number) => void;
   rename: (t: Tile) => void; // the name tapped: change the item itself
   focus: { i: number; n: number } | null; // the row whose rupee box takes the cursor
@@ -29,7 +45,7 @@ export function MoneySlip(p: {
           <div
             key={`${r.tile.id}:${p.rows.slice(0, i).filter((x) => x.tile.id === r.tile.id).length}`}
             className={`mn-r ${r.fresh ? '' : 'mn-was'}`}
-            onPointerDown={() => !r.fresh && set({})}
+            onClick={() => !r.fresh && p.confirm(i)}
             data-testid={`mn-row-${i}`}
           >
             <div className="n">
@@ -54,13 +70,17 @@ export function MoneySlip(p: {
                 aria-label={`${r.tile.name}: what it cost`}
                 value={rupeesOut(r.amount)}
                 onChange={(e) => set({ amount: rupeesIn(e.target.value) })}
+                {...selectAll(!r.fresh)}
                 data-testid={`mn-row-${i}-amount`}
               />
             </label>
             <button
               className="mn-r-x"
               aria-label={`Take out ${r.tile.name}`}
-              onClick={() => p.remove(i)}
+              onClick={(e) => {
+                e.stopPropagation();
+                p.remove(i);
+              }}
               data-testid={`mn-row-${i}-x`}
             >
               ×
@@ -68,9 +88,22 @@ export function MoneySlip(p: {
           </div>
         );
       })}
+      {p.pending && (
+        <div className="mn-r" data-testid="mn-row-new">
+          <div className="n">
+            <button className="mn-r-name" onClick={() => p.rename(p.pending!.tile)}>
+              New: {p.pending.tile.name}
+            </button>
+            <small>Food · just the amount</small>
+          </div>
+          <b className="mn-r-amt">{inr(p.pending.amount)}</b>
+        </div>
+      )}
       <div className="mn-tot">
         <span>Total</span>
-        <b data-testid="mn-trip-total">{inr(p.rows.reduce((a, r) => a + r.amount, 0))}</b>
+        <b data-testid="mn-trip-total">
+          {inr([...p.rows, ...(p.pending ? [p.pending] : [])].reduce((a, r) => a + r.amount, 0))}
+        </b>
       </div>
     </div>
   );
@@ -98,6 +131,7 @@ function Qty({ r, set, id }: { r: Row; set: (x: Partial<Row>) => void; id: strin
         autoComplete="off"
         aria-label={`${r.tile.name}: how much`}
         value={text}
+        {...selectAll(!r.fresh)}
         onChange={(e) => {
           const t = e.target.value.replace(/[^\d.]/g, '').slice(0, 10);
           setText(t);

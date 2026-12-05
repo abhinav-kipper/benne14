@@ -684,6 +684,44 @@ test('owner app Money: a bill whose save fails keeps its rows, and the retry sav
   await request.post('/api/admin/money', { data: { removeTrip: bills[0].key }, headers: H });
 });
 
+test('owner app Money: a new item made but its answer lost is found again, not made twice, and the bill saves', async ({
+  page,
+  request,
+}) => {
+  await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), PIN);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const H = { 'x-staff-pin': PIN };
+  // the item reaches the server and is made; its answer never comes back
+  let lose = 1;
+  await page.route('**/api/admin/money', async (r) => {
+    if (r.request().method() === 'POST' && r.request().postData()?.includes('"item"') && lose-- > 0) {
+      await r.fetch();
+      return r.abort();
+    }
+    return r.fallback();
+  });
+  await page.goto('/admin');
+  await page.getByTestId('tab-money').click();
+  await page.getByTestId('money-add').click();
+  await page.getByTestId('mn-find').fill('Palm sugar');
+  await page.getByTestId('mn-new').fill('75');
+  // the sheet reads the list again, finds the item it made, and saves the bill with it
+  await page.getByTestId('mn-save').click();
+  await expect(page.getByTestId('money-sheet')).toHaveCount(0);
+  expect(lose).toBe(0);
+  const day = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  const d = (await (await request.get(`/api/admin/money?from=${day}&to=${day}`, { headers: H })).json()) as {
+    trips: { key: string; total: number; lines: { itemId: string }[] }[];
+    tiles: { id: string; name: string }[];
+  };
+  const palm = d.tiles.filter((t) => t.name === 'Palm sugar');
+  expect(palm).toHaveLength(1);
+  const saved = d.trips.filter((t) => t.lines[0].itemId === palm[0].id);
+  expect(saved).toHaveLength(1);
+  expect(saved[0].total).toBe(75);
+  await request.post('/api/admin/money', { data: { removeTrip: saved[0].key }, headers: H });
+});
+
 test('owner app Money: the calendar still opens and a day is picked when its marks do not load', async ({ page }) => {
   await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), PIN);
   await page.setViewportSize({ width: 390, height: 844 });

@@ -14,6 +14,7 @@ import {
   type SpendItem,
   type SpendKind,
   type Tile,
+  type Trip,
   type Unit,
 } from '@/lib/money';
 import { dayLabel, inr } from './shared';
@@ -269,5 +270,38 @@ export function Arrange(p: {
         </div>
       )}
     </>
+  );
+}
+
+// A saved bill's rows, to repeat: as it was bought, grey; a unit the item no longer has becomes its
+// first one. Items taken off the list since are still there to buy.
+export function repeatRows(trip: Trip, tiles: Tile[], hidden: SpendItem[]): Row[] {
+  return trip.lines.map((l) => {
+    const t =
+      tiles.find((x) => x.id === l.itemId) ??
+      asTile(hidden.find((x) => x.id === l.itemId) ?? { id: l.itemId, name: l.name, kind: l.kind, unit: l.unit });
+    const units = unitsFor(t.unit);
+    const unit = !l.qty || !units.length ? null : l.unit && units.includes(l.unit) ? l.unit : units[0];
+    return { tile: t, qty: unit ? (unit === l.unit ? l.qty : 1) : null, unit, amount: l.amount, fresh: false };
+  });
+}
+
+// The item form in the sheet's body, with "Take off the list" for one already on it.
+export function ItemBody(p: { d: ItemDraft; set: (d: ItemDraft) => void; busy: boolean; hide: (id: string) => void }) {
+  return (
+    <div className="mn-body">
+      <ItemForm d={p.d} set={p.set} />
+      {p.d.id && (
+        <div className="mn-danger">
+          <Bin
+            label="Take off the list"
+            sure={`Yes, take ${p.d.name || 'it'} off`}
+            disabled={p.busy}
+            onConfirm={() => p.hide(p.d.id!)}
+            testid="mn-item-hide"
+          />
+        </div>
+      )}
+    </div>
   );
 }

@@ -2,8 +2,8 @@
 // What the add sheet offers (MoneyAdd.tsx): the things bought most days, each with a rupee box; a
 // box to type a name or pick a tile; a new name made into an item in one go; and the last big bill
 // to repeat. With a slip above, only the box and the tiles, for the next item.
-import { PAID_NAME, type Tile, type Trip } from '@/lib/money';
-import { tileNote } from './MoneyAddParts';
+import { PAID_NAME, type SpendItem, type Tile, type Trip } from '@/lib/money';
+import { newTile, tileNote } from './MoneyAddParts';
 import { rupeesIn, rupeesOut } from './MoneySlip';
 import { Chevron, dayLabel, inr } from './shared';
 
@@ -20,6 +20,9 @@ export function MoneyPick(p: {
   find: string;
   setFind: (v: string) => void;
   isNew: boolean; // the name typed is on nobody's list
+  offList: SpendItem | null; // the name typed is an item taken off the list
+  putBack: (id: string) => void;
+  rename: (t: Tile) => void; // the new name tapped: the item form, to give it a unit
   newAmount: number;
   setNewAmount: (n: number) => void;
   pick: (t: Tile) => void;
@@ -81,7 +84,9 @@ export function MoneyPick(p: {
         <>
           <div className="mn-usual mn-newrow">
             <div className="n">
-              New: {q}
+              <button className="mn-r-name" onClick={() => p.rename(newTile(q))} data-testid="mn-new-item">
+                New: {q}
+              </button>
               <small>Food · just the amount</small>
             </div>
             <label className="mn-box">
@@ -104,6 +109,14 @@ export function MoneyPick(p: {
             </>
           )}
         </>
+      )}
+      {p.offList && (
+        <div className="mn-note" data-testid="mn-off-list">
+          {p.offList.name} was taken off the list.{' '}
+          <button className="link" onClick={() => p.putBack(p.offList!.id)}>
+            Put back
+          </button>
+        </div>
       )}
       {shown.length > 0 && (
         <>
