@@ -1,23 +1,86 @@
 'use client';
-// Parts of "Add what you bought" (MoneyAdd.tsx): who paid how and when, the unit price as it is typed,
-// how much, an item's fields, and the two-tap delete used across Money.
+// Parts of "What did you buy?" (MoneyAdd.tsx): a row of the bill and how one is started, who paid
+// how, the unit price as it is typed, an item's fields, the list arranged, and the two-tap delete
+// used across Money.
 import { useEffect, useState } from 'react';
-import { addDays } from '@/lib/orders';
 import {
   KIND_NAME,
-  MAX_DAYS_BACK,
+  MAX_LINES,
   PAID_NAME,
   PAID_WITH,
   SPEND_KINDS,
-  qtyLabel,
   unitPrice,
   unitsFor,
   type PaidWith,
+  type SpendItem,
   type SpendKind,
   type Tile,
+  type Trip,
   type Unit,
 } from '@/lib/money';
 import { dayLabel, inr } from './shared';
+
+// A row of the bill. `fresh: false` is a row that arrived with last time's figures and has not been
+// looked at yet: it shows grey until it is touched.
+export interface Row {
+  tile: Tile;
+  qty: number | null;
+  unit: Unit | null;
+  amount: number; // 0: not typed yet
+  fresh: boolean;
+}
+export const asTile = (i: SpendItem): Tile => ({ ...i, times: 0, last: null });
+// A name typed that is not on the list yet: made into an item when the bill is saved.
+export const NEW = 'new:';
+export const newTile = (name: string): Tile => asTile({ id: NEW + name.toLowerCase(), name, kind: 'food', unit: null });
+// What is saved: the rows, and the new name typed under them when it has an amount and there is
+// room. The slip's total and the Save button both read this, so they cannot differ.
+export const billOf = (rows: Row[], pending: Row | null) =>
+  pending && rows.length < MAX_LINES ? [...rows, pending] : rows;
+// The rows of a saved purchase being corrected, black: they are what was saved.
+export const rowsOf = (ed: Trip | null, tiles: Tile[]): Row[] =>
+  (ed?.lines ?? []).map((l) => ({
+    tile: tiles.find((t) => t.id === l.itemId) ?? asTile({ id: l.itemId, name: l.name, kind: l.kind, unit: l.unit }),
+    qty: l.qty,
+    unit: l.unit,
+    amount: l.amount,
+    fresh: true,
+  }));
+// one name, whatever its case and spaces at the ends
+export const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+export const BUYER_KEY = 'benne14.buyer'; // the last person who bought, picked again next time
+export const PAID_KEY = 'benne14.paidWith'; // and how this phone paid last
+const remembered = (k: string) => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+// Who paid how, as this phone did last (a way of paying the app does not know is UPI).
+export const lastChoice = () => ({
+  paid: PAID_WITH.find((k) => k === remembered(PAID_KEY)) ?? 'upi',
+  buyer: remembered(BUYER_KEY),
+});
+// A tile tapped: last time's quantity, unit and amount, grey (just the amount if that was all it
+// had); or, never bought, 1 of its first unit and the amount to type.
+export function rowFor(t: Tile): Row {
+  const units = unitsFor(t.unit);
+  const unit = t.last?.unit && units.includes(t.last.unit) ? t.last.unit : (units[0] ?? null);
+  if (!t.last) return { tile: t, qty: unit ? 1 : null, unit, amount: 0, fresh: true };
+  if (!t.last.qty) return { tile: t, qty: null, unit: null, amount: t.last.amount, fresh: false }; // just an amount
+  const qty = unit ? (t.last.unit === unit ? t.last.qty : 1) : null;
+  return { tile: t, qty, unit, amount: t.last.amount, fresh: false };
+}
+// What a tile says: "3 kg · ₹2,363", the amount for an item with no unit, or that it is new.
+export const tileNote = (t: Tile) =>
+  !t.last
+    ? 'not bought yet'
+    : t.last.qty && t.last.unit
+      ? `${qtyShort(t.last.qty, t.last.unit)} · ${inr(t.last.amount)}`
+      : inr(t.last.amount);
+export const UNIT_SHORT: Record<Unit, string> = { kg: 'kg', g: 'g', litre: 'L', ml: 'ml', piece: 'pcs', packet: 'pkt' };
+const qtyShort = (q: number, u: Unit) => `${Number(q.toFixed(3))} ${UNIT_SHORT[u]}`;
 
 const short = (d: string) => dayLabel(d, { day: 'numeric', month: 'short' });
 
@@ -27,11 +90,8 @@ export function PaidBy(p: {
   buyer: string | null;
   setBuyer: (v: string | null) => void;
   buyers: string[];
-  day: string;
-  setDay: (d: string) => void;
-  today: string;
 }) {
-  const { paid, setPaid, buyer, setBuyer, day, setDay } = p;
+  const { paid, setPaid, buyer, setBuyer } = p;
   const [newBuyer, setNewBuyer] = useState<string | null>(null);
   const who = [...new Set([...(buyer ? [buyer] : []), ...p.buyers, 'Owner'])];
   return (
@@ -75,47 +135,11 @@ export function PaidBy(p: {
           )}
         </div>
       </div>
-      <div className="field">
-        <label>When</label>
-        <div className="mn-chips">
-          <button className={day === p.today ? 'on' : ''} onClick={() => setDay(p.today)}>
-            Today
-          </button>
-          <button className={day === addDays(p.today, -1) ? 'on' : ''} onClick={() => setDay(addDays(p.today, -1))}>
-            Yesterday
-          </button>
-          <label className={`mn-pickday ${day < addDays(p.today, -1) ? 'on' : ''}`}>
-            {day < addDays(p.today, -1) ? short(day) : 'Pick a day'}
-            <input
-              type="date"
-              max={p.today}
-              min={addDays(p.today, -MAX_DAYS_BACK)}
-              value={day}
-              onChange={(e) =>
-                e.target.value &&
-                e.target.value <= p.today &&
-                e.target.value >= addDays(p.today, -MAX_DAYS_BACK) &&
-                setDay(e.target.value)
-              }
-              // a tap on the field opens the calendar; where the browser has showPicker, ask it outright too
-              onClick={(e) => {
-                try {
-                  (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
-                } catch {
-                  // already open, or not allowed here: the tap itself opens it
-                }
-              }}
-              aria-label="Day it was bought"
-              data-testid="mn-pickday"
-            />
-          </label>
-        </div>
-      </div>
     </>
   );
 }
 
-// The unit price as it is typed, against the last time it was bought.
+// The unit price as it is typed, and how it compares with the last time when it differs.
 export function Per({
   line,
   tile,
@@ -132,11 +156,9 @@ export function Per({
       <b>
         {inr(now.price)} a {now.unit}
       </b>
-      {diff !== null && (
-        <span className={diff > 0 ? 'up' : diff < 0 ? 'down' : ''}>
-          {diff === 0
-            ? `Same as on ${short(tile.last!.day)}`
-            : `${inr(Math.abs(diff))} a ${now.unit} ${diff > 0 ? 'more' : 'less'} than on ${short(tile.last!.day)}`}
+      {diff !== null && diff !== 0 && (
+        <span className={diff > 0 ? 'up' : 'down'}>
+          {inr(Math.abs(diff))} a {now.unit} {diff > 0 ? 'more' : 'less'} than on {short(tile.last!.day)}
         </span>
       )}
     </div>
@@ -195,6 +217,7 @@ export interface ItemDraft {
   name: string;
   kind: SpendKind | null;
   unit: Unit | null | undefined; // undefined: not picked yet
+  from?: string; // a new name on the bill (NEW + name) that this makes into an item
 }
 // The fields of a new item, or of one being changed.
 export function ItemForm({ d, set }: { d: ItemDraft; set: (d: ItemDraft) => void }) {
@@ -240,73 +263,75 @@ export function ItemForm({ d, set }: { d: ItemDraft; set: (d: ItemDraft) => void
   );
 }
 
-const QUICK: Partial<Record<Unit, number[]>> = {
-  kg: [1, 2, 5, 10, 25],
-  litre: [1, 2, 5, 10, 20],
-  g: [100, 250, 500],
-  ml: [250, 500],
-  piece: [1, 2, 5, 10, 50, 100],
-  packet: [1, 2, 5, 10],
-};
-const stepOf = (u: Unit | null) => (u === 'g' || u === 'ml' ? 50 : 1);
 export const qtyOk = (t: string) => /^\d{1,6}(\.\d{1,3})?$/.test(t) && Number(t) > 0 && Number(t) <= 100_000;
-// How much: a stepper whose number can also be typed, the units it comes in, and quick amounts.
-export function HowMuch(p: {
-  tile: Tile;
-  unit: Unit;
-  setUnit: (u: Unit) => void;
-  qty: string;
-  setQty: (q: string) => void;
+
+// "Rename or remove items": every tile changes its item when tapped; those taken off can be put back.
+export function Arrange(p: {
+  tiles: Tile[];
+  hidden: SpendItem[];
+  busy: boolean;
+  change: (t: Tile) => void;
+  putBack: (id: string) => void;
 }) {
-  const n = qtyOk(p.qty) ? Number(p.qty) : 0;
-  const step = stepOf(p.unit);
-  const units = unitsFor(p.tile.unit);
   return (
-    <div className="field">
-      <label htmlFor="mn-qty">How much</label>
-      <div className="mn-qty">
-        <div className="mn-step">
-          <button onClick={() => p.setQty(String(Math.max(step, n - step)))} aria-label="Less">
-            −
-          </button>
-          <input
-            id="mn-qty"
-            inputMode="decimal"
-            autoComplete="off"
-            value={p.qty}
-            onChange={(e) => p.setQty(e.target.value.replace(/[^\d.]/g, '').slice(0, 10))}
-            data-testid="mn-qty"
-          />
-          <button onClick={() => p.setQty(String(Math.min(100_000, n + step)))} aria-label="More">
-            +
-          </button>
-        </div>
-        {units.length > 1 ? (
-          <div className="mn-chips">
-            {units.map((u) => (
-              <button
-                key={u}
-                className={p.unit === u ? 'on' : ''}
-                onClick={() => {
-                  p.setUnit(u);
-                  p.setQty(u === 'g' || u === 'ml' ? '500' : '1');
-                }}
-              >
-                {u}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <span className="mn-unit">{qtyLabel(n || 2, p.unit).split(' ')[1]}</span>
-        )}
-      </div>
-      <div className="mn-quick">
-        {(QUICK[p.unit] ?? []).map((q) => (
-          <button key={q} className={n === q ? 'on' : ''} onClick={() => p.setQty(String(q))}>
-            {q}
+    <>
+      <div className="was">Tap an item to rename it or take it off the list. Past purchases keep their name.</div>
+      <div className="mn-tiles arranging">
+        {p.tiles.map((t) => (
+          <button key={t.id} className="mn-tile" onClick={() => p.change(t)} data-testid={`mn-tile-${t.id}`}>
+            <b>{t.name}</b>
+            <small>
+              {KIND_NAME[t.kind]} · {t.unit ?? 'an amount'}
+            </small>
           </button>
         ))}
       </div>
+      {p.hidden.length > 0 && (
+        <div className="mn-off" data-testid="mn-hidden">
+          <div className="mn-grp">Taken off the list</div>
+          {p.hidden.map((h) => (
+            <div key={h.id}>
+              <span>{h.name}</span>
+              <button className="link" disabled={p.busy} onClick={() => p.putBack(h.id)}>
+                Put back
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+// A saved bill's rows, to repeat: as it was bought, grey; a unit the item no longer has becomes its
+// first one. Items taken off the list since are still there to buy.
+export function repeatRows(trip: Trip, tiles: Tile[], hidden: SpendItem[]): Row[] {
+  return trip.lines.map((l) => {
+    const t =
+      tiles.find((x) => x.id === l.itemId) ??
+      asTile(hidden.find((x) => x.id === l.itemId) ?? { id: l.itemId, name: l.name, kind: l.kind, unit: l.unit });
+    const units = unitsFor(t.unit);
+    const unit = !l.qty || !units.length ? null : l.unit && units.includes(l.unit) ? l.unit : units[0];
+    return { tile: t, qty: unit ? (unit === l.unit ? l.qty : 1) : null, unit, amount: l.amount, fresh: false };
+  });
+}
+
+// The item form in the sheet's body, with "Take off the list" for one already on it.
+export function ItemBody(p: { d: ItemDraft; set: (d: ItemDraft) => void; busy: boolean; hide: (id: string) => void }) {
+  return (
+    <div className="mn-body">
+      <ItemForm d={p.d} set={p.set} />
+      {p.d.id && (
+        <div className="mn-danger">
+          <Bin
+            label="Take off the list"
+            sure={`Yes, take ${p.d.name || 'it'} off`}
+            disabled={p.busy}
+            onConfirm={() => p.hide(p.d.id!)}
+            testid="mn-item-hide"
+          />
+        </div>
+      )}
     </div>
   );
 }

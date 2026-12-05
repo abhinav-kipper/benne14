@@ -745,6 +745,33 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       expect(await s.listQuietDays('2026-11-01', '2026-11-30')).toEqual(['2026-11-26']);
     });
 
+    it('keeps the owner’s counts of food left, one a day, oldest first', async () => {
+      expect(await s.stockCounts()).toEqual([]);
+      await s.saveStockCount({ day: '2026-11-30', amount: 9000 });
+      await s.saveStockCount({ day: '2026-11-15', amount: 4000 });
+      await s.saveStockCount({ day: '2026-11-30', amount: 8500 }); // the same day again replaces it
+      expect(await s.stockCounts()).toEqual([
+        { day: '2026-11-15', amount: 4000 },
+        { day: '2026-11-30', amount: 8500 },
+      ]);
+      await s.removeStockCount('2026-11-15');
+      await s.removeStockCount('2026-11-15'); // nothing there: no error
+      expect(await s.stockCounts()).toEqual([{ day: '2026-11-30', amount: 8500 }]);
+    });
+
+    it('knows the first day with an order that counts', async () => {
+      expect(await s.firstOrderDay()).toBeNull();
+      const unpaid = await s.placeOrder(input('upi'));
+      expect(await s.firstOrderDay()).toBeNull(); // an unpaid order does not count
+      const refunded = await s.placeOrder(input());
+      await s.setStatus(refunded.id, 'new');
+      await s.refund(refunded.id, 'Wrong order');
+      expect(await s.firstOrderDay()).toBeNull(); // nor does a refunded one
+      await s.setStatus(unpaid.id, 'awaiting_cash');
+      await s.setStatus(unpaid.id, 'new');
+      expect(await s.firstOrderDay()).toBe(unpaid.tokenDay);
+    });
+
     it('a test run: its orders reach the kitchen list and are counted nowhere else', async () => {
       const real = await s.placeOrder(input());
       await s.setStatus(real.id, 'new');

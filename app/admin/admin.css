@@ -3274,8 +3274,7 @@
   scrollbar-width: none;
 }
 .adm .mn-kinds button,
-.adm .mn-chips button,
-.adm .mn-pickday {
+.adm .mn-chips button {
   font: 600 14.5px var(--body);
   color: var(--cream-2);
   background: none;
@@ -3290,8 +3289,7 @@
   min-height: 44px;
 }
 .adm .mn-kinds button.on,
-.adm .mn-chips button.on,
-.adm .mn-pickday.on {
+.adm .mn-chips button.on {
   background: var(--cream);
   border-color: var(--cream);
   color: var(--bg);
@@ -3318,38 +3316,133 @@
   font-size: 15px;
   background: var(--bg);
 }
-.adm .field label.mn-pickday {
-  /* a chip, not the field's heading */
+/* The day, first on the add sheet: three segments, and a month calendar under them */
+.adm .mn-day {
+  margin-top: 14px;
+}
+.adm .mn-seg {
   display: grid;
-  place-items: center;
-  font: 600 14.5px var(--body);
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--cream-2);
-  margin: 0;
+  grid-template-columns: 1fr 1fr 1.25fr;
+  gap: 6px;
+  background: var(--i-card, var(--s2));
+  border-radius: 14px;
+  padding: 5px;
 }
-.adm .field label.mn-pickday.on {
-  color: var(--bg);
-}
-.adm .mn-pickday {
-  position: relative;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-}
-.adm .mn-pickday input {
-  /* the phone's own date picker lies over the whole chip, unseen (as on Reports) */
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+.adm .mn-seg button,
+.adm .mn-cal button {
+  font: inherit;
+  color: inherit;
+  background: none;
   border: 0;
-  opacity: 0;
-  font-size: 16px; /* under 16px an iPhone zooms the page when the field is tapped */
-  z-index: 1;
+  margin: 0;
+}
+.adm .mn-seg button {
+  padding: 10px 4px;
+  border-radius: 10px;
+  text-align: center;
+  min-height: 52px;
+}
+.adm .mn-seg b {
+  display: block;
+  font-weight: 600;
+  font-size: 15px;
+}
+.adm .mn-seg small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--i-ink2, var(--cream-3));
+  white-space: nowrap;
+}
+.adm .mn-seg button.on {
+  background: var(--i-ink, var(--cream));
+  color: #fff;
+}
+.adm .mn-seg button.on small {
+  color: rgba(255, 255, 255, 0.75);
+}
+.adm .mn-cal {
+  background: var(--paper);
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px var(--line);
+  padding: 10px 10px 12px;
+  margin-top: 8px;
+}
+.adm .mn-cal-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+  font-size: 17px;
+  padding: 2px 0 8px;
+}
+.adm .mn-cal-hd button {
+  color: var(--benne-fg);
+  font-size: 24px;
+  line-height: 1;
+  width: 44px;
+  height: 36px;
+}
+.adm .mn-cal-hd button:disabled {
+  opacity: 0.25;
+}
+.adm .mn-cal-g {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+}
+.adm .mn-cal-g i {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--i-ink2, var(--cream-3));
+  padding-bottom: 4px;
+}
+.adm .mn-cal-g button {
+  position: relative;
+  font-weight: 500;
+  font-size: 15px;
+  padding: 7px 0 10px;
+  border-radius: 10px;
+}
+.adm .mn-cal-g button.on {
+  background: var(--benne);
+  color: var(--benne-ink);
+  font-weight: 700;
+}
+.adm .mn-cal-g button:disabled {
+  opacity: 0.3;
+}
+.adm .mn-cal-g button[data-mark]::after,
+.adm .mn-cal-key span::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--i-ink, var(--cream));
+}
+.adm .mn-cal-g button[data-mark]::after {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  transform: translateX(-50%);
+}
+.adm .mn-cal-g button[data-mark='missed']::after,
+.adm .mn-cal-key span.missed::before {
+  background: none;
+  border: 1.5px solid var(--i-red, var(--chilli));
+}
+.adm .mn-cal-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 12.5px;
+  color: var(--i-ink2, var(--cream-2));
+  padding: 10px 6px 0;
+}
+.adm .mn-cal-key span::before {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: 1px;
 }
 .adm .mn-starters {
   margin-top: 12px;
@@ -3543,16 +3636,6 @@
   font-weight: 900;
   font-size: 30px;
 }
-.adm .mn-more {
-  margin-top: 12px;
-  width: 100%;
-  min-height: 52px;
-  border: 1.5px dashed var(--cream-3);
-  border-radius: 12px;
-  background: none;
-  font: 700 15.5px var(--body);
-  color: var(--cream);
-}
 .adm .mn-foot {
   position: sticky;
   bottom: 0;
@@ -3716,6 +3799,259 @@
   font-size: 15px;
   color: var(--cream-2);
 }
+/* "What did you buy?" on one sheet (MoneyAdd, MoneyPick, MoneySlip). Scoped to the sheet so the
+   owner app's sheet look (ios.css) underneath is kept; the colours are the sheet's --i- ones. */
+.adm .sheet.i-sheet.mn-sheet {
+  padding-bottom: 0; /* the foot is the bottom: the sheet's own space would lift it off the edge */
+}
+.adm .sheet.mn-sheet .mn-usual {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 10px 12px 10px 14px;
+  border-radius: 14px;
+  background: var(--i-card);
+}
+.adm .sheet.mn-sheet :is(.mn-usual, .mn-again, .mn-r) .n {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.adm .sheet.mn-sheet :is(.mn-usual, .mn-again, .mn-r) .n small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--i-ink2);
+}
+/* a box to type in: rupees, or a quantity with its unit */
+.adm .sheet.mn-sheet .mn-box {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 92px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--i-fill);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.adm .sheet.mn-sheet .mn-usual .mn-box {
+  width: 108px;
+  background: var(--paper);
+}
+.adm .sheet.mn-sheet .mn-box:focus-within {
+  outline: 2px solid var(--benne);
+  background: var(--paper);
+}
+.adm .sheet.mn-sheet .mn-box i {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--i-ink2);
+}
+.adm .sheet.mn-sheet .mn-box input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: none;
+  padding: 0;
+  text-align: right;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--i-ink);
+}
+.adm .sheet.mn-sheet .mn-box.q {
+  width: 76px;
+}
+.adm .sheet.mn-sheet .mn-box .mn-u,
+.adm .sheet.mn-sheet .mn-box.q i {
+  margin-left: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--i-ink2);
+}
+.adm .sheet.mn-sheet .mn-box .mn-u {
+  min-height: 44px;
+}
+.adm .sheet.mn-sheet .mn-body > .mn-grp {
+  margin-left: 4px; /* in line with the rows and tiles under it */
+}
+.adm .sheet.mn-sheet .mn-newrow {
+  margin-top: 10px;
+}
+.adm .sheet.mn-sheet .mn-note {
+  margin: 0 4px 4px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--i-ink2);
+}
+.adm .sheet.mn-sheet .mn-lede {
+  margin: 14px 4px -4px;
+  font-size: 13px;
+  color: var(--i-ink2);
+}
+.adm .sheet.mn-sheet .mn-tiles.mn-three {
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.adm .sheet.mn-sheet .mn-three .mn-tile {
+  min-height: 0;
+  gap: 3px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  justify-content: flex-start;
+}
+.adm .sheet.mn-sheet .mn-three .mn-tile b {
+  font-size: 15px;
+}
+.adm .sheet.mn-sheet .mn-three .mn-tile small {
+  font-size: 12px;
+}
+/* the last big bill, to repeat: a dashed row, as a slip not yet filled */
+.adm .sheet.mn-sheet .mn-again {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px dashed var(--cream-3);
+  border-radius: 14px;
+  background: none;
+  text-align: left;
+  color: var(--i-ink);
+}
+.adm .sheet.mn-sheet .mn-again svg {
+  flex: none;
+  stroke: var(--i-tint);
+}
+/* the bill: a paper slip with a torn foot */
+.adm .sheet.mn-sheet .mn-tripslip.mn-slip {
+  position: relative;
+  margin: 14px 4px 18px;
+  padding: 2px 12px 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 1px var(--i-sep),
+    0 2px 6px rgba(60, 45, 20, 0.08);
+}
+.adm .sheet.mn-sheet .mn-slip::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 6px;
+  background: radial-gradient(circle at 6px 0, var(--paper) 5px, transparent 5.5px) 0 0 / 12px 6px repeat-x;
+}
+.adm .sheet.mn-sheet .mn-r {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.adm .sheet.mn-sheet .mn-r-name {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--i-ink);
+}
+.adm .sheet.mn-sheet .mn-r .mn-per {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 12.5px;
+}
+.adm .sheet.mn-sheet .mn-r .mn-per b {
+  font-weight: 400;
+  color: var(--i-ink2);
+}
+.adm .sheet.mn-sheet .mn-r .mn-per span {
+  display: block;
+  text-align: left;
+}
+.adm .sheet.mn-sheet .mn-r.mn-was .mn-box,
+.adm .sheet.mn-sheet .mn-r.mn-was .mn-box input {
+  color: var(--i-ink2);
+  font-weight: 400;
+}
+.adm .sheet.mn-sheet .mn-r-amt {
+  padding-right: 34px; /* in line with the rupees above it, whose rows end in a cross */
+  font-size: 17px;
+}
+.adm .sheet.mn-sheet .mn-body.mn-last {
+  padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); /* no foot under the list */
+}
+.adm .sheet.mn-sheet .mn-r-x {
+  flex: none;
+  width: 28px;
+  height: 44px;
+  margin-right: -6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 20px;
+  color: var(--i-ink2);
+}
+.adm .sheet.mn-sheet .mn-slip .mn-tot {
+  padding: 12px 0 10px;
+}
+.adm .sheet.mn-sheet .mn-slip .mn-tot b {
+  font-size: 28px;
+}
+/* the foot: who paid how above the one yellow button, or the question about grey rows */
+.adm .sheet.mn-sheet .mn-foot.mn-go {
+  flex-direction: column;
+  gap: 8px;
+}
+.adm .sheet.mn-sheet .mn-go > .field {
+  margin-top: 0;
+}
+.adm .sheet.mn-sheet .mn-go .mn-save {
+  flex: none;
+  width: 100%;
+}
+.adm .sheet.mn-sheet .mn-who {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 4px;
+  font-size: 14px;
+  color: var(--i-ink2);
+}
+.adm .sheet.mn-sheet .mn-who button {
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--i-tint);
+}
+.adm .sheet.mn-sheet .mn-grey p {
+  margin: 0 4px 10px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.adm .sheet.mn-sheet .mn-grey div {
+  display: flex;
+  gap: 10px;
+}
 .adm .mn-cgroup {
   margin-top: 18px;
 }
@@ -3800,4 +4136,70 @@
 }
 .adm .was.bad {
   color: var(--chilli);
+}
+
+/* Food in the store (MoneyStock, MoneyCount): the slip under "Food & gas used", the row with the
+   store's figure, and the count sheet's question and slip */
+.adm .ios .mn-used {
+  margin: 0 16px 0;
+  padding: 2px 0 14px;
+  font-size: 15px;
+}
+.adm .ios .mn-used .mn-tl {
+  border-bottom: 1px dashed var(--i-sep);
+  font-size: 15px;
+}
+.adm .ios .mn-used .mn-tl b,
+.adm .ios .mn-used .mn-tot b {
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+.adm .ios .mn-used .mn-tot {
+  border-top: 1.5px solid var(--i-ink);
+  padding: 10px 0 4px;
+}
+.adm .ios .mn-used p {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--i-ink2);
+}
+.adm .ios .mn-used h3 {
+  margin: 14px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.adm .ios .mn-store {
+  margin-top: 12px;
+}
+.adm .ios .mn-intro {
+  margin-top: 14px;
+}
+.adm .ios .mn-intro b {
+  font-weight: 600;
+}
+.adm .sheet.mn-sheet .mn-q {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--i-card);
+}
+.adm .sheet.mn-sheet .mn-q label {
+  display: block;
+  margin: 0 2px 10px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.adm .sheet.mn-sheet .mn-q .mn-amt {
+  background: var(--s1);
+}
+/* the slip while the server works out a new figure: the last answer, dimmed */
+.adm .sheet.mn-sheet .mn-cslip.mn-wait {
+  opacity: 0.45;
+  transition: opacity 120ms ease-out;
+}
+.adm .sheet.mn-sheet .mn-q + .mn-note,
+.adm .sheet.mn-sheet .mn-cslip + .mn-note {
+  margin-top: 12px;
 }

@@ -4,8 +4,10 @@ import type { Customer, DiscountCode, KioskSettings } from '../discounts';
 import { type Alert, type Device, type ErrorEntry, type Problem } from '../system';
 import type { TechReport } from '../tech';
 import type { CustomItem, Overrides } from '../menu';
+import type { Usual } from '../money-add';
 import type { MoneySummary, MonthlyCost, PaidWith, SpendItem, SpendKind, Tile, Trip, Unit } from '../money';
 import type { AdminEvent, Order, OrderEvent } from '../orders';
+import type { StockCount } from '../stock';
 import type { Summary, WeekAgo } from '../reports';
 import { ApiError, call, callList, callOrder } from './http';
 
@@ -44,10 +46,17 @@ export interface TestRun {
 export const admin = {
   report: (pin: string, from: string, to: string) =>
     call<Report>(`/api/admin/report?from=${from}&to=${to}`, { headers: pinHeader(pin) }),
-  money: (pin: string, from: string, to: string) =>
-    call<MoneyReport>(`/api/admin/money?from=${from}&to=${to}`, { headers: pinHeader(pin) }),
+  // `count`: a dry run, the figures as they would be with that count saved (nothing is written)
+  money: (pin: string, from: string, to: string, count?: StockCount) =>
+    call<MoneyReport>(
+      `/api/admin/money?from=${from}&to=${to}` + (count ? `&countDay=${count.day}&countAmount=${count.amount}` : ''),
+      { headers: pinHeader(pin) },
+    ),
   moneyChange: <T = unknown>(pin: string, b: MoneyChange) =>
     call<T>('/api/admin/money', { method: 'POST', body: JSON.stringify(b), headers: pinHeader(pin) }),
+  // A month's calendar: the days something was added, and the past days with orders and nothing added.
+  moneyDays: (pin: string, month: string) =>
+    call<{ added: string[]; missed: string[] }>(`/api/admin/money/days?month=${month}`, { headers: pinHeader(pin) }),
   events: (pin: string) => callList<AdminEvent>('/api/admin/events', { headers: pinHeader(pin) }),
   ordersOn: (pin: string, day: string) => callList<Order>(`/api/admin/orders?day=${day}`, { headers: pinHeader(pin) }),
   orderEvents: (pin: string, id: string) =>
@@ -221,6 +230,10 @@ export interface MoneyReport {
   buyers: string[];
   costs: MonthlyCost[];
   trips: Trip[];
+  counts: StockCount[]; // the owner's counts of food left, oldest first
+  stockReady: boolean; // false until database update 0026_stock_counts is run
+  usual: Usual[]; // the everyday rows the add sheet opens with
+  repeat: Trip | null; // the latest bill of 4 or more lines, to repeat
 }
 export type MoneyChange =
   | {
@@ -238,5 +251,7 @@ export type MoneyChange =
   | { hideItem: string; on?: boolean }
   | { cost: Omit<MonthlyCost, 'id'> & { id?: string } }
   | { removeCost: string }
-  | { quiet: string; on?: boolean };
+  | { quiet: string; on?: boolean }
+  | { count: StockCount }
+  | { uncount: string };
 export type { SpendItem };

@@ -8,6 +8,7 @@ import {
   istDay,
   LIVE,
   LIVE_HOURS,
+  PAID,
   plainToken,
   UPI_OPEN_MIN,
   type GatewayPayment,
@@ -227,6 +228,20 @@ export async function listRange(db: Db, fromDay: string, toDay: string) {
       .order('id')
       .range(a, b),
   );
+}
+
+// The day of the earliest order that counts() (lib/orders.ts): paid and not refunded. A test run's
+// orders are in tables of their own, so none is here.
+export async function firstOrderDay(db: Db): Promise<string | null> {
+  const { data, error } = await db
+    .from('orders')
+    .select('token_day')
+    .in('status', PAID)
+    .is('refunded_at', null)
+    .order('token_day')
+    .limit(1);
+  if (error) throw storeError(error);
+  return (data as { token_day: string }[])[0]?.token_day ?? null;
 }
 
 export async function refund(db: Db, id: string, reason: string) {

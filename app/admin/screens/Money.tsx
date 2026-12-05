@@ -1,14 +1,17 @@
 'use client';
 // Money: what came in, what went out, what the shop kept (lib/money.ts). Purchases are added from
-// the yellow button (MoneyAdd), rent, salaries and bills once (MoneyCosts). Styles: the money part
+// the yellow button (MoneyAdd), rent, salaries and bills once (MoneyCosts), the owner's count of the
+// food left in the store from "Food in the store now" (MoneyStock, MoneyCount). Styles: the money part
 // of ios.css; the sheets keep the .mn- rules in admin.css.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { admin, ApiError, type MoneyReport } from '@/lib/client';
-import { MAX_BACK, periodFor, qtyLabel, rangeFor, type MoneySummary, type Period, type Trip } from '@/lib/money';
+import { MAX_BACK, periodFor, rangeFor, type Period, type Trip } from '@/lib/money';
 import { istDay } from '@/lib/orders';
 import { MoneyAdd } from './MoneyAdd';
-import { Days, Hundred, TripRow } from './MoneySections';
+import { Biggest, Days, Hundred, Rows, TripRow } from './MoneySections';
 import { MoneyCosts } from './MoneyCosts';
+import { MoneyCount } from './MoneyCount';
+import { CountAsk, countDay, Intro, StoreRow } from './MoneyStock';
 import { Chevron, dayLabel, inr, Top, type Ctx } from './shared';
 
 const short = (d: string) => dayLabel(d, { day: 'numeric', month: 'short' });
@@ -16,13 +19,14 @@ const short = (d: string) => dayLabel(d, { day: 'numeric', month: 'short' });
 export function Money(p: Ctx) {
   const today = istDay();
   const [period, setPeriod] = useState<Period>({ back: 0 });
-  const [saved, setSaved] = useState<string | null>(null); // what was just saved, and where it shows
+  const [saved, setSaved] = useState<{ text: string; day: string } | null>(null); // what was just saved, and where it shows
   const { from, to } = rangeFor(period, today);
   const [d, setD] = useState<MoneyReport | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [adding, setAdding] = useState<{ day: string; editing?: Trip } | null>(null);
   const [quieted, setQuieted] = useState<string | null>(null); // a day just marked "nothing bought", to undo
   const [costs, setCosts] = useState(false);
+  const [counting, setCounting] = useState<string | null>(null); // the night the count sheet is on
   const { pin, onAuthError } = p;
   // Only the latest request's answer is shown: tapping through months quickly must never leave an
   // older month's figures under a newer month's name.
@@ -71,6 +75,7 @@ export function Money(p: Ctx) {
   return (
     <section className="ios i-money">
       <Top title="Money" />
+      <Intro />
       <div className="i-seg i-periods" role="tablist">
         {tabs.map(([k, label, t]) => (
           <button
@@ -134,13 +139,17 @@ export function Money(p: Ctx) {
           )}
           {err && <div className="i-vs down">{err}</div>}
         </div>
-        {s && <Rows s={s} setUp={() => setCosts(true)} />}
+        {s && <Rows s={s} today={today} setUp={() => setCosts(true)} />}
       </div>
+      {s && <StoreRow s={s} today={today} open={() => setCounting(s.to < today ? s.to : countDay(today))} />}
 
       {saved && (
         <div className="i-ask done" data-testid="money-saved">
           <i />
-          <div>{saved}</div>
+          <div>{saved.text}</div>
+          <button onClick={() => setAdding({ day: saved.day })} data-testid="money-add-more">
+            Add more
+          </button>
           <button onClick={() => setSaved(null)} aria-label="Close">
             OK
           </button>
@@ -170,6 +179,8 @@ export function Money(p: Ctx) {
           </button>
         </div>
       )}
+
+      {s && d?.stockReady && <CountAsk s={s} today={today} count={setCounting} />}
 
       {quieted && !s?.gap && (
         <div className="i-ask done" data-testid="money-quieted">
@@ -208,26 +219,7 @@ export function Money(p: Ctx) {
           </div>
         </>
       )}
-      {s && s.top.length > 0 && (
-        <>
-          <h2 className="i-h">Biggest spends</h2>
-          <div className="i-card i-list" data-testid="money-top">
-            {s.top.map((t) => (
-              <div className="i-row" key={t.itemId}>
-                <div className="i-t">
-                  {t.name}
-                  <small>
-                    {t.unit && t.qty
-                      ? qtyLabel(t.qty, t.unit as 'kg')
-                      : `${t.times} ${t.times === 1 ? 'purchase' : 'purchases'}`}
-                  </small>
-                </div>
-                <b className="i-v">{inr(t.amount)}</b>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
+      {s && s.top.length > 0 && <Biggest s={s} />}
 
       <h2 className="i-h">Costs</h2>
       <div className="i-card i-list">
@@ -274,6 +266,8 @@ export function Money(p: Ctx) {
           hidden={d.hiddenItems ?? []}
           editing={adding.editing ?? null}
           buyers={d.buyers}
+          usual={d.usual ?? []}
+          repeat={d.repeat ?? null}
           today={today}
           day={adding.day}
           close={() => setAdding(null)}
@@ -282,12 +276,14 @@ export function Money(p: Ctx) {
             // show the month the purchase is in, and say where it went
             const to = periodFor(what.day, period, today);
             const same = JSON.stringify(to) === JSON.stringify(period);
-            setSaved(
-              `Saved: ${what.label} ${inr(what.total)} for ${dayLabel(what.day, { weekday: 'short', day: 'numeric', month: 'short' })}` +
+            setSaved({
+              text:
+                `Saved: ${what.label} ${inr(what.total)} for ${dayLabel(what.day, { weekday: 'short', day: 'numeric', month: 'short' })}` +
                 (same
                   ? '.'
                   : `. Showing ${'back' in to && to.back === 0 ? 'this month' : dayLabel(what.day, { month: 'long' })}.`),
-            );
+              day: what.day,
+            });
             if (same) load();
             else setPeriod(to);
           }}
@@ -296,36 +292,17 @@ export function Money(p: Ctx) {
       {costs && d && (
         <MoneyCosts {...p} costs={d.costs} need={s?.needPerDay ?? null} close={() => setCosts(false)} changed={load} />
       )}
-    </section>
-  );
-}
-
-// The receipt: takings, each kind of cost, and a line to set up the monthly ones until there are any.
-function Rows({ s, setUp }: { s: MoneySummary; setUp: () => void }) {
-  const row = (label: string, v: number, id: string, out = true) => (
-    <div className={`i-row ${out ? 'out' : ''}`} data-testid={id}>
-      <span className="i-t">{label}</span>
-      <b className="i-v">{out ? `−${inr(v)}` : inr(v)}</b>
-    </div>
-  );
-  return (
-    <div className="i-list i-sums">
-      {row('Takings, less GST', s.takings, 'money-takings', false)}
-      {row('Food & gas', s.out.food, 'money-food')}
-      {s.costsSet ? (
-        <>
-          {row('Staff', s.out.staff, 'money-staff')}
-          {row('Rent & bills', s.out.rent, 'money-rent')}
-        </>
-      ) : (
-        <div className="i-row">
-          <span className="i-t">Rent, staff &amp; bills</span>
-          <button className="i-link" onClick={setUp} data-testid="money-setup">
-            Set up
-          </button>
-        </div>
+      {counting && d && (
+        <MoneyCount
+          {...p}
+          day={counting}
+          today={today}
+          counts={d.counts ?? []}
+          stockReady={d.stockReady === true}
+          close={() => setCounting(null)}
+          changed={load}
+        />
       )}
-      {row('Packaging & other', s.out.other, 'money-other')}
-    </div>
+    </section>
   );
 }

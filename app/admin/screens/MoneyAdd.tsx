@@ -1,41 +1,43 @@
 'use client';
-// "Add what you bought": tap the thing, say how much and what it cost, and who paid how. Several
-// things bought on one trip are one purchase, saved together. Also corrects a saved purchase
-// (`editing`) and changes the list of things itself. Plain taps and a number pad.
+// "What did you buy?": one sheet. The day on top; an everyday amount typed into its row; or a bill
+// on a paper slip, a row per item, filled in from last time and changed in place; a name nobody
+// has used made into an item as it is saved; the last big bill repeated. Several things are one
+// purchase, saved together. Also corrects a saved purchase (`editing`) and changes the list of
+// things itself. This file holds the state and the saving; MoneyPick and MoneySlip draw it.
 import { useRef, useState } from 'react';
 import { admin, ApiError, newKey } from '@/lib/client';
+import { MAX_LINES, unitsFor, type PaidWith, type SpendItem, type Tile, type Trip } from '@/lib/money';
+import { similarTo, type Usual } from '@/lib/money-add';
 import {
-  KIND_NAME,
-  SPEND_KINDS,
-  qtyLabel,
-  unitPrice,
-  unitsFor,
-  type PaidWith,
-  type SpendItem,
-  type SpendKind,
-  type Tile,
-  type Trip,
-  type Unit,
-} from '@/lib/money';
-import { Bin, HowMuch, ItemForm, PaidBy, Per, qtyOk, type ItemDraft } from './MoneyAddParts';
-import { dayLabel, inr, type Ctx } from './shared';
+  Arrange,
+  asTile,
+  billOf,
+  BUYER_KEY,
+  ItemBody,
+  lastChoice,
+  NEW,
+  newTile,
+  PAID_KEY,
+  repeatRows,
+  rowFor,
+  rowsOf,
+  same,
+  type ItemDraft,
+  type Row,
+} from './MoneyAddParts';
+import { MoneyDay } from './MoneyDay';
+import { MoneyPick } from './MoneyPick';
+import { Go, MoneySlip } from './MoneySlip';
+import { inr, type Ctx } from './shared';
 import { Grab } from './Grab';
-
-interface Line {
-  tile: Tile;
-  qty: number | null;
-  unit: Unit | null;
-  amount: number;
-}
-const BUYER_KEY = 'benne14.buyer'; // the last person who bought, picked again next time
-const short = (d: string) => dayLabel(d, { day: 'numeric', month: 'short' });
-const asTile = (i: SpendItem): Tile => ({ ...i, times: 0, last: null });
 
 export function MoneyAdd(
   p: Ctx & {
     tiles: Tile[];
     hidden: SpendItem[]; // items taken off the list, to put back
     buyers: string[];
+    usual: Usual[]; // the rows bought most days
+    repeat: Trip | null; // the last big bill, to repeat
     today: string;
     day: string;
     editing?: Trip | null; // a saved purchase to correct
@@ -46,34 +48,19 @@ export function MoneyAdd(
   const ed = p.editing ?? null;
   const [tiles, setTiles] = useState(p.tiles);
   const [hidden, setHidden] = useState(p.hidden);
-  const [step, setStep] = useState<'pick' | 'item' | 'trip'>(ed ? 'trip' : 'pick');
-  const [lines, setLines] = useState<Line[]>(() =>
-    (ed?.lines ?? []).map((l) => ({
-      tile:
-        p.tiles.find((t) => t.id === l.itemId) ?? asTile({ id: l.itemId, name: l.name, kind: l.kind, unit: l.unit }),
-      qty: l.qty,
-      unit: l.unit,
-      amount: l.amount,
-    })),
+  const [rows, setRowsNow] = useState<Row[]>(() => rowsOf(ed, p.tiles));
+  const [focus, setFocus] = useState<{ i: number; n: number; qty?: boolean } | null>(null);
+  // who paid how: from the purchase corrected, or chosen by hand; until then worked out below
+  const [chosen, setChosen] = useState<{ paid: PaidWith; buyer: string | null } | null>(
+    ed ? { paid: ed.paidWith, buyer: ed.buyer } : null,
   );
-  const [tile, setTile] = useState<Tile | null>(null);
-  const [qty, setQty] = useState('1');
-  const [unit, setUnit] = useState<Unit | null>(null);
-  const [amount, setAmount] = useState('');
-  const [paid, setPaid] = useState<PaidWith>(ed?.paidWith ?? 'upi');
-  const [buyer, setBuyer] = useState<string | null>(() => {
-    if (ed) return ed.buyer;
-    try {
-      return localStorage.getItem(BUYER_KEY);
-    } catch {
-      return null;
-    }
-  });
+  const [phone] = useState(lastChoice);
   const [day, setDay] = useState(ed?.day ?? p.day);
   const [find, setFind] = useState('');
-  const [kind, setKind] = useState<SpendKind | null>(null);
-  const [draft, setDraft] = useState<ItemDraft | null>(null); // a new item, or one being changed
+  const [newAmount, setNewAmount] = useState(0);
+  const [draft, setDraft] = useState<ItemDraft | null>(null); // an item being changed
   const [arranging, setArranging] = useState(false); // tapping a tile changes it instead of buying it
+  const [ask, setAsk] = useState(false); // "rows still have last time's figures"
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // The purchase's key. A retry of exactly what was sent keeps it (a lost reply is not saved twice);
@@ -81,21 +68,65 @@ export function MoneyAdd(
   const key = useRef(newKey().toLowerCase());
   const sent = useRef<string | null>(null);
   const tried = useRef<string[]>([]); // keys sent before from this sheet: a changed retry replaces them
+  const made = useRef(new Map<string, SpendItem>()); // new names already made into items: never twice
 
-  const open = (t: Tile) => {
-    const units = unitsFor(t.unit);
-    const u = t.last?.unit && units.includes(t.last.unit) ? t.last.unit : (units[0] ?? null);
-    setTile(t);
-    setUnit(u);
-    setQty(String(t.last?.qty && t.last.unit === u ? t.last.qty : u === 'g' || u === 'ml' ? 500 : 1));
-    setAmount('');
-    setErr(null);
-    setStep('item');
+  const setRows = (next: Row[]) => {
+    setRowsNow(next);
+    setAsk(false);
   };
-  const rupees = /^\d{1,7}$/.test(amount) ? Number(amount) : 0;
-  const current: Line | null =
-    tile && rupees > 0 && (!unit || qtyOk(qty)) ? { tile, qty: unit ? Number(qty) : null, unit, amount: rupees } : null;
-  const total = lines.reduce((a, l) => a + l.amount, 0);
+  const confirm = (i: number) => {
+    setRowsNow((cur) => cur.map((x, n) => (n === i ? { ...x, fresh: true } : x)));
+    setAsk(false);
+  };
+  // the amount typed for a new name stays with it while the name is only extended or corrected at
+  // its end; another name starts without one
+  const typeName = (v: string) => {
+    const a = v.trim().toLowerCase();
+    const b = find.trim().toLowerCase();
+    if (!a || !(a.startsWith(b) || b.startsWith(a))) setNewAmount(0);
+    setFind(v);
+  };
+  const onSlip = new Set(rows.map((r) => r.tile.id));
+  const usual = p.usual.flatMap((u) => tiles.filter((t) => t.id === u.tile.id));
+  const usualIds = new Set(usual.map((t) => t.id));
+  const q = find.trim();
+  // the opening layout holds while all there is are amounts typed into the everyday rows (no name typed, which
+  // hides them; no unit, whose quantity box is on the slip): all that Save saves is on screen
+  const slip = rows.length > 0 && (!!ed || !!q || !rows.every((r) => usualIds.has(r.tile.id) && r.fresh && !r.unit));
+  const isNew = !!q && ![...tiles, ...hidden].some((t) => same(t.name, q)) && !rows.some((r) => same(r.tile.name, q));
+  const pending: Row | null = isNew && newAmount > 0 ? { ...rowFor(newTile(q)), amount: newAmount } : null;
+  const all = billOf(rows, pending);
+  const total = all.reduce((a, l) => a + l.amount, 0);
+  const grey = all.filter((r) => !r.fresh).length;
+  const ready = all.length > 0 && all.every((r) => r.amount > 0 && (!r.unit || (r.qty ?? 0) > 0));
+  const auto =
+    all.length === 1 && all[0].tile.last ? { paid: all[0].tile.last.paidWith, buyer: all[0].tile.last.buyer } : phone;
+  const { paid, buyer } = chosen ?? auto;
+
+  // a row added at the end of the slip, its rupee box given the cursor; a new name typed with an
+  // amount goes on first, so it is not lost (unless what is added is a name it may be a slip for)
+  const add = (more: Row[], instead = false) => {
+    const base = pending && !instead ? [...rows, pending] : rows;
+    const next = [...base, ...more.filter((r) => !base.some((b) => b.tile.id === r.tile.id))].slice(0, MAX_LINES);
+    setRows(next);
+    setFind('');
+    setNewAmount(0);
+    if (more.length === 1) setFocus({ i: next.length - 1, n: Date.now() });
+  };
+  const setUsual = (t: Tile, amount: number) => {
+    const i = rows.findIndex((r) => r.tile.id === t.id);
+    if (i < 0) {
+      if (amount) setRows([...rows, { tile: t, qty: null, unit: null, amount, fresh: true }]);
+      return;
+    }
+    setRows(
+      amount ? rows.map((r, n) => (n === i ? { ...r, amount, fresh: true } : r)) : rows.filter((_, n) => n !== i),
+    );
+  };
+  const repeat = () => {
+    if (!p.repeat) return;
+    add(repeatRows(p.repeat, tiles, hidden));
+  };
 
   const call = async <T,>(b: Parameters<typeof admin.moneyChange>[1], what = 'Not saved: no internet.') => {
     setBusy(true);
@@ -111,7 +142,7 @@ export function MoneyAdd(
       return null;
     }
   };
-  const save = async (all: Line[]) => {
+  const save = async (all: Row[]) => {
     if (!all.length || busy) return;
     const trip = {
       day,
@@ -133,6 +164,7 @@ export function MoneyAdd(
     if (!ok) return;
     try {
       if (buyer) localStorage.setItem(BUYER_KEY, buyer);
+      localStorage.setItem(PAID_KEY, paid);
     } catch {
       // a remembered name is only a convenience
     }
@@ -142,21 +174,79 @@ export function MoneyAdd(
       label: all.length === 1 ? all[0].tile.name : `${all.length} items`,
     });
   };
+  // A new name made into an item, once. Refused as there already (made by a try whose answer was lost),
+  // the list is read again (Save off meanwhile) and that item used; one taken off the list is said.
+  const itemFor = async (name: string, was: string) => {
+    let item: SpendItem | null | undefined = made.current.get(was);
+    if (item) return item;
+    item = (await call<{ item: SpendItem }>({ item: { name, kind: 'food', unit: null } }))?.item;
+    if (!item) {
+      setBusy(true);
+      const d = await admin.money(p.pin, p.today, p.today).catch(() => null);
+      setBusy(false);
+      const off = d?.hiddenItems?.find((t) => same(t.name, name));
+      if (off) {
+        setHidden((cur) => [...cur.filter((h) => h.id !== off.id), off]); // a name typed shows it, with Put back
+        setErr(pending?.tile.id === was ? null : `${off.name} was taken off the list.`);
+        return null;
+      }
+      item = d?.tiles.find((t) => same(t.name, name));
+      if (item) setErr(null);
+    }
+    if (item) made.current.set(was, item);
+    return item ?? null;
+  };
+  // New names are made into items first (food, just an amount), each once, then the bill is saved.
+  const submit = async () => {
+    if (!ready || busy) return;
+    if (grey && !ask) return setAsk(true);
+    setAsk(false);
+    const lines: Row[] = [];
+    for (const r of all) {
+      if (!r.tile.id.startsWith(NEW)) {
+        lines.push(r);
+        continue;
+      }
+      const item = await itemFor(r.tile.name, r.tile.id);
+      if (!item) return;
+      lines.push({ ...r, tile: asTile(item) });
+    }
+    await save(lines);
+  };
+  // the item form, from a name on the slip or the arranged list
+  const change = (t: Tile) =>
+    setDraft(
+      t.id.startsWith(NEW)
+        ? { name: t.name, kind: 'food', unit: null, from: t.id }
+        : { id: t.id, name: t.name, kind: t.kind, unit: t.unit },
+    );
   const saveItem = async () => {
     if (!draft || busy) return;
+    const old = draft.from ? made.current.get(draft.from) : undefined; // made already, by a save that failed
+    const id = draft.id ?? old?.id;
     const r = await call<{ item: SpendItem }>({
-      item: { ...(draft.id ? { id: draft.id } : {}), name: draft.name, kind: draft.kind!, unit: draft.unit ?? null },
+      item: { ...(id ? { id } : {}), name: draft.name, kind: draft.kind!, unit: draft.unit ?? null },
     });
     if (!r) return;
     setDraft(null);
-    setFind('');
-    if (draft.id) {
-      setTiles((cur) => cur.map((t) => (t.id === r.item.id ? { ...t, ...r.item } : t)));
-      return;
+    const was = draft.from ?? r.item.id;
+    const units = unitsFor(r.item.unit);
+    const t: Tile = { ...(tiles.find((x) => x.id === r.item.id) ?? asTile(r.item)), ...r.item };
+    setTiles((cur) => (cur.some((x) => x.id === t.id) ? cur.map((x) => (x.id === t.id ? t : x)) : [...cur, t]));
+    // the rows of that item follow: a unit it no longer has becomes its first one, quantity to type
+    const keep = (row: Row) => !!row.unit && units.includes(row.unit);
+    const off = (row: Row) => units.length > 0 && !keep(row);
+    const fit = (row: Row): Row => ({ ...row, tile: t, ...(keep(row) ? {} : { unit: units[0] ?? null, qty: null }) });
+    // a new name still in the box (not yet on the slip) goes on it now, with its amount
+    const fresh = fit({ tile: t, qty: null, unit: null, amount: newAmount, fresh: true });
+    const there = rows.some((row) => row.tile.id === was) || !draft.from;
+    setRowsNow((cur) => (there ? cur.map((row) => (row.tile.id === was ? fit(row) : row)) : [...cur, fresh]));
+    const at = there ? rows.findIndex((row) => row.tile.id === was && off(row)) : units.length ? rows.length : -1;
+    if (at >= 0) setFocus({ i: at, n: Date.now(), qty: true });
+    if (!there) {
+      setFind('');
+      setNewAmount(0);
     }
-    const t = asTile(r.item);
-    setTiles((cur) => [...cur, t]);
-    open(t);
   };
   const hide = async (id: string, on: boolean) => {
     if (!(await call({ hideItem: id, on }))) return;
@@ -172,22 +262,24 @@ export function MoneyAdd(
     }
   };
 
-  const shown = tiles.filter(
-    (t) => (!kind || t.kind === kind) && (!find.trim() || t.name.toLowerCase().includes(find.trim().toLowerCase())),
-  );
-  const by = { paid, setPaid, buyer, setBuyer, buyers: p.buyers, day, setDay, today: p.today };
-  const title =
-    step === 'pick'
-      ? draft
-        ? draft.id
-          ? 'Change item'
-          : 'New item'
-        : arranging
-          ? 'Your list'
-          : 'What was it?'
-      : step === 'item'
-        ? tile!.name
-        : `${lines.length} ${lines.length === 1 ? 'item' : 'items'}`;
+  const picks = tiles.filter((t) => !onSlip.has(t.id) && (slip || !!q || !usualIds.has(t.id)));
+  const similar = isNew
+    ? similarTo(q, tiles).flatMap((s) => tiles.filter((t) => t.id === s.id && !onSlip.has(t.id)))
+    : [];
+  const n = all.length;
+  const eyebrow = ed ? 'Correct a purchase' : null;
+  const title = draft
+    ? draft.id
+      ? 'Change item'
+      : 'New item'
+    : arranging
+      ? 'Your list'
+      : slip
+        ? `${n} ${n === 1 ? 'item' : 'items'}`
+        : 'What did you buy?';
+  const label = !n
+    ? 'Nothing added yet'
+    : `${ed ? 'Save the correction' : n === 1 ? `Save ${all[0].tile.name}` : 'Save bill'} · ${inr(total)}`;
 
   return (
     <>
@@ -196,169 +288,74 @@ export function MoneyAdd(
         <Grab close={p.close} />
         <div className="hd">
           <div>
-            <span className="eyebrow">
-              {ed ? 'Correct a purchase' : step === 'trip' ? `Shopping trip · ${short(day)}` : 'Add what you bought'}
-            </span>
+            {eyebrow && <span className="eyebrow">{eyebrow}</span>}
             <div className="disp ttl">{title}</div>
           </div>
           <button className="mn-x" onClick={p.close} aria-label="Close">
             ×
           </button>
         </div>
+        <MoneyDay pin={p.pin} onAuthError={p.onAuthError} day={day} setDay={setDay} today={p.today} />
 
-        {step === 'pick' && !draft && (
-          <div className="mn-body">
+        {draft ? (
+          <ItemBody d={draft} set={setDraft} busy={busy} hide={(id) => hide(id, true)} />
+        ) : (
+          <div className={`mn-body ${arranging ? 'mn-last' : ''}`}>
             {arranging ? (
-              <div className="was">
-                Tap an item to rename it or take it off the list. Past purchases keep their name.
-              </div>
+              <Arrange tiles={tiles} hidden={hidden} busy={busy} change={change} putBack={(id) => hide(id, false)} />
             ) : (
-              <input
-                className="in mn-find"
-                placeholder="Search or add an item"
-                value={find}
-                onChange={(e) => setFind(e.target.value)}
-                aria-label="Search items"
-                data-testid="mn-find"
-              />
+              <>
+                {slip && (
+                  <MoneySlip
+                    rows={rows}
+                    pending={pending}
+                    confirm={confirm}
+                    set={(i, r) => setRows(rows.map((x, n) => (n === i ? r : x)))}
+                    remove={(i) => (setFocus(null), setRows(rows.filter((_, n) => n !== i)))}
+                    rename={change}
+                    focus={focus}
+                    focused={() => setFocus(null)}
+                  />
+                )}
+                {rows.length < MAX_LINES && (
+                  <MoneyPick
+                    slip={slip}
+                    usual={slip || q ? [] : usual}
+                    amountOf={(id) => rows.find((r) => r.tile.id === id)?.amount ?? 0}
+                    setUsual={setUsual}
+                    tiles={picks}
+                    similar={similar}
+                    find={find}
+                    setFind={typeName}
+                    offList={q ? (hidden.find((h) => same(h.name, q)) ?? null) : null}
+                    putBack={(id) => hide(id, false)}
+                    rename={change}
+                    isNew={isNew}
+                    newAmount={newAmount}
+                    setNewAmount={setNewAmount}
+                    pick={(t) => add([rowFor(t)])}
+                    pickSimilar={(t) =>
+                      // the amount typed is the owner's; a quantity from last time is not, so it stays grey
+                      add(
+                        [
+                          newAmount
+                            ? { ...rowFor(t), amount: newAmount, fresh: rowFor(t).fresh || !rowFor(t).qty }
+                            : rowFor(t),
+                        ],
+                        true,
+                      )
+                    }
+                    repeat={ed ? null : p.repeat}
+                    onRepeat={repeat}
+                  />
+                )}
+              </>
             )}
-            <div className="mn-kinds">
-              <button className={!kind ? 'on' : ''} onClick={() => setKind(null)}>
-                All
-              </button>
-              {SPEND_KINDS.map((k) => (
-                <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(kind === k ? null : k)}>
-                  {KIND_NAME[k]}
-                </button>
-              ))}
-            </div>
-            <div className={`mn-tiles ${arranging ? 'arranging' : ''}`}>
-              {shown.map((t) => (
-                <button
-                  key={t.id}
-                  className="mn-tile"
-                  onClick={() =>
-                    arranging ? setDraft({ id: t.id, name: t.name, kind: t.kind, unit: t.unit }) : open(t)
-                  }
-                  data-testid={`mn-tile-${t.id}`}
-                >
-                  <b>{t.name}</b>
-                  <small>
-                    {arranging
-                      ? `${KIND_NAME[t.kind]} · ${t.unit ?? 'an amount'}`
-                      : t.last
-                        ? `${t.last.per ? `${inr(t.last.per.price)} a ${t.last.per.unit}` : `${inr(t.last.amount)} last time`} · ${short(t.last.day)}`
-                        : 'Not bought yet'}
-                  </small>
-                </button>
-              ))}
-              {!arranging && (
-                <button
-                  className="mn-tile new"
-                  onClick={() => setDraft({ name: find.trim(), kind, unit: undefined })}
-                  data-testid="mn-something-else"
-                >
-                  <b>+ {find.trim() ? `Add “${find.trim()}”` : 'Something else'}</b>
-                </button>
-              )}
-            </div>
-            {arranging && hidden.length > 0 && (
-              <div className="mn-off" data-testid="mn-hidden">
-                <div className="mn-grp">Taken off the list</div>
-                {hidden.map((h) => (
-                  <div key={h.id}>
-                    <span>{h.name}</span>
-                    <button className="link" disabled={busy} onClick={() => hide(h.id, false)}>
-                      Put back
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-            {!find.trim() && (
+            {!q && (
               <button className="mn-arrange" onClick={() => setArranging(!arranging)} data-testid="mn-arrange">
                 {arranging ? 'Done changing the list' : 'Rename or remove items'}
               </button>
             )}
-          </div>
-        )}
-
-        {step === 'pick' && draft && (
-          <div className="mn-body">
-            <ItemForm d={draft} set={setDraft} />
-            {draft.id && (
-              <div className="mn-danger">
-                <Bin
-                  label="Take off the list"
-                  sure={`Yes, take ${draft.name || 'it'} off`}
-                  disabled={busy}
-                  onConfirm={() => hide(draft.id!, true)}
-                  testid="mn-item-hide"
-                />
-              </div>
-            )}
-          </div>
-        )}
-
-        {step === 'item' && tile && (
-          <div className="mn-body">
-            {unit && <HowMuch tile={tile} unit={unit} setUnit={setUnit} qty={qty} setQty={setQty} />}
-            <div className="field">
-              <label htmlFor="mn-amount">Paid</label>
-              <div className="mn-amt">
-                <i>₹</i>
-                <input
-                  id="mn-amount"
-                  autoFocus
-                  inputMode="numeric"
-                  autoComplete="off"
-                  placeholder="0"
-                  value={amount ? Number(amount).toLocaleString('en-IN') : ''}
-                  onChange={(e) => setAmount(e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 7))}
-                  data-testid="mn-amount"
-                />
-              </div>
-              <Per line={current} tile={tile} />
-            </div>
-            {lines.length === 0 && <PaidBy {...by} />}
-          </div>
-        )}
-
-        {step === 'trip' && (
-          <div className="mn-body">
-            <div className="mn-tripslip">
-              {lines.map((l, i) => (
-                <div className="mn-tl" key={i}>
-                  <div>
-                    {l.tile.name}
-                    <small>
-                      {l.qty && l.unit ? qtyLabel(l.qty, l.unit) : KIND_NAME[l.tile.kind]}
-                      {unitPrice(l) ? ` · ${inr(unitPrice(l)!.price)} a ${unitPrice(l)!.unit}` : ''}
-                    </small>
-                  </div>
-                  <b>{inr(l.amount)}</b>
-                  <button
-                    className="mn-x sm"
-                    aria-label={`Take out ${l.tile.name}`}
-                    onClick={() => {
-                      const next = lines.filter((_, n) => n !== i);
-                      setLines(next);
-                      if (!next.length) setStep('pick');
-                    }}
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
-              <div className="mn-tot">
-                <span>Total</span>
-                <b data-testid="mn-trip-total">{inr(total)}</b>
-              </div>
-            </div>
-            <button className="mn-more" onClick={() => setStep('pick')} data-testid="mn-add-more">
-              + Add another item
-            </button>
-            <PaidBy {...by} />
           </div>
         )}
 
@@ -367,8 +364,8 @@ export function MoneyAdd(
             {err}
           </div>
         )}
-        <div className="mn-foot">
-          {step === 'pick' && draft && (
+        <div className={`mn-foot ${draft ? '' : 'mn-go'}`}>
+          {draft ? (
             <>
               <button className="btn o" onClick={() => setDraft(null)}>
                 Back
@@ -382,39 +379,19 @@ export function MoneyAdd(
                 {draft.id ? 'Save' : `Add ${draft.name.trim() || 'it'}`}
               </button>
             </>
-          )}
-          {step === 'pick' && !draft && lines.length > 0 && (
-            <button className="btn y" onClick={() => setStep('trip')} data-testid="mn-review">
-              {lines.length} {lines.length === 1 ? 'item' : 'items'} · {inr(total)} · Review and save
-            </button>
-          )}
-          {step === 'item' && (
-            <>
-              <button
-                className="btn o"
-                disabled={!current}
-                onClick={() => {
-                  setLines([...lines, current!]);
-                  setStep(lines.length ? 'trip' : 'pick');
-                }}
-                data-testid="mn-another"
-              >
-                {lines.length ? 'Add to the trip' : 'Add another item'}
-              </button>
-              <button
-                className="btn y"
-                disabled={!current || busy}
-                onClick={() => save([...lines, current!])}
-                data-testid="mn-save"
-              >
-                Save {inr(total + rupees)}
-              </button>
-            </>
-          )}
-          {step === 'trip' && (
-            <button className="btn y" disabled={busy} onClick={() => save(lines)} data-testid="mn-save-trip">
-              {ed ? 'Save the correction' : 'Save trip'} · {inr(total)}
-            </button>
+          ) : arranging ? null : (
+            <Go
+              n={n}
+              grey={ask ? grey : 0}
+              label={label}
+              can={ready && !busy}
+              save={submit}
+              check={() => setAsk(false)}
+              paid={paid}
+              buyer={buyer}
+              buyers={p.buyers}
+              choose={setChosen}
+            />
           )}
         </div>
       </div>

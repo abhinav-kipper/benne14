@@ -4,6 +4,7 @@ import {
   isBaseItem,
   buyersOf,
   cleanCost,
+  cleanCount,
   cleanItem,
   cleanTrip,
   monthlyFor,
@@ -18,6 +19,7 @@ import {
   type Spend,
 } from '@/lib/money';
 import type { Order } from '@/lib/orders';
+import { foodUsed, MAX_COUNT } from '@/lib/stock';
 
 let n = 0;
 const order = (day: string, subtotal: number, o: Partial<Order> = {}): Order =>
@@ -139,6 +141,23 @@ describe('items and monthly costs as the owner adds them', () => {
   });
 });
 
+describe('a count of the food left', () => {
+  it('is a day up to today and whole rupees up to ₹1,00,00,000', () => {
+    expect(cleanCount({ day: '2026-11-30', amount: 34000 }, TODAY)).toEqual({ day: '2026-11-30', amount: 34000 });
+    expect(cleanCount({ day: TODAY, amount: 0 }, TODAY)).toEqual({ day: TODAY, amount: 0 });
+    expect(cleanCount({ day: TODAY, amount: 1_00_00_000 }, TODAY)).toEqual({ day: TODAY, amount: 1_00_00_000 });
+    // the count sheet's own cap is the same figure: a typo above it never reaches the server
+    expect(MAX_COUNT).toBe(1_00_00_000);
+    expect(cleanCount({ day: TODAY, amount: MAX_COUNT + 1 }, TODAY)).toEqual({ error: 'The amount is whole rupees' });
+    for (const b of [{ day: '2026-12-11', amount: 1 }, { day: '2026-02-30', amount: 1 }, { amount: 1 }, null])
+      expect(cleanCount(b, TODAY), JSON.stringify(b)).toEqual({ error: 'Pick a day up to today' });
+    for (const amount of [-1, 12.5, '100', 1_00_00_001, null])
+      expect(cleanCount({ day: TODAY, amount }, TODAY), String(amount)).toEqual({
+        error: 'The amount is whole rupees',
+      });
+  });
+});
+
 describe('the list of items, as the owner changed it', () => {
   it('a stored row with a usual item’s id changes that item; others are the owner’s own; hidden ones drop off', () => {
     const stored = [
@@ -213,15 +232,41 @@ describe('what the shop kept', () => {
   const costs = [cost('staff', 31000), cost('rent', 31000)];
   const s = summarize(orders, spends, costs, [], '2026-12-01', '2026-12-03', '2026-12-04');
 
-  it('takings less GST, minus what was bought and the monthly costs for those days', () => {
+  it('takings less GST, minus the food used and the monthly costs for those days', () => {
     expect(s.takings).toBe(16000);
-    expect(s.out).toEqual({ food: 2800 + 1780, staff: 3000, rent: 3000, other: 400 });
-    expect(s.kept).toBe(16000 - 4580 - 3000 - 3000 - 400);
-    expect(s.per100).toEqual({ food: 29, staff: 19, rent: 19, other: 2, kept: 31 });
+    // butter bought 1 Dec lasts 11 days (as long as the lot before it): 3 of them used, ₹764;
+    // the gas has no quantity, so it is all used on its day
+    expect(s.out).toEqual({ food: 764 + 1780, staff: 3000, rent: 3000, other: 400 });
+    expect(s.bought).toEqual({ food: 2800 + 1780 });
+    expect(s.stock).toEqual({ start: 0, end: 2800 - 764, startCounted: false, endCounted: false });
+    expect(s.spent).toBe(2800 + 1780 + 400);
+    expect(s.kept).toBe(16000 - 2544 - 3000 - 3000 - 400);
+    expect(s.per100).toEqual({ food: 16, staff: 19, rent: 19, other: 2, kept: 44 });
   });
   it('what a day needs: the monthly costs a day, grossed up for what food takes of each rupee', () => {
-    // 6000 over 3 days = 2000 a day; food and other take 4980 of 16000, so a day needs 2000 / (1 − 0.31125)
-    expect(s.needPerDay).toBe(Math.ceil((6000 * 16000) / (3 * (16000 - 4980))));
+    // 6000 over 3 days = 2000 a day; food used and other take 2944 of 16000
+    expect(s.needPerDay).toBe(Math.ceil((6000 * 16000) / (3 * (16000 - 2944))));
+  });
+  it('food used comes from lib/stock, counts and opening day included, and Kept follows it', () => {
+    const stock = { counts: [{ day: '2026-12-03', amount: 1000 }], openingDay: '2026-11-28' };
+    const c = summarize(orders, spends, costs, [], '2026-12-01', '2026-12-03', '2026-12-04', stock);
+    const used = foodUsed(spends, stock.counts, stock.openingDay, '2026-12-01', '2026-12-03');
+    expect(c.out.food).toBe(used.used);
+    expect(c.kept).toBe(16000 - used.used - 3000 - 3000 - 400);
+    // ₹1,000 of butter counted on 3 Dec, where the app had none: it goes back to both lots (the 20 Nov
+    // one moved to opening day) 1,040 : 2,800, so 271 of the first is still there the night of 30 Nov
+    // (655 by then, on its way from 1,040 on 27 Nov down to 271 on 3 Dec)
+    expect(c.stock).toEqual({ start: 655, end: 1000, startCounted: false, endCounted: true });
+    expect(used.used).toBe(655 + 2800 - 1000 + 1780);
+    expect(c.spent).toBe(s.spent);
+  });
+  it('with no stock lines, food used is what was bought', () => {
+    const plain = spends.map((x) => ({ ...x, qty: null, unit: null }));
+    const p = summarize(orders, plain, costs, [], '2026-12-01', '2026-12-03', '2026-12-04');
+    expect(p.out.food).toBe(2800 + 1780);
+    expect(p.kept).toBe(16000 - 4580 - 3000 - 3000 - 400);
+    expect(p.per100).toEqual({ food: 29, staff: 19, rent: 19, other: 2, kept: 31 });
+    expect(p.needPerDay).toBe(Math.ceil((6000 * 16000) / (3 * (16000 - 4980))));
   });
   it('prices that moved, biggest spends and the days with nothing added', () => {
     expect(s.moved).toEqual([{ name: 'Butter', unit: 'kg', was: 520, now: 560, pct: 8, times: 1 }]);
@@ -238,6 +283,15 @@ describe('what the shop kept', () => {
       { day: '2026-12-02', takings: 4000 },
       { day: '2026-12-03', takings: 7000 },
     ]);
+  });
+  it('prices that moved look back 60 days and no further, and never past the period', () => {
+    const more = [
+      spend('2026-09-01', 'oil', 1000, { itemId: 'oil', name: 'Oil', qty: 10, unit: 'litre' }), // over 60 days back
+      spend('2026-12-02', 'oil', 1500, { itemId: 'oil', name: 'Oil', qty: 10, unit: 'litre' }),
+      spend('2026-12-10', 'butter', 3500, { qty: 5, unit: 'kg' }), // after the period
+    ];
+    const m = summarize(orders, [...spends, ...more], costs, [], '2026-12-01', '2026-12-03', '2026-12-12');
+    expect(m.moved).toEqual(s.moved);
   });
   it('a loss is said as one, and with nothing set up nothing is guessed', () => {
     const loss = summarize(

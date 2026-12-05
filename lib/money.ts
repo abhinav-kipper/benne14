@@ -3,6 +3,7 @@
 // come from the orders. Pure, so the server and tests share it. tests/unit/money-out.test.ts.
 // Money is whole rupees in integer maths; only a unit price (₹ a kg) is a display figure.
 import { counts, addDays, daysBetween, isDay, type Order } from './orders';
+import { foodUsed, MAX_COUNT, type StockCount } from './stock';
 
 export const SPEND_KINDS = ['food', 'gas', 'packaging', 'cleaning', 'repairs', 'other'] as const;
 export type SpendKind = (typeof SPEND_KINDS)[number];
@@ -202,6 +203,15 @@ export function cleanCost(b: unknown, id: string): MonthlyCost | { error: string
   return { id, name, kind: c.kind, amount: c.amount as number, varies: c.varies };
 }
 
+// { day, amount } → the owner's count of the food left in the store at the end of that day.
+export function cleanCount(b: unknown, today: string): StockCount | { error: string } {
+  const c = (b ?? {}) as Record<string, unknown>;
+  if (!isDay(c.day) || c.day > today) return { error: 'Pick a day up to today' };
+  if (!Number.isSafeInteger(c.amount) || (c.amount as number) < 0 || (c.amount as number) > MAX_COUNT)
+    return { error: 'The amount is whole rupees' };
+  return { day: c.day, amount: c.amount as number };
+}
+
 // ---- what the shop kept -------------------------------------------------------------------------
 
 // What monthly costs come to over some days: each month's share for the days of it in the range,
@@ -244,7 +254,9 @@ export interface MoneySummary {
   to: string;
   days: number;
   takings: number; // what customers paid, less GST (taxable value), paid and not refunded
-  out: { food: number; staff: number; rent: number; other: number };
+  out: { food: number; staff: number; rent: number; other: number }; // food: food and gas used (lib/stock.ts)
+  bought: { food: number }; // food and gas bought in the period (before opening day: on opening day)
+  stock: { start: number; end: number; startCounted: boolean; endCounted: boolean }; // the night before, the last night
   spent: number; // purchases only (food + other)
   kept: number; // takings − everything out; negative when costs were more
   per100: { food: number; staff: number; rent: number; other: number; kept: number } | null; // null with no takings or a loss
@@ -256,7 +268,9 @@ export interface MoneySummary {
   costsSet: boolean; // at least one monthly cost is entered
 }
 
-// `spends` may reach back before `from` (for prices that moved); only those in the period count.
+// `spends` may reach back before `from` (for prices that moved, and for the food still in the store)
+// and past `to` (a lot lasts until its item is bought again); only those in the period count as bought.
+export const LOOK_BACK = 60; // days of purchases behind the tiles' last prices and "prices that moved"
 export function summarize(
   orders: Order[],
   spends: Spend[],
@@ -265,13 +279,15 @@ export function summarize(
   from: string,
   to: string,
   today: string,
+  stock: { counts: StockCount[]; openingDay: string | null } = { counts: [], openingDay: null },
 ): MoneySummary {
   const kept = orders.filter((o) => counts(o) && o.tokenDay >= from && o.tokenDay <= to);
   // (the raw subtotals added, then rounded once: the same figure Reports shows)
   const takings = Math.round(kept.reduce((a, o) => a + o.subtotal, 0));
   const inRange = spends.filter((s) => s.day >= from && s.day <= to);
   const sum = (list: Spend[]) => list.reduce((a, s) => a + s.amount, 0);
-  const food = sum(inRange.filter((s) => s.kind === 'food' || s.kind === 'gas'));
+  const used = foodUsed(spends, stock.counts, stock.openingDay, from, to);
+  const food = used.used;
   const other = sum(inRange.filter((s) => s.kind !== 'food' && s.kind !== 'gas'));
   const monthly = (k: (c: MonthlyCost) => boolean) =>
     costs.filter(k).reduce((a, c) => a + monthlyFor(c.amount, from, to), 0);
@@ -298,8 +314,9 @@ export function summarize(
 
   // a price that moved: the latest purchase in the period against the one before it
   const moved: Moved[] = [];
+  const back = addDays(from < today ? from : today, -LOOK_BACK);
   const priced = spends
-    .filter((s) => unitPrice(s))
+    .filter((s) => s.day >= back && s.day <= to && unitPrice(s))
     .sort((a, b) => a.day.localeCompare(b.day) || a.at.localeCompare(b.at));
   for (const id of new Set(inRange.filter((s) => unitPrice(s)).map((s) => s.itemId))) {
     const all = priced.filter((s) => s.itemId === id);
@@ -344,7 +361,9 @@ export function summarize(
     days,
     takings,
     out: { food, staff, rent, other },
-    spent: food + other,
+    bought: { food: used.bought },
+    stock: { start: used.start, end: used.end, startCounted: used.startCounted, endCounted: used.endCounted },
+    spent: sum(inRange.filter((s) => s.kind === 'food' || s.kind === 'gas')) + other,
     kept: keptRs,
     per100: shares ? { food: shares[0], staff: shares[1], rent: shares[2], other: shares[3], kept: shares[4] } : null,
     needPerDay,
@@ -368,7 +387,15 @@ export function tilesFor(items: SpendItem[], spends: Spend[]) {
         ...i,
         times: mine.length,
         last: last
-          ? { day: last.day, amount: last.amount, qty: last.qty, unit: last.unit, per: unitPrice(last) }
+          ? {
+              day: last.day,
+              amount: last.amount,
+              qty: last.qty,
+              unit: last.unit,
+              per: unitPrice(last),
+              paidWith: last.paidWith,
+              buyer: last.buyer,
+            }
           : null,
       };
     })

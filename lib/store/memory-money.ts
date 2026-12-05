@@ -1,6 +1,8 @@
-// The in-memory store's money half: purchases, the owner's own items, monthly costs and the days
-// nothing was bought (owner app → Money, lib/money.ts). MemoryStore (./memory.ts) extends this.
+// The in-memory store's money half: purchases, the owner's own items, monthly costs, the days
+// nothing was bought and the counts of food left (owner app → Money, lib/money.ts, lib/stock.ts).
+// MemoryStore (./memory.ts) extends this.
 import type { MonthlyCost, Spend, SpendItem } from '../money';
+import type { StockCount } from '../stock';
 import { StoreError } from './error';
 import { MemorySystem } from './memory-system';
 
@@ -9,6 +11,7 @@ export class MemoryMoney extends MemorySystem {
   private spendItems = new Map<string, SpendItem>();
   private costs = new Map<string, MonthlyCost>();
   private quiet = new Set<string>();
+  private counts = new Map<string, number>();
 
   async listSpends(fromDay: string, toDay: string) {
     return this.spends
@@ -54,10 +57,22 @@ export class MemoryMoney extends MemorySystem {
     if (on) this.quiet.add(day);
     else this.quiet.delete(day);
   }
+  async stockCounts() {
+    return [...this.counts.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([day, amount]) => ({ day, amount }));
+  }
+  async saveStockCount(c: StockCount) {
+    this.counts.set(c.day, c.amount);
+  }
+  async removeStockCount(day: string) {
+    this.counts.delete(day);
+  }
   protected resetMoney() {
     this.spends = [];
     this.spendItems.clear();
     this.costs.clear();
     this.quiet.clear();
+    this.counts.clear();
   }
 }

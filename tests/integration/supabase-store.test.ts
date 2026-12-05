@@ -52,6 +52,7 @@ describe.skipIf(!URL_)('Supabase store on a real database', () => {
       'spend_items?id=not.is.null',
       'monthly_costs?id=not.is.null',
       'spend_quiet_days?day=not.is.null',
+      'stock_counts?day=not.is.null',
       'offer_consents?phone=not.is.null',
       'test_orders?id=not.is.null',
       'test_run?id=not.is.null', // no row = no run
