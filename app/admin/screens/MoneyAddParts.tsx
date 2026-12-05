@@ -1,11 +1,9 @@
 'use client';
-// Parts of "Add what you bought" (MoneyAdd.tsx): who paid how and when, the unit price as it is typed,
+// Parts of "Add what you bought" (MoneyAdd.tsx): who paid how, the unit price as it is typed,
 // how much, an item's fields, and the two-tap delete used across Money.
 import { useEffect, useState } from 'react';
-import { addDays } from '@/lib/orders';
 import {
   KIND_NAME,
-  MAX_DAYS_BACK,
   PAID_NAME,
   PAID_WITH,
   SPEND_KINDS,
@@ -27,11 +25,8 @@ export function PaidBy(p: {
   buyer: string | null;
   setBuyer: (v: string | null) => void;
   buyers: string[];
-  day: string;
-  setDay: (d: string) => void;
-  today: string;
 }) {
-  const { paid, setPaid, buyer, setBuyer, day, setDay } = p;
+  const { paid, setPaid, buyer, setBuyer } = p;
   const [newBuyer, setNewBuyer] = useState<string | null>(null);
   const who = [...new Set([...(buyer ? [buyer] : []), ...p.buyers, 'Owner'])];
   return (
@@ -73,42 +68,6 @@ export function PaidBy(p: {
               data-testid="mn-buyer-name"
             />
           )}
-        </div>
-      </div>
-      <div className="field">
-        <label>When</label>
-        <div className="mn-chips">
-          <button className={day === p.today ? 'on' : ''} onClick={() => setDay(p.today)}>
-            Today
-          </button>
-          <button className={day === addDays(p.today, -1) ? 'on' : ''} onClick={() => setDay(addDays(p.today, -1))}>
-            Yesterday
-          </button>
-          <label className={`mn-pickday ${day < addDays(p.today, -1) ? 'on' : ''}`}>
-            {day < addDays(p.today, -1) ? short(day) : 'Pick a day'}
-            <input
-              type="date"
-              max={p.today}
-              min={addDays(p.today, -MAX_DAYS_BACK)}
-              value={day}
-              onChange={(e) =>
-                e.target.value &&
-                e.target.value <= p.today &&
-                e.target.value >= addDays(p.today, -MAX_DAYS_BACK) &&
-                setDay(e.target.value)
-              }
-              // a tap on the field opens the calendar; where the browser has showPicker, ask it outright too
-              onClick={(e) => {
-                try {
-                  (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
-                } catch {
-                  // already open, or not allowed here: the tap itself opens it
-                }
-              }}
-              aria-label="Day it was bought"
-              data-testid="mn-pickday"
-            />
-          </label>
         </div>
       </div>
     </>

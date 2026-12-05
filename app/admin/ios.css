@@ -2358,8 +2358,7 @@
   background: var(--i-fill);
   color: var(--i-ink2);
 }
-.adm .sheet.i-sheet :is(.mn-kinds, .mn-chips) button,
-.adm .sheet.i-sheet .mn-pickday {
+.adm .sheet.i-sheet :is(.mn-kinds, .mn-chips) button {
   font-size: 15px;
   font-weight: 500;
   color: var(--i-ink);
@@ -2371,8 +2370,7 @@
   border-radius: 99px;
   min-height: 36px;
 }
-.adm .sheet.i-sheet :is(.mn-kinds, .mn-chips) button.on,
-.adm .sheet.i-sheet .mn-pickday.on {
+.adm .sheet.i-sheet :is(.mn-kinds, .mn-chips) button.on {
   background: var(--i-ink);
   color: #fff;
   font-weight: 600;

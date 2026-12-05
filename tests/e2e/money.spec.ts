@@ -24,6 +24,14 @@ const owner = async (page: Page) => {
   await page.getByTestId('tab-money').click();
   await expect(page.getByTestId('money-slip')).toBeVisible();
 };
+// Another day → the calendar, back month by month to the day, and tap it.
+const pickDay = async (page: Page, day: string) => {
+  await page.getByTestId('mn-pickday').click();
+  for (let i = 0; i < 13 && !(await page.getByTestId(`mn-cal-${day}`).count()); i++)
+    await page.getByTestId('mn-cal-prev').click();
+  await page.getByTestId(`mn-cal-${day}`).click();
+  await expect(page.getByTestId('mn-cal')).toHaveCount(0);
+};
 const inr = (n: number) => '₹' + n.toLocaleString('en-IN');
 
 test('a trip of three things, typed in a few taps, is one purchase and comes off what was kept', async ({
@@ -360,33 +368,62 @@ test('a saved purchase is corrected in place: the old one goes, the new one stay
   expect((await change(request, { hideItem: 'oil', on: 'yes' })).status()).toBe(400);
 });
 
-test('"Pick a day" opens the calendar wherever it is tapped, and the day picked is the one saved', async ({
+test('"Another day" opens a calendar in the sheet, marks the days, and the day picked is the one saved', async ({
   page,
   request,
 }) => {
+  const t = today();
+  const lastMonth = new Date(Date.UTC(Number(t.slice(0, 4)), Number(t.slice(5, 7)) - 2, 13)).toISOString().slice(0, 10);
+  const short = new Date(lastMonth + 'T12:00:00Z')
+    .toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+    .replace(',', '');
   await owner(page);
   await page.getByTestId('money-add').click();
+  // the day comes first: today, yesterday, or another day from the calendar
+  await expect(page.getByTestId('mn-day-today')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('mn-pickday')).toContainText('Another day');
+  await expect(page.getByTestId('mn-pickday')).toContainText('open the calendar');
+  await expect(page.getByTestId('mn-cal')).toHaveCount(0);
+  await page.getByTestId('mn-pickday').click();
+  const cal = page.getByTestId('mn-cal');
+  await expect(cal).toContainText('Something added');
+  await expect(cal).toContainText('Shop was open, nothing added');
+  // nothing later than this month, and no day after today
+  await expect(page.getByTestId('mn-cal-next')).toBeDisabled();
+  const tomorrow = new Date(Date.parse(t + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
+  if (tomorrow.slice(0, 7) === t.slice(0, 7)) await expect(page.getByTestId(`mn-cal-${tomorrow}`)).toBeDisabled();
+  await page.getByTestId('mn-cal-prev').click();
+  await page.getByTestId(`mn-cal-${lastMonth}`).click();
+  // picking a day closes the calendar, and the third segment reads that day
+  await expect(cal).toHaveCount(0);
+  await expect(page.getByTestId('mn-pickday')).toContainText(short);
+  await expect(page.getByTestId('mn-pickday')).toContainText('tap to change');
+  await expect(page.getByTestId('mn-pickday')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('mn-tile-oil').click();
-  const field = await page.getByTestId('mn-pickday').boundingBox();
-  const chip = await page.locator('label.mn-pickday').boundingBox();
-  // the phone's own date field lies over the whole chip (it was a sliver once, and taps missed it)
-  expect(field!.height).toBeGreaterThanOrEqual(chip!.height - 4);
-  expect(field!.width).toBeGreaterThanOrEqual(chip!.width - 4);
-  const at = await page.evaluate(({ x, y }) => (document.elementFromPoint(x, y) as HTMLElement)?.dataset.testid, {
-    x: chip!.x + chip!.width / 2,
-    y: chip!.y + chip!.height / 2,
-  });
-  expect(at).toBe('mn-pickday');
-  const day = new Date(Date.parse(today() + 'T00:00:00Z') - 3 * 864e5).toISOString().slice(0, 10);
-  await page.getByTestId('mn-pickday').fill(day);
-  await expect(page.locator('label.mn-pickday')).toHaveClass(/on/);
   await page.getByTestId('mn-amount').fill('310');
   await page.getByTestId('mn-save').click();
   await expect(page.getByTestId('money-sheet')).toHaveCount(0);
-  const r = await (await request.get(`/api/admin/money?from=${day}&to=${day}`, { headers: H })).json();
-  const t = r.trips.find((x: { lines: { itemId: string }[] }) => x.lines[0].itemId === 'oil');
-  expect(t).toMatchObject({ day, total: 310 });
-  expect((await change(request, { removeTrip: t.key })).ok()).toBe(true);
+  const r = await (await request.get(`/api/admin/money?from=${lastMonth}&to=${lastMonth}`, { headers: H })).json();
+  const trip = r.trips.find((x: { lines: { itemId: string }[] }) => x.lines[0].itemId === 'oil');
+  expect(trip).toMatchObject({ day: lastMonth, total: 310 });
+
+  // the day with a purchase carries the dot; a day older than a year back cannot be picked
+  await page.getByTestId('money-add').click();
+  await page.getByTestId('mn-pickday').click();
+  await page.getByTestId('mn-cal-prev').click();
+  await expect(page.getByTestId(`mn-cal-${lastMonth}`)).toHaveAttribute('data-mark', 'added');
+  await expect(page.getByTestId(`mn-cal-${lastMonth}`)).toHaveAttribute('aria-label', /, something added$/);
+  const oldest = new Date(Date.parse(t + 'T00:00:00Z') - 365 * 864e5).toISOString().slice(0, 10);
+  const tooOld = new Date(Date.parse(oldest + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
+  for (let i = 0; i < 13 && (await page.getByTestId('mn-cal-prev').isEnabled()); i++)
+    await page.getByTestId('mn-cal-prev').click();
+  await expect(page.getByTestId('mn-cal-prev')).toBeDisabled();
+  await expect(page.getByTestId(`mn-cal-${oldest}`)).toBeEnabled();
+  if (tooOld.slice(0, 7) === oldest.slice(0, 7)) await expect(page.getByTestId(`mn-cal-${tooOld}`)).toBeDisabled();
+  // Today closes the calendar again
+  await page.getByTestId('mn-day-today').click();
+  await expect(page.getByTestId('mn-cal')).toHaveCount(0);
+  expect((await change(request, { removeTrip: trip.key })).ok()).toBe(true);
 });
 
 test('a purchase dated in an earlier month shows straight away, in its month, and older months can be opened', async ({
@@ -404,7 +441,7 @@ test('a purchase dated in an earlier month shows straight away, in its month, an
     await page.getByTestId('money-month').click();
     await page.getByTestId('money-add').click();
     await page.getByTestId('mn-tile-ghee').click();
-    await page.getByTestId('mn-pickday').fill(day);
+    await pickDay(page, day);
     await page.getByTestId('mn-amount').fill(String(amount));
     await page.getByTestId('mn-save').click();
     await expect(page.getByTestId('money-saved')).toContainText(`Ghee ₹${amount}`);

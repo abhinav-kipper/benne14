@@ -18,6 +18,7 @@ import {
   type Unit,
 } from '@/lib/money';
 import { Bin, HowMuch, ItemForm, PaidBy, Per, qtyOk, type ItemDraft } from './MoneyAddParts';
+import { MoneyDay } from './MoneyDay';
 import { dayLabel, inr, type Ctx } from './shared';
 import { Grab } from './Grab';
 
@@ -175,7 +176,7 @@ export function MoneyAdd(
   const shown = tiles.filter(
     (t) => (!kind || t.kind === kind) && (!find.trim() || t.name.toLowerCase().includes(find.trim().toLowerCase())),
   );
-  const by = { paid, setPaid, buyer, setBuyer, buyers: p.buyers, day, setDay, today: p.today };
+  const by = { paid, setPaid, buyer, setBuyer, buyers: p.buyers };
   const title =
     step === 'pick'
       ? draft
@@ -205,6 +206,7 @@ export function MoneyAdd(
             ×
           </button>
         </div>
+        <MoneyDay pin={p.pin} onAuthError={p.onAuthError} day={day} setDay={setDay} today={p.today} />
 
         {step === 'pick' && !draft && (
           <div className="mn-body">
