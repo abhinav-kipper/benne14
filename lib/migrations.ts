@@ -27,4 +27,5 @@ export const MIGRATIONS = [
   '0023_test_run',
   '0024_whatsapp',
   '0025_first_token',
+  '0026_wa_inbox',
 ];

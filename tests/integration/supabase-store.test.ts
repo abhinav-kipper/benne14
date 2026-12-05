@@ -56,6 +56,8 @@ describe.skipIf(!URL_)('Supabase store on a real database', () => {
       'test_orders?id=not.is.null',
       'test_run?id=not.is.null', // no row = no run
       'wa_messages?order_id=not.is.null',
+      'wa_inbox?id=not.is.null',
+      'wa_threads?phone=not.is.null',
       'wa_settings?id=not.is.null', // no row = both switches off
     ]) {
       const r = await rest(t, 'service_role', { method: 'DELETE' });

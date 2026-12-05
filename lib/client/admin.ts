@@ -37,6 +37,43 @@ export interface WhatsApp {
   ready: boolean; // are the account's keys set?
   day: { bills: number; reviews: number; failed: number; waiting: number; lastError: string | null }; // the last 24 hours
 }
+// Owner app → Today → Customer messages (lib/inbox.ts)
+export interface InboxOrder {
+  token: string;
+  day: string;
+  at: string;
+  total: number;
+  payMethod: 'upi' | 'card' | 'cash';
+  type: 'dine_in' | 'takeaway';
+  name: string | null;
+  items: string;
+}
+export interface InboxMessage {
+  id: string;
+  phone: string;
+  dir: 'in' | 'out';
+  body: string;
+  at: string;
+}
+export interface InboxLine {
+  phone: string;
+  last: InboxMessage;
+  waiting: boolean;
+  replyUntil: string | null;
+  order: InboxOrder | null;
+}
+export interface Inbox {
+  ready: boolean; // is the inbox set up at all?
+  waiting: number;
+  threads: InboxLine[];
+}
+export interface InboxThread {
+  phone: string;
+  order: InboxOrder | null;
+  waiting: boolean;
+  replyUntil: string | null;
+  msgs: (InboxMessage & { auto: boolean })[]; // auto: sent by the app itself; its body is "bill" or "review"
+}
 export interface TestRun {
   until: string | null;
   orders: number;
@@ -165,6 +202,11 @@ export const admin = {
       headers: pinHeader(pin),
     }),
   whatsapp: (pin: string) => call<WhatsApp>('/api/admin/whatsapp', { headers: pinHeader(pin) }),
+  inbox: (pin: string) => call<Inbox>('/api/admin/inbox', { headers: pinHeader(pin) }),
+  thread: (pin: string, phone: string) =>
+    call<InboxThread>(`/api/admin/inbox?phone=${encodeURIComponent(phone)}`, { headers: pinHeader(pin) }),
+  inboxSend: (pin: string, body: { phone: string; text: string } | { phone: string; done: true }) =>
+    call<InboxThread>('/api/admin/inbox', { method: 'POST', body: JSON.stringify(body), headers: pinHeader(pin) }),
   setWhatsapp: (pin: string, patch: { bill?: boolean; review?: boolean }) =>
     call<WhatsApp>('/api/admin/whatsapp', { method: 'POST', body: JSON.stringify(patch), headers: pinHeader(pin) }),
   saveSettings: (pin: string, settings: Partial<KioskSettings>) =>
