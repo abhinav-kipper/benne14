@@ -497,7 +497,11 @@ test('items on the list can be renamed, taken off and put back; past purchases k
   expect(d.tiles.find((t: { id: string }) => t.id === 'cups')).toBeUndefined();
   expect(d.tiles.find((t: { id: string }) => t.id === 'sugar').name).toBe('Sugar (sulphurless)');
   // and put back
-  await page.getByTestId('mn-hidden').getByRole('button', { name: 'Put back' }).click();
+  await page
+    .getByTestId('mn-hidden')
+    .locator('div', { hasText: 'Cups' })
+    .getByRole('button', { name: 'Put back' })
+    .click();
   await expect(page.getByTestId('mn-tile-cups')).toBeVisible();
   d = await money(request);
   expect(d.tiles.find((t: { id: string }) => t.id === 'cups')).toBeTruthy();
