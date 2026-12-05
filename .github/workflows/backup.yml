@@ -1,0 +1,36 @@
+name: Nightly database copy
+
+# The shop's database, copied every night after closing to a private repository (docs/backups.md).
+# Only on a schedule or by hand: never for a pull request, which must not reach the secrets.
+on:
+  schedule:
+    - cron: '47 18 * * *' # 00:17 IST, after the shop has closed
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    name: Copy the database
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy, lock, save and test
+        env:
+          # Supabase → Connect → Session pooler (GitHub cannot reach "Direct connection"). Not secret:
+          # the project's name is already in /api/health. Only the password is.
+          PGHOST: aws-0-ap-northeast-1.pooler.supabase.com
+          PGPORT: '5432'
+          PGUSER: postgres.gatjcbgwullakqnrdxsp
+          PGDATABASE: postgres
+          PGPASSWORD: ${{ secrets.BACKUP_DB_PASSWORD }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+          BACKUP_REPO: ${{ github.repository_owner }}/benne14-backups
+        run: scripts/backup.sh

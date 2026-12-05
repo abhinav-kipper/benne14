@@ -21,7 +21,7 @@ lib/system.ts  watch.ts  push.ts     System page rules, the check that runs them
 lib/tech.ts                          technical page: step timings, grouped errors, the report to paste
 lib/whatsapp.ts                      WhatsApp bill and review request to a customer: queued with the order, sent by a sweep after polls (docs/whatsapp.md)
 lib/store/testrun.ts                 the owner's test run: test orders kept apart from the real ones (docs/payments.md)
-scripts/                             serve-local.sh, stop-server.sh
+scripts/                             serve-local.sh, stop-server.sh, backup.sh (the nightly database copy, docs/backups.md)
 lib/store/memory.ts  supabase/       storage behind one interface (supabase/ has one file per area); both pass tests/support/store-contract.ts
 supabase/migrations/                 SQL, run by hand in Supabase in order; listed in lib/migrations.ts
 tests/unit  tests/integration  tests/e2e  tests/smoke

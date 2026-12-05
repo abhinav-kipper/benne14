@@ -17,7 +17,7 @@ Read `state.md` first. Everything else is reference.
 | `tax-invoice.md` | What GST and FSSAI rules ask of the bill, where each thing is shown, and two questions for the accountant | Yes |
 | `when-upi-is-down.md` | One page for the owner and counter: what customers see and what to do when UPI or the internet stops | Yes |
 | `whatsapp.md` | WhatsApp bill and review request: what is sent, the set-up steps, the templates to submit to Meta | Yes |
-| `backups.md` | Plan for nightly database copies and a weekly restore drill on the free Supabase plan (not built) | Plan |
+| `backups.md` | The nightly database copy: what runs, the three secrets it needs, and how to restore on a bad day | How-to |
 | `feature-research.md` | What other restaurant systems do that we don't, ranked | Snapshot, 2026-11-15 |
 | `history/` | Plans written before the build. Not how the app works today. | No |
 
