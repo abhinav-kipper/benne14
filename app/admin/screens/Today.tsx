@@ -1,11 +1,26 @@
 'use client';
 // Today at a glance: takings vs yesterday, payments waiting, the kitchen right now, what's selling.
-import { useState } from 'react';
-import { api, type SystemReport } from '@/lib/client';
+import { useCallback, useState } from 'react';
+import { admin, api, usePoll, type SystemReport } from '@/lib/client';
+import { clock, type ClosingView } from '@/lib/closing';
 import { SystemLine, SystemNote } from './System';
 import { istDay, istHour, type Order, type OrderStatus } from '@/lib/orders';
 import { hoursLine, weekAgoLine } from '@/lib/reports';
-import { DishRow, Hours, Say, Split, Top, dayLabel, inr, tied, time, useReport, type Ctx, type Tab } from './shared';
+import {
+  Chevron,
+  DishRow,
+  Hours,
+  Say,
+  Split,
+  Top,
+  dayLabel,
+  inr,
+  tied,
+  time,
+  useReport,
+  type Ctx,
+  type Tab,
+} from './shared';
 
 export function Today(
   p: Ctx & { live: Order[]; refreshLive: () => void; go: (t: Tab) => void; sys: SystemReport | null },
@@ -31,6 +46,20 @@ export function Today(
     setBusy(null);
     p.refreshLive();
   };
+  // tonight's closing checklist, for its row
+  const [closing, setClosing] = useState<ClosingView | null>(null);
+  const { pin, onAuthError } = p;
+  usePoll(
+    useCallback(async () => {
+      try {
+        setClosing(await admin.closing(pin));
+      } catch (e) {
+        onAuthError(e);
+        return false;
+      }
+    }, [pin, onAuthError]),
+    30_000,
+  );
   const diff = s && y ? s.takings - y.takings : 0;
   const week = s && r?.weekAgo ? weekAgoLine(s.takings, r.weekAgo) : null;
   return (
@@ -146,6 +175,20 @@ export function Today(
         </div>
       </div>
 
+      <div className="i-card i-list i-tonight">
+        <button className="i-row i-go" onClick={() => p.go('closing')} data-testid="today-closing">
+          <span className="i-ico shut">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="5" y="11" width="14" height="10" rx="2" />
+              <path d="M8 11V8a4 4 0 018 0v3" />
+            </svg>
+          </span>
+          <span className="i-t">Closing</span>
+          {closing && <span className="i-v i-closing">{closingWords(closing)}</span>}
+          <Chevron />
+        </button>
+      </div>
+
       <h2 className="i-h">
         Selling today
         <button onClick={() => p.go('reports')}>All dishes</button>
@@ -168,4 +211,10 @@ export function Today(
       )}
     </section>
   );
+}
+
+// "Not started" until someone ticks a line tonight, then "7 of 12", then "Done 11:08 pm".
+function closingWords({ night: n }: ClosingView) {
+  if (n.done === n.total && n.finishedAt) return `Done ${clock(n.finishedAt)}`;
+  return n.lines.some((l) => l.grp !== 'auto' && l.done) ? `${n.done} of ${n.total}` : 'Not started';
 }

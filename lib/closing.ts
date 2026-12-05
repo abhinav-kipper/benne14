@@ -149,16 +149,17 @@ export function night(day: string, lines: Line[], ticks: Tick[], f: Facts): Nigh
       };
     }),
   ];
-  const done = out.filter((l) => l.done).length;
-  const complete = done === out.length;
-  const ats = out.map((l) => l.at).filter((a): a is string => !!a);
+  return counted({ day, closesAt: closeOn(day), lines: out, done: 0, total: 0, finishedAt: null });
+}
+// The night's figures worked out again from its lines (also after a change the phone makes itself).
+export function counted(n: Night): Night {
+  const done = n.lines.filter((l) => l.done).length;
+  const ats = n.lines.map((l) => l.at).filter((a): a is string => !!a);
   return {
-    day,
-    closesAt: closeOn(day),
-    lines: out,
+    ...n,
     done,
-    total: out.length,
-    finishedAt: complete && ats.length ? ats.reduce((a, b) => (a > b ? a : b)) : null,
+    total: n.lines.length,
+    finishedAt: done === n.lines.length && ats.length ? ats.reduce((a, b) => (a > b ? a : b)) : null,
   };
 }
 
