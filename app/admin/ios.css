@@ -244,6 +244,17 @@
 .adm .ios .i-ico.ready {
   background: var(--i-green);
 }
+.adm .ios .i-ico.shut {
+  background: #1c1a15; /* the closing checklist: the night's dark page */
+}
+.adm .ios .i-card.i-tonight {
+  margin-top: 20px;
+}
+.adm .ios .i-closing {
+  font-weight: 500;
+  color: var(--i-ink2);
+  font-size: 15px;
+}
 
 /* the takings card: the one place the Benne numbers stay */
 .adm .ios .i-in {

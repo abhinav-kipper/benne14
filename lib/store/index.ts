@@ -2,6 +2,7 @@
 // (and tests pass) with no database. Only server code imports this.
 import 'server-only';
 import type { Customer, DiscountCode, KioskSettings } from '../discounts';
+import type { Line as ClosingLine, SentKind, Tick } from '../closing';
 import type { CustomItem, ExtrasLayout, Overrides, SectionsLayout } from '../menu';
 import type { MonthlyCost, Spend, SpendItem } from '../money';
 import type { StockCount } from '../stock';
@@ -103,6 +104,15 @@ export interface Store {
   saveStockCount(c: StockCount): Promise<void>; // creates or replaces by day
   removeStockCount(day: string): Promise<void>; // nothing there is not an error
   firstOrderDay(): Promise<string | null>; // IST day of the earliest order that counts() (lib/orders.ts)
+  // The closing checklist (lib/closing.ts, migration 0027). Before it is run the lists are empty, the
+  // writes refuse (503) and markClosingSent answers false, so no notification goes.
+  listClosingLines(): Promise<ClosingLine[]>; // the owner's own lines, and changes to the usual ones (same id)
+  saveClosingLines(lines: ClosingLine[]): Promise<void>; // creates or replaces each by id, all together
+  closingTicks(day: string): Promise<Tick[]>; // that night's ticks, oldest first
+  tickClosing(day: string, t: Tick): Promise<void>; // a line already ticked keeps its first tick
+  untickClosing(day: string, lineId: string): Promise<void>; // nothing there is not an error
+  closingSent(day: string): Promise<SentKind[]>; // which of the night's notifications went out
+  markClosingSent(day: string, kind: SentKind): Promise<boolean>; // true only for the first to mark it
   // Watching the system (migration 0012). Before it is run these do nothing and list nothing:
   // a screen saying "I'm here" must never be what breaks the screen.
   beat(d: { id: string; kind: DeviceKind; screen: string | null; build: string | null }): Promise<void>;

@@ -16,6 +16,7 @@ components/                          Fit (scaled fixed-size designs), PinGate, C
 lib/menu.ts  pricing.ts  orders.ts   menu in code + owner overrides (mergeCatalog), pricing + GST, order model
 lib/reports.ts  admin.ts  server.ts  dashboard numbers, input cleaning, PINs + lockout + rate limits
 lib/stock.ts  money-add.ts          food used: lots, the estimate, counts (docs/money.md); what the add sheet offers first
+lib/closing.ts  closing-load.ts     the nightly closing checklist: the list, ticks, when its two notifications go (docs/closing.md)
 lib/client/                          every browser API call and hook, one file per concern; import from '@/lib/client'
 lib/gateway.ts  easebuzz.ts          payments; lib/kioskkey.ts the kiosk's signed key
 lib/system.ts  watch.ts  push.ts     System page rules, the check that runs them, notifications
@@ -94,7 +95,7 @@ Commands: `npm run dev` · `npm run check` (typecheck, lint, format check, unit 
 
 - The session may hold the live Supabase keys. Local servers must blank them: use `scripts/serve-local.sh [port]` (in-memory store, mock payments, staff PIN 2468, owner PIN 246810). e2e already blanks them and refuses otherwise.
 - Stop servers with `scripts/stop-server.sh`, in its own command. Never `pkill -f next`: it kills the shell.
-- e2e here: `rm -rf .next && PW_CHROMIUM=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome npm run e2e -- --trace off` (add `--project=flow|test-mode|robustness|admin|gateway|instacollect|badday|day|load|android` for one suite; `iphone` needs WebKit and runs only in CI). The real-Postgres store tests run only in CI: wait for that job before merging store changes.
+- e2e here: `rm -rf .next && PW_CHROMIUM=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome npm run e2e -- --trace off` (add `--project=flow|test-mode|robustness|admin|closing|gateway|instacollect|badday|day|load|android` for one suite; `iphone` needs WebKit and runs only in CI). The real-Postgres store tests run only in CI: wait for that job before merging store changes.
 - Never commit while an e2e run is building or running: the build id is the git commit, read again when each test server starts, so a commit in between makes every screen think a new version is out and reload itself mid-test (lost taps, aborted page loads). Commit first, then start the run.
 - Side-by-side compare: `git worktree add ../benne14-main main`, serve each with `scripts/serve-local.sh` on its own port, screenshot both with the same data.
 - Tests that hit a rate-limited open endpoint send their own `x-forwarded-for`.

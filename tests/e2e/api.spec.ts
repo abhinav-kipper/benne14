@@ -491,3 +491,50 @@ test('Money: a count of food left and the month calendar refuse bad input in wor
     expect((await r.json()).error, q).toBe(error);
   }
 });
+
+test('Closing: the checklist refuses bad input in words, and strangers', async ({ request }) => {
+  const owner = { 'x-staff-pin': PIN, 'x-forwarded-for': '10.21.4.1' };
+  const post = (data: unknown, headers: Record<string, string> = owner) =>
+    request.post('/api/admin/closing', { data, headers });
+  expect((await request.get('/api/admin/closing', { headers: { 'x-forwarded-for': '10.21.4.2' } })).status()).toBe(401);
+  expect((await post({ tick: 'gas', by: 'Papa' }, { 'x-forwarded-for': '10.21.4.3' })).status()).toBe(401);
+  for (const [bad, said] of [
+    [{}, 'Nothing to do'],
+    [{ tick: 'no-such-line', by: 'Papa' }, 'That line is not on the list'],
+    [{ tick: 'gas' }, 'Say who is ticking, up to 24 letters'],
+    [{ tick: 'gas', by: '' }, 'Say who is ticking, up to 24 letters'],
+    [{ tick: 'gas', by: 'x'.repeat(25) }, 'Say who is ticking, up to 24 letters'],
+    [{ tick: 'auto-orders', by: 'Papa' }, 'That line is not on the list'], // the app ticks its own lines
+    [{ tick: 7, by: 'Papa' }, 'That line is not on the list'],
+    [{ untick: 'GAS OFF' }, 'That line is not on the list'],
+    [{ tick: 'gas', by: 'Papa', day: 'monday' }, 'day must be YYYY-MM-DD'],
+    [{ untick: 'gas', day: 20261205 }, 'day must be YYYY-MM-DD'],
+    [{ line: { name: '', grp: 'kitchen' } }, 'Write the line, up to 60 letters'],
+    [{ line: { name: 'x'.repeat(61), grp: 'kitchen' } }, 'Write the line, up to 60 letters'],
+    [{ line: { name: 'Chimney off', grp: 'roof' } }, 'Pick Kitchen or Shop'],
+    [{ line: { name: 'GAS OFF AT THE CYLINDER', grp: 'shop' } }, 'That is already on the list.'],
+    [{ line: { id: 'nope', name: 'Chimney off', grp: 'shop' } }, 'That line is not on the list'],
+    [{ hide: 'nope' }, 'That line is not on the list'],
+    [{ hide: 'gas', on: 'yes' }, 'on must be true or false'],
+    [{ order: 'gas' }, 'The list changed on another phone. Try again.'],
+    [{ order: [{ grp: 'kitchen', ids: ['gas', 'gas'] }] }, 'The list changed on another phone. Try again.'],
+    [{ order: [{ grp: 'roof', ids: ['gas'] }] }, 'The list changed on another phone. Try again.'],
+  ] as const) {
+    const r = await post(bad);
+    expect(r.status(), JSON.stringify(bad)).toBe(400);
+    expect((await r.json()).error, JSON.stringify(bad)).toBe(said);
+  }
+  expect((await request.post('/api/admin/closing', { data: 'not json', headers: owner })).status()).toBe(400);
+  // a page still showing another night's list does not tick tonight's
+  const stale = await post({ tick: 'gas', by: 'Papa', day: '2020-01-01' });
+  expect(stale.status()).toBe(409);
+  expect((await stale.json()).error).toBe('A new night has started. Try again on its list.');
+  // and the good ones answer with the night's list
+  const ok = await post({ tick: 'gas', by: 'Papa' });
+  expect(ok.status()).toBe(200);
+  expect((await ok.json()).night.lines.find((l: { id: string }) => l.id === 'gas')).toMatchObject({
+    done: true,
+    by: 'Papa',
+  });
+  expect((await post({ untick: 'gas' })).status()).toBe(200);
+});

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CatalogProvider, useMenu } from '@/components/Catalog';
 import { PinGate, OWNER_PIN_KEY as PIN_KEY } from '@/components/PinGate';
 import { admin, api, ApiError, useLiveOrders, usePoll, useWatch, type SystemReport } from '@/lib/client';
+import { Closing } from './screens/Closing';
 import { System } from './screens/System';
 import { Tech } from './screens/Tech';
 import { History } from './screens/History';
@@ -66,7 +67,7 @@ export default function Admin() {
   }, [reload, tab]);
   // Android's Back on a page that opened from another goes to that page, not out of the app.
   // Technical sits on top of System, so each has its own step: Back never has to add one.
-  const under = tab === 'system' || tab === 'tech' ? 'today' : tab === 'history' ? 'menu' : null;
+  const under = tab === 'system' || tab === 'tech' || tab === 'closing' ? 'today' : tab === 'history' ? 'menu' : null;
   useEffect(() => {
     if (under) return onBack(() => setTab(under));
   }, [under]);
@@ -74,6 +75,20 @@ export default function Admin() {
   useEffect(() => {
     if (onTech) return onBack(() => setTab('system'));
   }, [onTech]);
+  // A notification opens a page: /admin?open=closing when the app was closed, or a word from the
+  // service worker (public/sw.js) when it was open already. The address is put back to /admin.
+  useEffect(() => {
+    const show = (url: unknown) => {
+      if (typeof url === 'string' && new URL(url, location.origin).searchParams.get('open') === 'closing')
+        setTab('closing');
+    };
+    show(location.href);
+    if (location.search) history.replaceState(history.state, '', location.pathname);
+    const sw = 'serviceWorker' in navigator ? navigator.serviceWorker : null;
+    const heard = (e: MessageEvent) => show((e.data as { open?: unknown } | null)?.open);
+    sw?.addEventListener('message', heard);
+    return () => sw?.removeEventListener('message', heard);
+  }, []);
   const toConfirm = (live.orders ?? []).filter((o) => o.status === 'awaiting_cash').length;
 
   if (!ready) return null;
@@ -110,6 +125,7 @@ export default function Admin() {
           <System {...ctx} sys={sys} reload={loadSys} back={() => setTab('today')} openTech={() => setTab('tech')} />
         )}
         {tab === 'tech' && <Tech {...ctx} back={() => setTab('system')} />}
+        {tab === 'closing' && <Closing {...ctx} back={() => setTab('today')} />}
         {tab === 'orders' && <Orders {...ctx} refreshLive={live.refresh} />}
         {tab === 'menu' && <Menu {...ctx} openHistory={() => setTab('history')} />}
         {tab === 'offers' && <Offers {...ctx} />}
@@ -124,7 +140,7 @@ export default function Admin() {
               className={
                 tab === t ||
                 (t === 'menu' && tab === 'history') ||
-                (t === 'today' && (tab === 'system' || tab === 'tech'))
+                (t === 'today' && (tab === 'system' || tab === 'tech' || tab === 'closing'))
                   ? 'on'
                   : ''
               }

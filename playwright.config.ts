@@ -42,6 +42,9 @@ export default defineConfig({
     },
     // Owner dashboard: changes prices and sold-out state, so it gets a server of its own.
     { name: 'admin', testMatch: /\/(admin|money)\.spec\.ts$/, use: { baseURL: 'http://localhost:3103' } },
+    // The closing checklist: a server of its own, so its "every order handed over" line sees no other
+    // suite's orders and its costs line adds no purchase to the Money tests' sums.
+    { name: 'closing', testMatch: 'closing.spec.ts', use: { baseURL: 'http://localhost:3111' } },
     // SPARE mode, not what the shop runs: UPI through Easebuzz's payment page. A server with
     // PAYMENTS=easebuzz, talking to a stand-in Easebuzz. Kept green so the spare stays usable.
     { name: 'gateway', testMatch: 'gateway.spec.ts', use: { baseURL: 'http://localhost:3104' } },
@@ -129,6 +132,13 @@ export default defineConfig({
       timeout: 30_000,
       reuseExistingServer: false,
       env: fakeGateway,
+    },
+    {
+      command: 'npx next start -p 3111',
+      url: 'http://localhost:3111',
+      timeout: 60_000,
+      reuseExistingServer: false,
+      env: { ...safeEnv, TEST_MODE: '0', OWNER_PIN: '246810' },
     },
     {
       command: 'npx next start -p 3104',
