@@ -250,9 +250,11 @@ describe('what the shop kept', () => {
     const used = foodUsed(spends, stock.counts, stock.openingDay, '2026-12-01', '2026-12-03');
     expect(c.out.food).toBe(used.used);
     expect(c.kept).toBe(16000 - used.used - 3000 - 3000 - 400);
-    // ₹1,000 of the butter counted in the store on 3 Dec: the rest of it, and the gas, was used
-    expect(used.used).toBe(2800 - 1000 + 1780);
-    expect(c.stock).toEqual({ start: 0, end: 1000, startCounted: false, endCounted: true });
+    // ₹1,000 of butter counted on 3 Dec, where the app had none: it goes back to both lots (the 20 Nov
+    // one moved to opening day) 1,040 : 2,800, so 271 of the first is still there the night of 30 Nov
+    // (655 by then, on its way from 1,040 on 27 Nov down to 271 on 3 Dec)
+    expect(c.stock).toEqual({ start: 655, end: 1000, startCounted: false, endCounted: true });
+    expect(used.used).toBe(655 + 2800 - 1000 + 1780);
     expect(c.spent).toBe(s.spent);
   });
   it('with no stock lines, food used is what was bought', () => {

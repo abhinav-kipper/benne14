@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { lotsOf, leftOf, estimate, isStock, DEFAULT_SPAN, stockOn, maxCount, foodUsed } from '@/lib/stock';
 import type { Spend, SpendKind } from '@/lib/money';
+import { addDays } from '@/lib/orders';
 
 let n = 0;
 const buy = (itemId: string, day: string, amount: number, qty: number | null = 1, kind: SpendKind = 'food'): Spend => ({
@@ -105,12 +106,29 @@ describe('a count', () => {
     const more = [...lots, { itemId: 'c', day: '2026-12-01', amount: 1000, span: 10 }];
     expect(stockOn(more, counts, '2026-12-01').amount).toBe(8100 + 900);
   });
-  it('after every lot has ended is one lot of 30 days from the next day', () => {
+  it('below the estimate takes the difference out of the days before it, evenly', () => {
+    // with no count before it, each lot goes from its full amount on 20 Nov to its share on 30 Nov:
+    // 24,000 to 6,000 and 12,000 to 3,000, so every day from 21 to 30 Nov uses 1,800 + 900
+    for (let d = 22; d <= 30; d++)
+      expect(stockOn(lots, counts, `2026-11-${d - 1}`).amount - stockOn(lots, counts, `2026-11-${d}`).amount).toBe(
+        2700,
+      );
+    expect(stockOn(lots, counts, '2026-11-21').amount).toBe(36000 - 2700);
+  });
+  it('after every lot has ended gives the lots back what the app thought had been used', () => {
     const old = [{ itemId: 'a', day: '2026-11-01', amount: 3000, span: 10 }];
-    const c = [{ day: '2026-11-30', amount: 3000 }];
-    expect(stockOn(old, c, '2026-12-01').amount).toBe(2900);
-    expect(stockOn(old, c, '2026-12-30').amount).toBe(0);
-    expect(stockOn(old, c, '2026-12-29').amount).toBe(100);
+    const c = [{ day: '2026-11-30', amount: 1500 }];
+    // 3,000 down to 1,500 over 1 to 30 Nov, then to 0 over a whole span (10 days) again
+    expect(stockOn(old, c, '2026-11-10').amount).toBe(2500);
+    expect(stockOn(old, c, '2026-12-01').amount).toBe(1350);
+    expect(stockOn(old, c, '2026-12-10').amount).toBe(0);
+  });
+  it('above all there was is taken as all there was', () => {
+    const old = [{ itemId: 'a', day: '2026-11-01', amount: 3000, span: 10 }];
+    expect(stockOn(old, [{ day: '2026-11-30', amount: 99999 }], '2026-11-30')).toEqual({
+      amount: 3000,
+      counted: true,
+    });
   });
   it('a second count scales what the first left', () => {
     const two = [...counts, { day: '2026-12-05', amount: 2250 }];
@@ -132,6 +150,14 @@ describe('the most a count can be', () => {
     expect(maxCount(lots, [], spends, '2026-12-05')).toBe(4200);
     expect(maxCount(lots, [{ day: '2026-11-30', amount: 800 }], spends, '2026-12-05')).toBe(800 + 1200);
     expect(maxCount(lots, [{ day: '2026-12-05', amount: 99 }], spends, '2026-12-05')).toBe(4200);
+  });
+  it('is 0 before opening day, as purchases before it count from opening day', () => {
+    const spends = [buy('rice', '2026-11-20', 3000)];
+    const lots = lotsOf(spends, '2026-11-28');
+    expect(maxCount(lots, [{ day: '2026-11-25', amount: 3000 }], spends, '2026-11-25')).toBe(0);
+    expect(
+      foodUsed(spends, [{ day: '2026-11-25', amount: 3000 }], '2026-11-28', '2026-11-01', '2026-11-30'),
+    ).toMatchObject({ start: 0, used: 3000 - leftOf(lots[0], '2026-11-30') });
   });
 });
 
@@ -171,15 +197,62 @@ describe('food used', () => {
     expect(foodUsed(veg, [], '2026-11-28', '2026-11-01', '2026-11-27').used).toBe(0);
   });
   it('removing a purchase gives the figures of data that never had it', () => {
-    const without = spends.filter((s) => s.itemId !== 'ghee');
-    const fresh = structuredClone(without);
-    const counts = [{ day: '2026-11-30', amount: 5000 }];
-    foodUsed(spends, counts, null, '2026-11-01', '2026-12-31');
-    for (const [from, to] of [
-      ['2026-11-01', '2026-11-30'],
-      ['2026-12-01', '2026-12-31'],
-    ])
-      expect(foodUsed(without, counts, null, from, to)).toEqual(foodUsed(fresh, counts, null, from, to));
-    expect(spends).toHaveLength(9);
+    const rice = buy('rice', '2026-11-01', 3000);
+    const ghee = buy('ghee', '2026-11-21', 900);
+    const counts = [{ day: '2026-11-30', amount: 2000 }];
+    const used = (list: Spend[], from: string, to: string) => foodUsed(list, counts, null, from, to).used;
+    // with the ghee: the app had 0 rice and 600 ghee left; the extra 1,400 goes back 3,000 : 300
+    expect(used([rice, ghee], '2026-11-01', '2026-11-30')).toBe(3900 - 2000);
+    // without it, all 2,000 counted is rice
+    expect(used([rice], '2026-11-01', '2026-11-30')).toBe(1000);
+    expect(used([rice], '2026-12-01', '2026-12-31')).toBe(2000);
+    expect(foodUsed([rice], counts, null, '2026-12-01', '2026-12-01')).toMatchObject({ start: 2000, end: 1933 });
   });
+});
+
+describe('food used is never negative', () => {
+  it('rice of 6,000 for 30 days, counted at 5,000 on its last day, uses about 33 a day', () => {
+    const spends = [buy('rice', '2026-11-01', 6000)];
+    const counts = [{ day: '2026-11-30', amount: 5000 }];
+    expect(foodUsed(spends, counts, null, '2026-11-01', '2026-11-30').used).toBe(1000);
+    expect(foodUsed(spends, counts, null, '2026-11-24', '2026-11-30').used).toBeGreaterThanOrEqual(0);
+    expect(foodUsed(spends, counts, null, '2026-11-30', '2026-11-30').used).toBeGreaterThanOrEqual(0);
+    for (let d = 1; d <= 30; d++) {
+      const day = `2026-11-${String(d).padStart(2, '0')}`;
+      expect([33, 34]).toContain(foodUsed(spends, counts, null, day, day).used);
+    }
+  });
+  const spends = [
+    buy('rice', '2026-11-05', 3000),
+    buy('rice', '2026-11-25', 3300),
+    buy('dal', '2026-11-12', 1800),
+    buy('ghee', '2026-11-29', 900),
+    buy('veg', '2026-11-30', 250, null),
+    buy('gas', '2026-12-03', 1780, 1, 'gas'),
+    buy('rice', '2026-12-14', 2800),
+    buy('oil', '2026-12-20', 1150),
+  ];
+  // above the app's estimate (1,860) on 20 Nov, below it on 10 Dec
+  const counts = [
+    { day: '2026-11-20', amount: 4000 },
+    { day: '2026-12-10', amount: 1500 },
+  ];
+  it('the counts are one above and one below the estimate', () => {
+    const lots = lotsOf(spends, null);
+    expect(estimate(lots, '2026-11-20')).toBe(1860);
+    expect(stockOn(lots, counts.slice(0, 1), '2026-12-10').amount).toBeGreaterThan(1500);
+  });
+  for (const openingDay of [null, '2026-11-15'])
+    it(`on every day and every week, and the days add up (opening day ${openingDay})`, () => {
+      const days = Array.from({ length: 61 }, (_, i) => addDays('2026-11-01', i));
+      let sum = 0;
+      for (const day of days) {
+        const u = foodUsed(spends, counts, openingDay, day, day).used;
+        expect(u, day).toBeGreaterThanOrEqual(0);
+        sum += u;
+      }
+      expect(sum).toBe(foodUsed(spends, counts, openingDay, days[0], days[60]).used);
+      for (let i = 0; i + 6 < days.length; i++)
+        expect(foodUsed(spends, counts, openingDay, days[i], days[i + 6]).used, days[i]).toBeGreaterThanOrEqual(0);
+    });
 });
