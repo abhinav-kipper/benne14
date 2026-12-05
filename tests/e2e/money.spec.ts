@@ -18,7 +18,12 @@ const money = async (r: APIRequestContext) =>
 const change = (r: APIRequestContext, data: object, headers: Record<string, string> = H) =>
   r.post('/api/admin/money', { data, headers });
 const owner = async (page: Page) => {
-  await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), PIN);
+  await page.addInitScript((pin) => {
+    localStorage.setItem('benne14.ownerPin', pin);
+    // one phone for all these tests: the server lists only so many devices, and the owner-app
+    // tests beside these need room for the kiosk and kitchen they open
+    localStorage.setItem('benne14.device', 'moneyphone01');
+  }, PIN);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/admin');
   await page.getByTestId('tab-money').click();
