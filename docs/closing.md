@@ -18,7 +18,9 @@ them (migration `0027_closing`), like Money's items.
 - **Every order handed over**: done when no order placed that day is still waiting, on the tawa or
   ready (the same three as Today → Kitchen now).
 - **Today's costs added**: done when a purchase is in Money for that day, or the day is marked
-  "nothing bought". Its **Add** button opens Money's "What did you buy?" for the day.
+  "nothing bought". Its **Add** button opens Money's "What did you buy?" for the day; **Nothing
+  bought** beside it marks the night's day that way (Money's quiet day, no question asked) and the
+  line reads "Nothing bought today". A purchase added later that night shows instead.
 
 **Kitchen**: Gas off at the cylinder · Fridges on, doors shut · Food covered and put away · Rice and
 dal soaked for tomorrow · Tawa and counters cleaned.

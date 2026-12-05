@@ -37,17 +37,26 @@ export const Words = ({ l }: { l: NightLine }) => (
   </span>
 );
 
-// The app's own lines: ticked by what it sees; "Today's costs added" has a button to add them.
-export function AutoRow({ l, add, busy }: { l: NightLine; add?: () => void; busy?: boolean }) {
+// The app's own lines: ticked by what it sees. "Today's costs added" has a button to add them, and
+// one to mark the night's day "nothing bought" (Money's quiet day).
+export function AutoRow(p: { l: NightLine; add?: () => void; none?: () => void; busy?: boolean }) {
+  const l = p.l;
   return (
     <div className="ck-sw" data-testid={`closing-${l.id}`}>
       <div className={`ck-row auto ${l.done ? 'done' : ''}`} role="checkbox" aria-checked={l.done} aria-readonly>
         <Tick on={l.done} />
         <Words l={l} />
-        {add && !l.done && (
-          <button className="ck-go" onClick={add} disabled={busy} data-testid="closing-add-costs">
-            Add
-          </button>
+        {p.add && !l.done && (
+          <span className="ck-acts">
+            <button className="ck-go" onClick={p.add} disabled={p.busy} data-testid="closing-add-costs">
+              Add
+            </button>
+            {p.none && (
+              <button className="ck-go plain" onClick={p.none} disabled={p.busy} data-testid="closing-nothing-bought">
+                Nothing bought
+              </button>
+            )}
+          </span>
         )}
       </div>
     </div>

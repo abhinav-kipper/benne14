@@ -234,6 +234,21 @@ export function Closing(p: Ctx & { back: () => void }) {
     setMoneyBusy(false);
   };
 
+  // "Nothing bought": the night's day (not the phone's today) marked quiet in Money, then the list read again
+  const nothingBought = async () => {
+    if (!n) return;
+    setMoneyBusy(true);
+    try {
+      await admin.moneyChange(pin, { quiet: n.day });
+      setUnsaved(null);
+      refresh();
+    } catch (e) {
+      onAuthError(e);
+      setUnsaved(e instanceof ApiError && (e.status < 500 || e.status === 503) ? e.message : NO_NET);
+    }
+    setMoneyBusy(false);
+  };
+
   const lines = n?.lines ?? [];
   // only the lines on screen: for a deleted one the server says where to put it back
   const taken = (name: string) => lines.some((l) => l.name.toLowerCase() === name.toLowerCase());
@@ -266,7 +281,13 @@ export function Closing(p: Ctx & { back: () => void }) {
               {lines
                 .filter((l) => l.grp === 'auto')
                 .map((l) => (
-                  <AutoRow key={l.id} l={l} add={l.id === AUTO_COSTS ? addCosts : undefined} busy={moneyBusy} />
+                  <AutoRow
+                    key={l.id}
+                    l={l}
+                    add={l.id === AUTO_COSTS ? addCosts : undefined}
+                    none={l.id === AUTO_COSTS ? nothingBought : undefined}
+                    busy={moneyBusy}
+                  />
                 ))}
             </div>
             {GROUPS.map((g) => (

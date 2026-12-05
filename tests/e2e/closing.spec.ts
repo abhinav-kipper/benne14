@@ -205,6 +205,29 @@ test('a lifted line whose touch is taken away (a call comes in) goes back, and n
   expect(await kitchen(request)).toEqual(before);
 });
 
+test("Today's costs added: Nothing bought marks the night's day quiet in Money", async ({ page, request }) => {
+  await owner(page);
+  await open(page);
+  const costs = page.getByTestId('closing-auto-costs');
+  await expect(costs.getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
+  const before = Number(await page.getByTestId('closing-done').textContent());
+  await page.getByTestId('closing-nothing-bought').click();
+  await expect(costs.getByRole('checkbox')).toHaveAttribute('aria-checked', 'true');
+  await expect(costs).toContainText('Nothing bought today');
+  await expect(page.getByTestId('closing-done')).toHaveText(String(before + 1));
+  await expect(page.getByTestId('closing-nothing-bought')).toHaveCount(0);
+  await expect(page.getByTestId('closing-add-costs')).toHaveCount(0);
+  const day = (await view(request)).night.day;
+  expect((await view(request)).night.lines.find((l) => l.id === 'auto-costs')?.done).toBe(true);
+  // the mark is Money's own quiet day: taken back there, the line is open again (and clean for the tests after)
+  const off = await request.post('/api/admin/money', { data: { quiet: day, on: false }, headers: H });
+  expect(await off.json()).toEqual({ quiet: day, on: false });
+  expect((await view(request)).night.lines.find((l) => l.id === 'auto-costs')?.done).toBe(false);
+  await page.goto('/admin?open=closing');
+  await expect(costs).toContainText('Nothing added for today yet');
+  await expect(page.getByTestId('closing-nothing-bought')).toBeVisible();
+});
+
 test("Today's costs added turns done after a purchase; its Add opens the Money sheet", async ({ page, request }) => {
   await owner(page);
   await open(page);
