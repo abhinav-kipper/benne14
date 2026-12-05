@@ -103,6 +103,58 @@ test('an everyday amount stays on screen when a new name is typed beside it', as
   await removeFrom(request, keys);
 });
 
+test('an everyday row given a unit from the list shows its quantity box, and waits for it', async ({
+  page,
+  request,
+}) => {
+  const stamp = Date.now();
+  const keys = [1, 2, 3].map((b) => `veg-unit-${b}-${stamp}`);
+  for (const [i, key] of keys.entries())
+    expect((await change(request, trip(key, back(i + 1), [{ itemId: 'vegetables', amount: 170 }]))).ok()).toBe(true);
+  await owner(page);
+  await page.getByTestId('money-add').click();
+  const sheet = page.getByTestId('money-sheet');
+  await page.getByTestId('mn-usual-vegetables').fill('720');
+  await page.getByTestId('mn-arrange').click();
+  await page.getByTestId('mn-tile-vegetables').click();
+  await page.getByTestId('mn-new-unit-kg').click();
+  await page.getByTestId('mn-new-save').click();
+  await page.getByTestId('mn-arrange').click(); // "Done changing the list"
+  await expect(page.getByTestId('mn-row-0-qty')).toBeVisible();
+  await expect(page.getByTestId('mn-row-0-qty')).toBeFocused();
+  await expect(page.getByTestId('mn-save')).toBeDisabled();
+  await page.keyboard.type('3');
+  await expect(page.getByTestId('mn-save')).toBeEnabled();
+  await page.getByTestId('mn-save').click();
+  await expect(sheet).toHaveCount(0);
+  const d = await money(request);
+  const saved = d.trips.find(
+    (t: { day: string; key: string; lines: { itemId: string }[] }) =>
+      t.day === today() && !keys.includes(t.key) && t.lines.some((l) => l.itemId === 'vegetables'),
+  );
+  expect(saved.lines).toEqual([expect.objectContaining({ itemId: 'vegetables', qty: 3, unit: 'kg', amount: 720 })]);
+  await removeFrom(request, [...keys, saved.key]);
+  const veg = { id: 'vegetables', name: 'Vegetables & leaves', kind: 'food', unit: null };
+  expect((await change(request, { item: veg })).ok()).toBe(true);
+});
+
+test('a row taken out does not pull the cursor back when the slip shows again', async ({ page, request }) => {
+  const stamp = Date.now();
+  const keys = [1, 2, 3].map((b) => `veg-cursor-${b}-${stamp}`);
+  for (const [i, key] of keys.entries())
+    expect((await change(request, trip(key, back(i + 1), [{ itemId: 'vegetables', amount: 170 }]))).ok()).toBe(true);
+  await owner(page);
+  await page.getByTestId('money-add').click();
+  await page.getByTestId('mn-tile-potatoes').click(); // its rupee box takes the cursor
+  await page.getByTestId('mn-row-0-x').click();
+  await page.getByTestId('mn-usual-vegetables').fill('720');
+  await page.getByTestId('mn-find').click();
+  await page.keyboard.type('Curry leaves'); // the slip appears on the first letter
+  await expect(page.getByTestId('mn-find')).toHaveValue('Curry leaves');
+  await expect(page.getByTestId('mn-row-0-amount')).toHaveValue('720');
+  await removeFrom(request, keys);
+});
+
 test('an item given a unit from the slip waits for its quantity: none is made up', async ({ page, request }) => {
   await owner(page);
   await page.getByTestId('money-add').click();

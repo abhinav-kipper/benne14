@@ -59,8 +59,8 @@ export function similarTo(name: string, items: SpendItem[]): SpendItem[] {
 }
 
 // A quantity moved to the other size of its unit (kg and g, litre and ml), rounded to whole grams
-// or millilitres so 1.005 kg is 1005 g, not 1004.9999.
-export function swapQty(qty: number | null, to: Unit): number {
-  const q = qty ?? 0;
-  return to === 'g' || to === 'ml' ? Math.round(q * 1000) : Math.round(q) / 1000;
+// or millilitres so 1.005 kg is 1005 g, not 1004.9999. Nothing typed stays nothing.
+export function swapQty(qty: number | null, to: Unit): number | null {
+  if (!qty) return null;
+  return to === 'g' || to === 'ml' ? Math.round(qty * 1000) : Math.round(qty) / 1000;
 }

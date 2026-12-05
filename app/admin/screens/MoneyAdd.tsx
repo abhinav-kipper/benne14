@@ -90,9 +90,9 @@ export function MoneyAdd(
   const usual = p.usual.flatMap((u) => tiles.filter((t) => t.id === u.tile.id));
   const usualIds = new Set(usual.map((t) => t.id));
   const q = find.trim();
-  // the opening layout holds while all there is are amounts typed into the everyday rows (and no
-  // name is typed, which hides them: then they are on the slip, as all that Save saves is shown)
-  const slip = rows.length > 0 && (!!ed || !!q || !rows.every((r) => usualIds.has(r.tile.id) && r.fresh));
+  // the opening layout holds while all there is are amounts typed into the everyday rows (no name typed, which
+  // hides them; no unit, whose quantity box is on the slip): all that Save saves is on screen
+  const slip = rows.length > 0 && (!!ed || !!q || !rows.every((r) => usualIds.has(r.tile.id) && r.fresh && !r.unit));
   const isNew = !!q && ![...tiles, ...hidden].some((t) => same(t.name, q)) && !rows.some((r) => same(r.tile.name, q));
   const pending: Row | null = isNew && newAmount > 0 ? { ...rowFor(newTile(q)), amount: newAmount } : null;
   const all = billOf(rows, pending);
@@ -311,9 +311,10 @@ export function MoneyAdd(
                     pending={pending}
                     confirm={confirm}
                     set={(i, r) => setRows(rows.map((x, n) => (n === i ? r : x)))}
-                    remove={(i) => setRows(rows.filter((_, n) => n !== i))}
+                    remove={(i) => (setFocus(null), setRows(rows.filter((_, n) => n !== i)))}
                     rename={change}
                     focus={focus}
+                    focused={() => setFocus(null)}
                   />
                 )}
                 {rows.length < MAX_LINES && (

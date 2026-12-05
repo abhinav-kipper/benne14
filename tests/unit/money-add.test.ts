@@ -77,6 +77,10 @@ describe('swapQty', () => {
     expect(swapQty(1005, 'kg')).toBe(1.005);
     expect(swapQty(290, 'litre')).toBe(0.29);
     expect(swapQty(2.6, 'kg')).toBe(0.003);
-    expect(swapQty(null, 'g')).toBe(0);
+  });
+  it('leaves an empty quantity empty: only the unit changes', () => {
+    expect(swapQty(null, 'g')).toBeNull();
+    expect(swapQty(null, 'kg')).toBeNull();
+    expect(swapQty(0, 'ml')).toBeNull();
   });
 });

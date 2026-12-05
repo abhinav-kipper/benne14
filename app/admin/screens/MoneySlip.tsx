@@ -33,17 +33,17 @@ export function MoneySlip(p: {
   remove: (i: number) => void;
   rename: (t: Tile) => void; // the name tapped: change the item itself
   focus: { i: number; n: number; qty?: boolean } | null; // the row whose rupee (or quantity) box takes the cursor
+  focused: () => void; // that cursor has been placed
 }) {
   const box = useRef<HTMLDivElement>(null);
   const bill = billOf(p.rows, p.pending); // what Save saves: the new name only when there is room
   const pending = bill.length > p.rows.length ? p.pending : null;
+  const { focus: f, focused } = p;
   useEffect(() => {
-    const f = p.focus;
-    if (f)
-      box.current
-        ?.querySelector<HTMLInputElement>(`[data-testid="mn-row-${f.i}-${f.qty ? 'qty' : 'amount'}"]`)
-        ?.focus();
-  }, [p.focus]);
+    if (!f) return;
+    box.current?.querySelector<HTMLInputElement>(`[data-testid="mn-row-${f.i}-${f.qty ? 'qty' : 'amount'}"]`)?.focus();
+    focused(); // applied once: a later slip (rows removed, others typed) never takes the cursor back
+  }, [f, focused]);
   return (
     <div className="mn-tripslip mn-slip" ref={box} data-testid="mn-slip">
       {p.rows.map((r, i) => {
@@ -131,8 +131,8 @@ function Qty({ r, set, id }: { r: Row; set: (x: Partial<Row>) => void; id: strin
   const units = unitsFor(r.tile.unit).includes(unit) ? unitsFor(r.tile.unit) : [unit];
   const other = units[(units.indexOf(unit) + 1) % units.length];
   const swap = () => {
-    const q = swapQty(r.qty, other);
-    set({ unit: other, qty: qtyOk(String(q)) ? q : other === 'g' || other === 'ml' ? 500 : 1 });
+    const q = swapQty(r.qty, other); // nothing typed: only the unit changes
+    set({ unit: other, qty: q === null || qtyOk(String(q)) ? q : other === 'g' || other === 'ml' ? 500 : 1 });
   };
   return (
     <span className="mn-box q">
