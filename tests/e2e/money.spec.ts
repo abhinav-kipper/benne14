@@ -209,7 +209,10 @@ test('a bill is repeated with its rows grey until looked at, and grey rows are a
   await page.getByTestId('mn-grey-check').click(); // back to the slip, nothing saved
   await expect(page.getByTestId('mn-grey-ask')).toHaveCount(0);
   await expect(page.getByTestId('mn-row-3')).toContainText('Cups');
-  // tapping a row makes it black
+  // a finger landing to scroll the slip leaves a row grey; a tap makes it black
+  await page.getByTestId('mn-row-2').dispatchEvent('pointerdown');
+  await page.getByTestId('mn-row-2').dispatchEvent('touchstart');
+  await expect(page.getByTestId('mn-row-2')).toHaveClass(/mn-was/);
   await page.getByTestId('mn-row-0').locator('small').click();
   await expect(page.getByTestId('mn-row-0')).not.toHaveClass(/mn-was/);
   await page.getByTestId('mn-save').click();
