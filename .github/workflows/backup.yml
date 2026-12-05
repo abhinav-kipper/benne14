@@ -23,7 +23,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Copy, lock, save and test
         env:
-          BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL }}
+          # Supabase → Connect → Session pooler (GitHub cannot reach "Direct connection"). Not secret:
+          # the project's name is already in /api/health. Only the password is.
+          PGHOST: aws-0-ap-northeast-1.pooler.supabase.com
+          PGPORT: '5432'
+          PGUSER: postgres.gatjcbgwullakqnrdxsp
+          PGDATABASE: postgres
+          PGPASSWORD: ${{ secrets.BACKUP_DB_PASSWORD }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
           GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
           BACKUP_REPO: ${{ github.repository_owner }}/benne14-backups

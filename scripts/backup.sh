@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # The nightly copy of the shop's database (docs/backups.md). Run by .github/workflows/backup.yml.
-# Needs: BACKUP_DB_URL (Supabase's "Session pooler" connection string), BACKUP_PASSPHRASE,
+# Needs: PGHOST, PGPORT, PGUSER, PGDATABASE (Supabase's "Session pooler", not secret) and PGPASSWORD
+# (the database password, as typed: no encoding needed), BACKUP_PASSPHRASE,
 # GH_TOKEN (may write releases in BACKUP_REPO) and BACKUP_REPO (owner/name, private).
 # This repository is public and so are its job logs: nothing here prints a row, a count, a secret or
-# a database tool's own error (psql quotes pieces of a mistyped connection string, password included).
+# a database tool's own error.
 set -euo pipefail
-: "${BACKUP_DB_URL:?not set}" "${BACKUP_PASSPHRASE:?not set}" "${GH_TOKEN:?not set}" "${BACKUP_REPO:?not set}"
+: "${PGHOST:?not set}" "${PGUSER:?not set}" "${PGPASSWORD:?not set}" "${BACKUP_PASSPHRASE:?not set}" "${GH_TOKEN:?not set}" "${BACKUP_REPO:?not set}"
 KEEP_DAYS="${KEEP_DAYS:-90}"
 PG=postgres:17 # pg_dump must be at least as new as the server
 DAY="$(TZ=Asia/Kolkata date +%F)"
@@ -23,13 +24,14 @@ finish() {
   docker rm -f benne-restore >/dev/null 2>&1 || true
 }
 trap finish EXIT
-export PGURL="$BACKUP_DB_URL"
-CANNOT="could not reach the database: check BACKUP_DB_URL (the Session pooler string; special characters in the password must be percent-encoded)"
+export PGHOST PGUSER PGPASSWORD PGPORT="${PGPORT:-5432}" PGDATABASE="${PGDATABASE:-postgres}" PGSSLMODE=require
+DB=(-e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGDATABASE -e PGSSLMODE)
+CANNOT="could not reach the database: check the secret BACKUP_DB_PASSWORD, and the pooler host and user in .github/workflows/backup.yml"
 
 # one number from the live database / from the restored copy; anything else stops the job
 live() {
   local n
-  n="$(docker run --rm -e PGURL "$PG" sh -c 'psql "$PGURL" -At -v ON_ERROR_STOP=1 -c "$1"' sh "$1" 2>/dev/null)" || { echo "$CANNOT"; exit 1; }
+  n="$(docker run --rm "${DB[@]}" "$PG" psql -At -v ON_ERROR_STOP=1 -c "$1" 2>/dev/null)" || { echo "$CANNOT"; exit 1; }
   [[ "$n" =~ ^[0-9]+$ ]] || { echo "the live database gave no count"; exit 1; }
   echo "$n"
 }
@@ -49,7 +51,7 @@ STARTED="$(date -u +%FT%TZ)"
 
 echo "1/4 copying the database"
 docker pull -q "$PG" >/dev/null
-docker run --rm -e PGURL "$PG" sh -c 'pg_dump "$PGURL" --schema=public --no-owner --no-privileges' >"$WORK/db.sql" 2>/dev/null || { echo "$CANNOT"; exit 1; }
+docker run --rm "${DB[@]}" "$PG" pg_dump --schema=public --no-owner --no-privileges >"$WORK/db.sql" 2>/dev/null || { echo "$CANNOT"; exit 1; }
 test "$(wc -c <"$WORK/db.sql")" -gt 10000 || { echo "the copy is empty"; exit 1; }
 
 echo "2/4 locking it with the passphrase"

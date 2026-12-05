@@ -23,7 +23,7 @@ When a night fails, GitHub emails whoever last changed the job's schedule, if th
 
 | Secret | What it is |
 | --- | --- |
-| `BACKUP_DB_URL` | Supabase → Connect → **Session pooler** connection string, with the database password in place of `[YOUR-PASSWORD]`. Not "Direct connection": GitHub cannot reach it. A password with anything but letters and digits must be percent-encoded (`@` is `%40`, `/` is `%2F`, `%` is `%25`); simplest is to reset it to letters and digits only. |
+| `BACKUP_DB_PASSWORD` | The database password (Supabase → Project Settings → Database → Reset password), exactly as typed. The app itself does not use it. The pooler's host and user are written in the workflow file: if the Supabase project ever changes, copy them from Supabase → Connect → Session pooler. |
 | `BACKUP_PASSPHRASE` | The owner's passphrase. Kept on paper by the owner. Without it no copy can be opened, by anyone. |
 | `BACKUP_REPO_TOKEN` | A fine-grained GitHub token for `benne14-backups` only, Contents: read and write. It expires: renew it before the date GitHub shows, or the nightly job starts failing. |
 
