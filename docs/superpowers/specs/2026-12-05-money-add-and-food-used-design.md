@@ -122,13 +122,17 @@ Pure functions in `lib/money.ts`, whole rupees, integer maths, unit-tested. `sum
 
 `estimate(d)` is the rupees of every lot not yet used at the end of day `d`.
 
-**A count** is `{ day, amount }` entered by the owner: the store's food at the end of that day. After the latest count on or before `d`, the lots that existed at the count day are scaled so they add up to the count (each lot's remainder × count ÷ estimate at the count day, largest-remainder rounding); if the estimate there was 0, the count is one lot used over 30 days. Lots bought after the count day are unaffected.
+**A count** is `{ day, amount }` entered by the owner: the store's food at the end of that day. It may not be more than the stock at the count before it (or 0) plus the stock bought since, on the days as moved to opening day: the sheet says "That is more than everything bought since the last count. Check the figure."
 
-`stock(d)` is the count if there is one for `d`, else the estimate with the latest earlier count applied.
+A count corrects the time before it as well as after, so that food used is never negative in any period, short or long. Counts are applied oldest first. For a count `C` on day `c`, with `a` the day of the count before it (or the beginning):
 
-After a count, each scaled remainder is used evenly over what is left of its lot's span. A lot whose span had already ended gets none of the count; if every lot had ended, the count is one lot used over 30 days from the day after. A second count is scaled against the estimate as already adjusted by the first.
+- The lots that exist at `c` are those bought by `c`. For each, `v` is what it was worth at the end of day `a` (its full amount if bought after `a`), and `r` what the app has it at on `c`. `E` and `V` are the sums of `r` and `v`.
+- If `C` is at most `E`, each lot is left with `r × C ÷ E`.
+- If `C` is more than `E`, each lot is left with `r + (v − r) × (C − E) ÷ (V − E)`: the extra goes back to lots in proportion to what the app thought had been used, so a lot the app had finished can have some left.
+- Shares are whole rupees that add up exactly to `C` (largest remainder).
+- Between `a` (or the day it was bought, if later) and `c`, each lot now goes down evenly from `v` to its new figure. After `c` it goes down evenly to 0 over what is left of its span, or over its whole span again if that had ended.
 
-A count may not be more than the stock at the count before it (or 0) plus the stock purchases since: the sheet says "That is more than everything bought since the last count. Check the figure." So food used is never negative.
+Lots bought after `c` are unaffected. A later count is applied to the figures as the earlier ones left them.
 
 With no orders at all there is no opening day and nothing is moved. Food and gas with no quantity bought before opening day is also counted on opening day.
 
