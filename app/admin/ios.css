@@ -2459,15 +2459,6 @@
   border-top: 0;
   font-weight: 600;
 }
-.adm .sheet.i-sheet .mn-more {
-  border: 0;
-  background: var(--i-card);
-  border-radius: 14px;
-  min-height: 50px;
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--i-tint);
-}
 .adm .sheet.i-sheet .mn-foot {
   background: #fffdf9;
   border-top: 0.5px solid var(--i-sep);

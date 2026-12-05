@@ -49,7 +49,7 @@ export function MoneyAdd(
   const [tiles, setTiles] = useState(p.tiles);
   const [hidden, setHidden] = useState(p.hidden);
   const [rows, setRowsNow] = useState<Row[]>(() => rowsOf(ed, p.tiles));
-  const [focus, setFocus] = useState<{ i: number; n: number } | null>(null);
+  const [focus, setFocus] = useState<{ i: number; n: number; qty?: boolean } | null>(null);
   // who paid how: from the purchase corrected, or chosen by hand; until then worked out below
   const [chosen, setChosen] = useState<{ paid: PaidWith; buyer: string | null } | null>(
     ed ? { paid: ed.paidWith, buyer: ed.buyer } : null,
@@ -89,9 +89,10 @@ export function MoneyAdd(
   const onSlip = new Set(rows.map((r) => r.tile.id));
   const usual = p.usual.flatMap((u) => tiles.filter((t) => t.id === u.tile.id));
   const usualIds = new Set(usual.map((t) => t.id));
-  // the opening layout holds while all there is are amounts typed into the everyday rows
-  const slip = rows.length > 0 && (!!ed || !rows.every((r) => usualIds.has(r.tile.id) && r.fresh));
   const q = find.trim();
+  // the opening layout holds while all there is are amounts typed into the everyday rows (and no
+  // name is typed, which hides them: then they are on the slip, as all that Save saves is shown)
+  const slip = rows.length > 0 && (!!ed || !!q || !rows.every((r) => usualIds.has(r.tile.id) && r.fresh));
   const isNew = !!q && ![...tiles, ...hidden].some((t) => same(t.name, q)) && !rows.some((r) => same(r.tile.name, q));
   const pending: Row | null = isNew && newAmount > 0 ? { ...rowFor(newTile(q)), amount: newAmount } : null;
   const all = billOf(rows, pending);
@@ -232,19 +233,17 @@ export function MoneyAdd(
     const units = unitsFor(r.item.unit);
     const t: Tile = { ...(tiles.find((x) => x.id === r.item.id) ?? asTile(r.item)), ...r.item };
     setTiles((cur) => (cur.some((x) => x.id === t.id) ? cur.map((x) => (x.id === t.id ? t : x)) : [...cur, t]));
-    // the rows of that item follow: a unit it no longer has becomes its first one
-    const fit = (row: Row): Row =>
-      row.unit && units.includes(row.unit)
-        ? { ...row, tile: t }
-        : { ...row, tile: t, unit: units[0] ?? null, qty: units.length ? 1 : null };
+    // the rows of that item follow: a unit it no longer has becomes its first one, quantity to type
+    const keep = (row: Row) => !!row.unit && units.includes(row.unit);
+    const off = (row: Row) => units.length > 0 && !keep(row);
+    const fit = (row: Row): Row => ({ ...row, tile: t, ...(keep(row) ? {} : { unit: units[0] ?? null, qty: null }) });
     // a new name still in the box (not yet on the slip) goes on it now, with its amount
     const fresh = fit({ tile: t, qty: null, unit: null, amount: newAmount, fresh: true });
-    setRowsNow((cur) =>
-      cur.some((row) => row.tile.id === was) || !draft.from
-        ? cur.map((row) => (row.tile.id === was ? fit(row) : row))
-        : [...cur, fresh],
-    );
-    if (draft.from && !rows.some((row) => row.tile.id === was)) {
+    const there = rows.some((row) => row.tile.id === was) || !draft.from;
+    setRowsNow((cur) => (there ? cur.map((row) => (row.tile.id === was ? fit(row) : row)) : [...cur, fresh]));
+    const at = there ? rows.findIndex((row) => row.tile.id === was && off(row)) : units.length ? rows.length : -1;
+    if (at >= 0) setFocus({ i: at, n: Date.now(), qty: true });
+    if (!there) {
       setFind('');
       setNewAmount(0);
     }

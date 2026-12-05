@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '@/lib/orders';
 import { allItems, DEFAULT_ITEMS, tilesFor, type Spend, type SpendItem } from '@/lib/money';
-import { repeatOf, similarTo, usualOf } from '@/lib/money-add';
+import { repeatOf, similarTo, swapQty, usualOf } from '@/lib/money-add';
 
 const TODAY = '2026-12-05';
 const mk = (itemId: string, back: number, o: Partial<Spend> = {}): Spend => ({
@@ -66,5 +66,17 @@ describe('similarTo', () => {
   });
   it('does not offer items taken off the list', () => {
     expect(similarTo('Besann', [{ ...items[0], name: 'Besan', hidden: true }])).toEqual([]);
+  });
+});
+
+describe('swapQty', () => {
+  it('moves between kg and g, litre and ml in whole grams or millilitres', () => {
+    expect(swapQty(1.005, 'g')).toBe(1005);
+    expect(swapQty(0.29, 'g')).toBe(290);
+    expect(swapQty(0.29, 'ml')).toBe(290);
+    expect(swapQty(1005, 'kg')).toBe(1.005);
+    expect(swapQty(290, 'litre')).toBe(0.29);
+    expect(swapQty(2.6, 'kg')).toBe(0.003);
+    expect(swapQty(null, 'g')).toBe(0);
   });
 });

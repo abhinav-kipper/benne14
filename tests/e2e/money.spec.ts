@@ -82,6 +82,55 @@ test('a nightly amount takes three actions: open, type the rupees, save', async 
   await removeFrom(request, [...keys, t.key]);
 });
 
+test('an everyday amount stays on screen when a new name is typed beside it', async ({ page, request }) => {
+  const stamp = Date.now();
+  const keys = [1, 2, 3].map((b) => `veg-show-${b}-${stamp}`);
+  for (const [i, key] of keys.entries())
+    expect((await change(request, trip(key, back(i + 1), [{ itemId: 'vegetables', amount: 170 }]))).ok()).toBe(true);
+  await owner(page);
+  await page.getByTestId('money-add').click();
+  await page.getByTestId('mn-usual-vegetables').fill('720');
+  await expect(page.getByTestId('mn-slip')).toHaveCount(0); // the opening layout, just the everyday row
+  await page.getByTestId('mn-find').fill('Curry leaves');
+  await page.getByTestId('mn-new').fill('60');
+  // the everyday rows are hidden while a name is typed, so what Save saves is on the slip
+  await expect(page.getByTestId('mn-slip')).toBeVisible();
+  await expect(page.getByTestId('mn-row-0')).toContainText('Vegetables & leaves');
+  await expect(page.getByTestId('mn-row-0-amount')).toHaveValue('720');
+  await expect(page.getByTestId('mn-row-new')).toContainText('New: Curry leaves');
+  await expect(page.getByTestId('mn-trip-total')).toHaveText('₹780');
+  await expect(page.getByTestId('mn-save')).toHaveText('Save bill · ₹780');
+  await removeFrom(request, keys);
+});
+
+test('an item given a unit from the slip waits for its quantity: none is made up', async ({ page, request }) => {
+  await owner(page);
+  await page.getByTestId('money-add').click();
+  const sheet = page.getByTestId('money-sheet');
+  await page.getByTestId('mn-tile-cleaning').click();
+  await page.getByTestId('mn-row-0-amount').fill('400');
+  await expect(page.getByTestId('mn-save')).toBeEnabled();
+  await page.getByTestId('mn-row-0').getByRole('button', { name: 'Cleaning supplies', exact: true }).click();
+  await page.getByTestId('mn-new-unit-packet').click();
+  await page.getByTestId('mn-new-save').click();
+  await expect(page.getByTestId('mn-row-0-qty')).toHaveValue('');
+  await expect(page.getByTestId('mn-row-0-qty')).toBeFocused();
+  await expect(page.getByTestId('mn-save')).toBeDisabled();
+  await page.keyboard.type('5');
+  await expect(page.getByTestId('mn-save')).toBeEnabled();
+  await page.getByTestId('mn-save').click();
+  await expect(sheet).toHaveCount(0);
+  const d = await money(request);
+  const saved = d.trips.find(
+    (t: { day: string; lines: { itemId: string }[] }) =>
+      t.day === today() && t.lines.some((l) => l.itemId === 'cleaning'),
+  );
+  expect(saved.lines).toEqual([expect.objectContaining({ itemId: 'cleaning', qty: 5, unit: 'packet', amount: 400 })]);
+  await removeFrom(request, [saved.key]);
+  const back0 = { id: 'cleaning', name: 'Cleaning supplies', kind: 'cleaning', unit: null };
+  expect((await change(request, { item: back0 })).ok()).toBe(true);
+});
+
 test('a five-line bill on a day picked from the calendar is one purchase and comes off what was kept', async ({
   page,
   request,
@@ -361,6 +410,10 @@ test("a new name typed under the slip is on the slip, and its total is the butto
   await page.getByTestId('mn-new-save').click();
   await expect(page.getByTestId('mn-row-1')).toContainText('Tamarind');
   await expect(page.getByTestId('mn-row-1-amount')).toHaveValue('90');
+  // no quantity is made up for it: the box is empty, holds the cursor, and Save waits for it
+  await expect(page.getByTestId('mn-row-1-qty')).toHaveValue('');
+  await expect(page.getByTestId('mn-row-1-qty')).toBeFocused();
+  await expect(page.getByTestId('mn-save')).toBeDisabled();
   await page.getByTestId('mn-row-1-qty').fill('2');
   await expect(page.getByTestId('mn-row-1').getByTestId('mn-per')).toContainText('₹45 a kg');
   await expect(page.getByTestId('mn-trip-total')).toHaveText('₹390');
@@ -630,7 +683,7 @@ test('items on the list can be renamed, taken off and put back; past purchases k
   await page.getByTestId('mn-new-unit-packet').click();
   await page.getByTestId('mn-new-save').click();
   await expect(page.getByTestId('mn-row-0')).toContainText('Cups');
-  await expect(page.getByTestId('mn-row-0-qty')).toHaveValue('1');
+  await expect(page.getByTestId('mn-row-0-qty')).toHaveValue('');
   expect((await money(request)).tiles.find((t: { id: string }) => t.id === 'cups').unit).toBe('packet');
   expect((await change(request, { item: { id: 'cups', name: 'Cups', kind: 'packaging', unit: 'piece' } })).ok()).toBe(
     true,

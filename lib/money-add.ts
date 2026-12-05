@@ -1,4 +1,4 @@
-import type { Spend, SpendItem, Tile, Trip } from './money';
+import type { Spend, SpendItem, Tile, Trip, Unit } from './money';
 import { tripsOf } from './money';
 
 // What the "What did you buy?" sheet offers before anything is typed: the everyday rows, the bill to
@@ -56,4 +56,11 @@ export function similarTo(name: string, items: SpendItem[]): SpendItem[] {
     const m = squash(i.name);
     return m === n || m.startsWith(n) || n.startsWith(m);
   });
+}
+
+// A quantity moved to the other size of its unit (kg and g, litre and ml), rounded to whole grams
+// or millilitres so 1.005 kg is 1005 g, not 1004.9999.
+export function swapQty(qty: number | null, to: Unit): number {
+  const q = qty ?? 0;
+  return to === 'g' || to === 'ml' ? Math.round(q * 1000) : Math.round(q) / 1000;
 }

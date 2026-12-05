@@ -3,7 +3,8 @@
 // unit, what it cost, and the total at the foot. A row that came with last time's figures is grey
 // until it is touched.
 import { useEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
-import { PAID_NAME, unitsFor, type PaidWith, type Tile, type Unit } from '@/lib/money';
+import { PAID_NAME, unitsFor, type PaidWith, type Tile } from '@/lib/money';
+import { swapQty } from '@/lib/money-add';
 import { billOf, NEW, PaidBy, Per, qtyOk, UNIT_SHORT, type Row } from './MoneyAddParts';
 import { inr } from './shared';
 
@@ -31,13 +32,17 @@ export function MoneySlip(p: {
   confirm: (i: number) => void; // a grey row tapped: it has been looked at
   remove: (i: number) => void;
   rename: (t: Tile) => void; // the name tapped: change the item itself
-  focus: { i: number; n: number } | null; // the row whose rupee box takes the cursor
+  focus: { i: number; n: number; qty?: boolean } | null; // the row whose rupee (or quantity) box takes the cursor
 }) {
   const box = useRef<HTMLDivElement>(null);
   const bill = billOf(p.rows, p.pending); // what Save saves: the new name only when there is room
   const pending = bill.length > p.rows.length ? p.pending : null;
   useEffect(() => {
-    if (p.focus) box.current?.querySelector<HTMLInputElement>(`[data-testid="mn-row-${p.focus.i}-amount"]`)?.focus();
+    const f = p.focus;
+    if (f)
+      box.current
+        ?.querySelector<HTMLInputElement>(`[data-testid="mn-row-${f.i}-${f.qty ? 'qty' : 'amount'}"]`)
+        ?.focus();
   }, [p.focus]);
   return (
     <div className="mn-tripslip mn-slip" ref={box} data-testid="mn-slip">
@@ -126,9 +131,8 @@ function Qty({ r, set, id }: { r: Row; set: (x: Partial<Row>) => void; id: strin
   const units = unitsFor(r.tile.unit).includes(unit) ? unitsFor(r.tile.unit) : [unit];
   const other = units[(units.indexOf(unit) + 1) % units.length];
   const swap = () => {
-    const small = (u: Unit) => u === 'g' || u === 'ml';
-    const q = small(other) ? (r.qty ?? 0) * 1000 : (r.qty ?? 0) / 1000;
-    set({ unit: other, qty: qtyOk(String(q)) ? q : small(other) ? 500 : 1 });
+    const q = swapQty(r.qty, other);
+    set({ unit: other, qty: qtyOk(String(q)) ? q : other === 'g' || other === 'ml' ? 500 : 1 });
   };
   return (
     <span className="mn-box q">
