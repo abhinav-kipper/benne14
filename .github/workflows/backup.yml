@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Copy, lock, save and test
         env:
           # Supabase → Connect → Session pooler (GitHub cannot reach "Direct connection"). Not secret:
