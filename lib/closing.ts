@@ -2,7 +2,7 @@
 // night, ticked off on the family's phones, two lines the app ticks by itself, and the two
 // notifications around closing time. Pure, so the server, the page and the tests share it.
 // tests/unit/closing.test.ts.
-import { addDays, istDay } from './orders';
+import { addDays, istDay, istHour } from './orders';
 import { closeOn } from './shop';
 
 export const GROUPS = ['kitchen', 'shop'] as const;
@@ -163,6 +163,12 @@ export function counted(n: Night): Night {
   };
 }
 
+// The Closing row on Today: "Not started", "7 of 12", "Done 10:52 pm" (or just "Done").
+export function closingWords(n: Night): string {
+  if (n.total > 0 && n.done === n.total) return n.finishedAt ? `Done ${clock(n.finishedAt)}` : 'Done';
+  return n.lines.some((l) => l.grp !== 'auto' && l.done) ? `${n.done} of ${n.total}` : 'Not started';
+}
+
 // What the owner app is given (GET /api/admin/closing, and the answer to every change).
 export interface ClosingView {
   ready: boolean; // false until database update 0027_closing is run
@@ -172,13 +178,20 @@ export interface ClosingView {
 }
 
 // The night a moment belongs to: the IST day, except in the small hours, which still belong to the
-// night before until two hours after its closing time (a Saturday closes at 11 pm: until 1 am).
-export const LATE_HOURS = 2;
+// night before until 6 am (a tick at 00:10 on a Tuesday is Monday night's). The route and the page
+// both go by this, so a page left open past midnight keeps showing the same night until 6 am.
+export const MORNING_HOUR = 6;
 export function nightOf(nowMs: number): string {
   const today = istDay(new Date(nowMs));
-  const before = addDays(today, -1);
-  return nowMs < closingMs(before) + LATE_HOURS * 3600_000 ? before : today;
+  return istHour(new Date(nowMs).toISOString()) < MORNING_HOUR ? addDays(today, -1) : today;
 }
+// How long after closing a notification may still go (closingPush), and the whole window it may go
+// in: from BEFORE_MIN before closing to LATE_HOURS after. Outside it the watch reads nothing.
+export const LATE_HOURS = 2;
+export const inSendWindow = (nowMs: number, day = nightOf(nowMs)) => {
+  const close = closingMs(day);
+  return nowMs >= close - BEFORE_MIN * 60_000 && nowMs < close + LATE_HOURS * 3600_000;
+};
 // The moment a day's closing time comes, in ms.
 export const closingMs = (day: string) => Date.parse(`${day}T${String(closeOn(day)).padStart(2, '0')}:00:00+05:30`);
 
@@ -200,8 +213,8 @@ export interface Push {
 // Each kind goes once a night: `sent` is what the database says has gone.
 export function closingPush(nowMs: number, n: Night, sent: SentKind[], hadOrders: boolean): Push | null {
   if (!hadOrders || n.done === n.total) return null;
+  if (!inSendWindow(nowMs, n.day)) return null;
   const close = closingMs(n.day);
-  if (nowMs < close - BEFORE_MIN * 60_000 || nowMs >= close + LATE_HOURS * 3600_000) return null;
   if (nowMs >= close + LATE_MIN * 60_000) {
     if (sent.includes('late')) return null;
     const left = n.lines.filter((l) => !l.done);

@@ -258,8 +258,8 @@ export type MoneyChange =
 export type { SpendItem };
 // Today → Closing (app/api/admin/closing)
 export type ClosingChange =
-  | { tick: string; by: string }
-  | { untick: string }
+  | { tick: string; by: string; day?: string }
+  | { untick: string; day?: string }
   | { line: { id?: string; name: string; grp: Group } }
   | { hide: string; on?: boolean }
   | { order: { grp: Group; ids: string[] }[] };

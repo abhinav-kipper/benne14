@@ -103,7 +103,7 @@ export interface Store {
   stockCounts(): Promise<StockCount[]>; // oldest first
   saveStockCount(c: StockCount): Promise<void>; // creates or replaces by day
   removeStockCount(day: string): Promise<void>; // nothing there is not an error
-  firstOrderDay(): Promise<string | null>;
+  firstOrderDay(): Promise<string | null>; // IST day of the earliest order that counts() (lib/orders.ts)
   // The closing checklist (lib/closing.ts, migration 0027). Before it is run the lists are empty, the
   // writes refuse (503) and markClosingSent answers false, so no notification goes.
   listClosingLines(): Promise<ClosingLine[]>; // the owner's own lines, and changes to the usual ones (same id)
@@ -112,7 +112,7 @@ export interface Store {
   tickClosing(day: string, t: Tick): Promise<void>; // a line already ticked keeps its first tick
   untickClosing(day: string, lineId: string): Promise<void>; // nothing there is not an error
   closingSent(day: string): Promise<SentKind[]>; // which of the night's notifications went out
-  markClosingSent(day: string, kind: SentKind): Promise<boolean>; // true only for the first to mark it // IST day of the earliest order that counts() (lib/orders.ts)
+  markClosingSent(day: string, kind: SentKind): Promise<boolean>; // true only for the first to mark it
   // Watching the system (migration 0012). Before it is run these do nothing and list nothing:
   // a screen saying "I'm here" must never be what breaks the screen.
   beat(d: { id: string; kind: DeviceKind; screen: string | null; build: string | null }): Promise<void>;

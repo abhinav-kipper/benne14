@@ -173,4 +173,18 @@ describe('the closing checklist’s notifications', () => {
     expect(await closingWatch(s)).toBe(0);
     expect(await s.closingSent('2026-12-07')).toEqual([]);
   });
+
+  it('reads nothing from the database outside the send window', async () => {
+    vi.useFakeTimers();
+    // every store call throws: outside the window none may be made
+    const none = new Proxy({} as MemoryStore, {
+      get: (_, k) => (k === 'then' ? undefined : () => Promise.reject(new Error(`read ${String(k)}`))),
+    });
+    for (const t of ['2026-12-07T13:00:00', '2026-12-07T21:44:00', '2026-12-08T00:00:00', '2026-12-08T05:00:00']) {
+      vi.setSystemTime(new Date(`${t}+05:30`));
+      expect(await closingWatch(none)).toBe(0);
+    }
+    vi.setSystemTime(new Date('2026-12-07T21:45:00+05:30')); // inside: it does read
+    await expect(closingWatch(none)).rejects.toThrow(/read/);
+  });
 });

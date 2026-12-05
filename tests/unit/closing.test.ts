@@ -8,6 +8,9 @@ import {
   cleanOrder,
   clock,
   closingPush,
+  closingWords,
+  counted,
+  inSendWindow,
   DEFAULT_LINES,
   listOf,
   night,
@@ -15,6 +18,7 @@ import {
   type Facts,
   type Line,
 } from '@/lib/closing';
+import { orderAfter } from '@/app/admin/screens/closingLift';
 import { closeOn } from '@/lib/shop';
 
 const FRI = '2026-12-04';
@@ -35,12 +39,25 @@ describe('closing hours', () => {
     expect([SAT, '2026-12-06'].map(closeOn)).toEqual([23, 23]);
   });
 
-  it('keeps the small hours with the night before, until two hours after its closing', () => {
-    expect(nightOf(ist(SAT, '23:59'))).toBe(SAT);
-    expect(nightOf(ist('2026-12-06', '00:30'))).toBe(SAT); // Saturday closes at 11 pm: until 1 am
-    expect(nightOf(ist('2026-12-06', '01:00'))).toBe('2026-12-06');
-    expect(nightOf(ist(SAT, '00:10'))).toBe(SAT); // Friday closes at 10 pm: its night ends at midnight
+  it('keeps the small hours with the night before, until 6 am', () => {
+    const MON = '2026-11-30',
+      TUE = '2026-12-01';
+    expect(nightOf(ist(MON, '23:59'))).toBe(MON);
+    expect(nightOf(ist(TUE, '00:10'))).toBe(MON); // a weekday: not Tuesday's list with Monday's ticks
+    expect(nightOf(ist(TUE, '05:59'))).toBe(MON);
+    expect(nightOf(ist(TUE, '06:00'))).toBe(TUE);
+    expect(nightOf(ist('2026-12-06', '00:30'))).toBe(SAT);
     expect(nightOf(ist(SAT, '14:00'))).toBe(SAT);
+  });
+
+  it('may send only from 15 minutes before closing to two hours after', () => {
+    expect(inSendWindow(ist(FRI, '21:44'))).toBe(false);
+    expect(inSendWindow(ist(FRI, '21:45'))).toBe(true);
+    expect(inSendWindow(ist(FRI, '23:59'))).toBe(true);
+    expect(inSendWindow(ist(SAT, '00:00'))).toBe(false); // Friday's night, but past 10 pm + 2 h
+    expect(inSendWindow(ist('2026-12-06', '00:59'))).toBe(true); // Saturday closes at 11 pm
+    expect(inSendWindow(ist('2026-12-06', '01:00'))).toBe(false);
+    expect(inSendWindow(ist(FRI, '14:00'))).toBe(false);
   });
 });
 
@@ -229,5 +246,42 @@ describe('input from the owner app', () => {
     expect(cleanBy('')).toBeNull();
     expect(cleanBy('x'.repeat(25))).toBeNull();
     expect(cleanBy(5)).toBeNull();
+  });
+});
+
+describe('the Today row', () => {
+  const all = allLines([]);
+  it('says Not started, then how many, then Done with the time', () => {
+    expect(closingWords(night(FRI, all, [], quietDay))).toBe('Not started');
+    const some = night(FRI, all, [{ lineId: 'gas', by: 'Papa', at: '2026-12-04T16:30:00.000Z' }], quietDay);
+    expect(closingWords(some)).toBe('2 of 12');
+    const ticks = all.map((l) => ({ lineId: l.id, by: 'Papa', at: '2026-12-04T16:52:00.000Z' }));
+    expect(closingWords(night(FRI, all, ticks, { ...quietDay, quiet: true }))).toBe('Done 10:22 pm');
+  });
+  it('says Done even when no line carries a time', () => {
+    const n = night(FRI, all, [], quietDay);
+    const bare = counted({ ...n, lines: n.lines.map((l) => ({ ...l, done: true, at: null })) });
+    expect(bare.finishedAt).toBeNull();
+    expect(closingWords(bare)).toBe('Done');
+  });
+});
+
+describe('dropping a lifted line', () => {
+  const rows = [
+    { id: 'a', grp: 'kitchen' as const },
+    { id: 'b', grp: 'kitchen' as const },
+  ];
+  it('puts it into a group with no lines of its own', () => {
+    expect(orderAfter(rows, 'b', { grp: 'shop', at: 0 }, ['kitchen', 'shop'])).toEqual([
+      { grp: 'kitchen', ids: ['a'] },
+      { grp: 'shop', ids: ['b'] },
+    ]);
+  });
+  it('moves it within its group, and answers null when it lands where it was', () => {
+    expect(orderAfter(rows, 'a', { grp: 'kitchen', at: 1 }, ['kitchen', 'shop'])).toEqual([
+      { grp: 'kitchen', ids: ['b', 'a'] },
+      { grp: 'shop', ids: [] },
+    ]);
+    expect(orderAfter(rows, 'a', { grp: 'kitchen', at: 0 }, ['kitchen', 'shop'])).toBeNull();
   });
 });

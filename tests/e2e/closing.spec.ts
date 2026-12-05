@@ -25,14 +25,19 @@ const view = async (r: APIRequestContext) => (await (await r.get('/api/admin/clo
 const change = (r: APIRequestContext, data: object) => r.post('/api/admin/closing', { data, headers: H });
 const kitchen = async (r: APIRequestContext) =>
   (await view(r)).night.lines.filter((l) => l.grp === 'kitchen').map((l) => l.id);
-const owner = async (page: Page, buyer: string | null = 'Papa') => {
+// `name` is who ticks on this phone; `buyer` the name it uses in Money (offered when it has none)
+const owner = async (page: Page, name: string | null = 'Papa', buyer: string | null = null) => {
   await page.addInitScript(
-    ([pin, name]) => {
+    ([pin, name, buyer]) => {
       localStorage.setItem('benne14.ownerPin', pin!);
-      if (name) localStorage.setItem('benne14.buyer', name);
-      else localStorage.removeItem('benne14.buyer');
+      for (const [k, v] of [
+        ['benne14.closingName', name],
+        ['benne14.buyer', buyer],
+      ])
+        if (v) localStorage.setItem(k!, v);
+        else localStorage.removeItem(k!);
     },
-    [PIN, buyer],
+    [PIN, name, buyer],
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/admin');
@@ -44,7 +49,7 @@ const open = async (page: Page) => {
 const box = (page: Page, id: string) => page.getByTestId(`closing-${id}`).getByRole('checkbox');
 
 test('opens from Today; a tap ticks a line by name, and another tap unticks it', async ({ page }) => {
-  await owner(page, null);
+  await owner(page, null, 'Papa');
   await expect(page.getByTestId('today-closing')).toContainText('Not started');
   await open(page);
   await expect(page.getByTestId('closing-of')).toHaveText('of 12 done');
@@ -54,9 +59,11 @@ test('opens from Today; a tap ticks a line by name, and another tap unticks it',
   await expect(page.getByTestId('closing-auto-costs')).toContainText('Nothing added for today yet');
   await expect(page.getByTestId('closing-done')).toHaveText('1');
 
-  // this phone has no name yet: the first tick asks for one, once
+  // this phone has no name yet: the first tick asks for one, once, offering the one it uses in Money
+  await expect(page.getByTestId('closing-as')).toHaveCount(0);
   await box(page, 'gas').click();
   await expect(page.getByTestId('closing-who')).toBeVisible();
+  await expect(page.getByTestId('closing-who-name')).toHaveValue('Papa');
   await page.getByTestId('closing-who-name').fill('Aditya');
   await page.getByTestId('closing-who-ok').click();
   await expect(box(page, 'gas')).toHaveAttribute('aria-checked', 'true');
@@ -65,6 +72,7 @@ test('opens from Today; a tap ticks a line by name, and another tap unticks it',
   await box(page, 'fridges').click(); // remembered: no question this time
   await expect(page.getByTestId('closing-who')).toHaveCount(0);
   await expect(page.getByTestId('closing-fridges')).toContainText('Aditya ·');
+  await expect(page.getByTestId('closing-as')).toHaveText('Ticking as Aditya · change');
   // every phone sees the same list
   expect((await view(page.request)).night.done).toBe(3);
 
@@ -73,6 +81,18 @@ test('opens from Today; a tap ticks a line by name, and another tap unticks it',
   await expect(page.getByTestId('closing-done')).toHaveText('2');
   await page.getByTestId('closing-back').click();
   await expect(page.getByTestId('today-closing')).toContainText('2 of 12');
+});
+
+test('the name on a tick can be changed from the page', async ({ page }) => {
+  await owner(page, 'Aditya');
+  await open(page);
+  await page.getByTestId('closing-as-change').click();
+  await expect(page.getByTestId('closing-who-name')).toHaveValue('Aditya');
+  await page.getByTestId('closing-who-name').fill('Papa');
+  await page.getByTestId('closing-who-ok').click();
+  await expect(page.getByTestId('closing-as')).toHaveText('Ticking as Papa · change');
+  await expect(box(page, 'water')).toHaveAttribute('aria-checked', 'false'); // a name change ticks nothing
+  expect(await page.evaluate(() => localStorage.getItem('benne14.closingName'))).toBe('Papa');
 });
 
 test('a new line is added to Kitchen for every night; a name already there is refused', async ({ page, request }) => {

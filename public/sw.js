@@ -19,7 +19,7 @@ self.addEventListener('push', (e) => {
       renotify: true,
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
-      data: { url: typeof m.url === 'string' && m.url.startsWith('/admin') ? m.url : '/admin' },
+      data: { url: typeof m.url === 'string' && (m.url === '/admin' || m.url.startsWith('/admin?')) ? m.url : '/admin' },
     }),
   );
 });

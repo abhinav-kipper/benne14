@@ -488,6 +488,8 @@ test('Closing: the checklist refuses bad input in words, and strangers', async (
     [{ tick: 'auto-orders', by: 'Papa' }, 'That line is not on the list'], // the app ticks its own lines
     [{ tick: 7, by: 'Papa' }, 'That line is not on the list'],
     [{ untick: 'GAS OFF' }, 'That line is not on the list'],
+    [{ tick: 'gas', by: 'Papa', day: 'monday' }, 'day must be YYYY-MM-DD'],
+    [{ untick: 'gas', day: 20261205 }, 'day must be YYYY-MM-DD'],
     [{ line: { name: '', grp: 'kitchen' } }, 'Write the line, up to 60 letters'],
     [{ line: { name: 'x'.repeat(61), grp: 'kitchen' } }, 'Write the line, up to 60 letters'],
     [{ line: { name: 'Chimney off', grp: 'roof' } }, 'Pick Kitchen or Shop'],
@@ -504,6 +506,10 @@ test('Closing: the checklist refuses bad input in words, and strangers', async (
     expect((await r.json()).error, JSON.stringify(bad)).toBe(said);
   }
   expect((await request.post('/api/admin/closing', { data: 'not json', headers: owner })).status()).toBe(400);
+  // a page still showing another night's list does not tick tonight's
+  const stale = await post({ tick: 'gas', by: 'Papa', day: '2020-01-01' });
+  expect(stale.status()).toBe(409);
+  expect((await stale.json()).error).toBe('A new night has started. Try again on its list.');
   // and the good ones answer with the night's list
   const ok = await post({ tick: 'gas', by: 'Papa' });
   expect(ok.status()).toBe(200);

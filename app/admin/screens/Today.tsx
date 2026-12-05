@@ -2,7 +2,7 @@
 // Today at a glance: takings vs yesterday, payments waiting, the kitchen right now, what's selling.
 import { useCallback, useState } from 'react';
 import { admin, api, usePoll, type SystemReport } from '@/lib/client';
-import { clock, type ClosingView } from '@/lib/closing';
+import { closingWords, type ClosingView } from '@/lib/closing';
 import { SystemLine, SystemNote } from './System';
 import { istDay, istHour, type Order, type OrderStatus } from '@/lib/orders';
 import { hoursLine, weekAgoLine } from '@/lib/reports';
@@ -184,7 +184,7 @@ export function Today(
             </svg>
           </span>
           <span className="i-t">Closing</span>
-          {closing && <span className="i-v i-closing">{closingWords(closing)}</span>}
+          {closing && <span className="i-v i-closing">{closingWords(closing.night)}</span>}
           <Chevron />
         </button>
       </div>
@@ -211,10 +211,4 @@ export function Today(
       )}
     </section>
   );
-}
-
-// "Not started" until someone ticks a line tonight, then "7 of 12", then "Done 11:08 pm".
-function closingWords({ night: n }: ClosingView) {
-  if (n.done === n.total && n.finishedAt) return `Done ${clock(n.finishedAt)}`;
-  return n.lines.some((l) => l.grp !== 'auto' && l.done) ? `${n.done} of ${n.total}` : 'Not started';
 }

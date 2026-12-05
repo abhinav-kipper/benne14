@@ -19,8 +19,9 @@ export async function GET(req: Request) {
   }
 }
 
-// { tick: lineId, by }        a line done tonight, by whom (a line already ticked keeps its first tick)
-// { untick: lineId }          not done after all
+// { tick: lineId, by, day? }  a line done tonight, by whom (a line already ticked keeps its first tick);
+//                             `day` is the night the page shows, refused (409) if a new one has begun
+// { untick: lineId, day? }    not done after all
 // { line: { id?, name, grp } } a new line on every night's list, or a change to one
 // { hide: lineId, on? }       takes a line off the list (on: false puts it back)
 // { order: [{ grp, ids }] }   the lines in a new order, moved between Kitchen and Shop too
@@ -36,6 +37,13 @@ export async function POST(req: Request) {
     const stored = await store.listClosingLines();
     const every = allLines(stored, true);
     const find = (id: unknown) => (isLineId(id) ? every.find((l) => l.id === id) : undefined);
+    const ownLines = every.filter((l) => l.custom && !l.hidden).length; // deleted ones do not count
+    // a tick from a page still showing last night's list (open across 6 am) is not put on tonight's
+    if (b.day !== undefined && (b.tick !== undefined || b.untick !== undefined)) {
+      if (typeof b.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(b.day))
+        return json({ error: 'day must be YYYY-MM-DD' }, 400);
+      if (b.day !== day) return json({ error: 'A new night has started. Try again on its list.' }, 409);
+    }
 
     if (b.tick !== undefined) {
       const line = find(b.tick);
@@ -49,7 +57,7 @@ export async function POST(req: Request) {
     } else if (b.line !== undefined) {
       const raw = (b.line ?? {}) as Record<string, unknown>;
       if (raw.id !== undefined && !find(raw.id)) return json({ error: 'That line is not on the list' }, 400);
-      if (raw.id === undefined && every.filter((l) => l.custom).length >= MAX_LINES)
+      if (raw.id === undefined && ownLines >= MAX_LINES)
         return json({ error: `At most ${MAX_LINES} lines of your own` }, 400);
       const id = (raw.id as string | undefined) ?? `c-${randomBytes(4).toString('hex')}`;
       const r = cleanLine(raw, id, every);
@@ -60,6 +68,8 @@ export async function POST(req: Request) {
       if (!line) return json({ error: 'That line is not on the list' }, 400);
       if (b.on !== undefined && typeof b.on !== 'boolean') return json({ error: 'on must be true or false' }, 400);
       const hide = b.on !== false;
+      if (!hide && line.hidden && line.custom && ownLines >= MAX_LINES)
+        return json({ error: `At most ${MAX_LINES} lines of your own` }, 400);
       // put back at the end of its group, where it is seen
       const pos = hide ? line.pos : Math.max(-1, ...every.filter((l) => l.grp === line.grp).map((l) => l.pos)) + 1;
       await store.saveClosingLines([{ ...line, pos, hidden: hide }]);

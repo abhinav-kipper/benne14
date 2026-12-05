@@ -1,0 +1,132 @@
+/* The closing checklist, continued (closing.css has the page and its lines): the two small sheets,
+   the paper that falls when all is done, and the page with less motion. Same scope, .ck. */
+/* the small sheets: who is ticking, and "take it off the list?" */
+.ck .ck-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  background: rgba(0, 0, 0, 0.55);
+  animation: ck-fade 240ms ease;
+}
+@keyframes ck-fade {
+  from {
+    opacity: 0;
+  }
+}
+.ck .ck-sheet {
+  position: fixed;
+  z-index: 9;
+  left: 50%;
+  bottom: 0;
+  transform: translate(-50%, 0);
+  width: 100%;
+  max-width: 480px;
+  background: #24201b;
+  color: var(--ck-ink);
+  border-radius: 20px 20px 0 0;
+  padding: 8px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5);
+  animation: ck-up 380ms var(--ck-ease);
+}
+@keyframes ck-up {
+  from {
+    transform: translate(-50%, 100%);
+  }
+}
+.ck .ck-sheet .grab {
+  width: 36px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.2);
+  margin: 0 auto 16px;
+}
+.ck .ck-sheet h3 {
+  font-size: 19px;
+  font-weight: 700;
+  margin: 0 0 6px;
+}
+.ck .ck-sheet p {
+  color: var(--ck-ink2);
+  font-size: 15px;
+  margin: 0 0 16px;
+}
+.ck .ck-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.ck .ck-names button {
+  background: var(--ck-card);
+  border-radius: 12px;
+  padding: 11px 16px;
+  font-weight: 600;
+}
+.ck .ck-names button:active {
+  background: var(--ck-press);
+}
+.ck .ck-who {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.ck .ck-who input {
+  flex: 1;
+  min-width: 0;
+  background: var(--ck-card);
+  border: 1px solid var(--ck-sep);
+  border-radius: 12px;
+  color: var(--ck-ink);
+  font: inherit;
+  font-size: 17px;
+  padding: 11px 14px;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.ck .ck-who input:focus {
+  border-color: var(--ck-yellow);
+}
+.ck .ck-acts {
+  display: flex;
+  gap: 10px;
+}
+.ck .ck-acts button {
+  flex: 1;
+  min-height: 50px;
+  border-radius: 14px;
+  font-weight: 700;
+  font-size: 17px;
+  background: var(--ck-card);
+}
+.ck .ck-acts button.red {
+  background: var(--ck-red);
+  color: #fff;
+}
+.ck .ck-acts button:active {
+  transform: scale(0.97);
+  transition: transform 100ms ease-out;
+}
+
+/* the celebration: a few seconds of paper, once a night */
+.ck .ck-confetti {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ck .ck-tk.pop,
+  .ck .ck-all,
+  .ck .ck-sheet,
+  .ck .ck-scrim {
+    animation: none;
+  }
+  .ck .ck-float .ck-row,
+  .ck .ck-sw.going {
+    transition: none;
+  }
+}

@@ -29,7 +29,8 @@ signboard off · Shutter down, all locks done.
 ## Using it
 
 - **Tap** a line to tick it; tap again to untick. It shows who ticked it and when ("Papa · 10:52 pm").
-  The name is the one this phone uses in Money; a phone with none asks "Who is ticking?" once.
+  A phone asks "Who is ticking?" once (offering the name it uses in Money, if any) and remembers
+  it; "Ticking as Papa · change" near the foot changes it.
 - **Swipe left** for a red **Delete**. It asks once, and the line goes from every night's list.
   **Deleted lines** at the bottom puts one back.
 - **Press and hold** a line to lift it, move it up or down (also between Kitchen and Shop), and let go.
@@ -40,8 +41,10 @@ signboard off · Shutter down, all locks done.
 - Every phone sees the same ticks; an open page asks again every 10 seconds. A change that does not
   save is taken back and the page says "Not saved: no internet."
 
-A night is the IST day, except that the small hours belong to the night before until two hours after
-its closing time (a Saturday's list is still Saturday's at 12:30 am).
+A night is the IST day, except that the small hours belong to the night before until 6 am (a tick
+at 12:10 am on a Tuesday is on Monday night's list). A page left open past midnight keeps showing
+the same night until then; a tick sent from a page still showing last night after 6 am is refused,
+and the page loads the new night.
 
 ## Notifications
 
@@ -61,7 +64,8 @@ closing. Tapping one opens the checklist.
 
 - The notifications ride on the regular check (`GET /api/watch`), which the uptime job calls every
   15 minutes until 00:30 IST (`.github/workflows/uptime.yml`), and which also runs while the shop's
-  screens are polling. So "15 minutes before" means between 15 and about 30 minutes before, and
+  screens are polling. Outside the window (15 minutes before closing to two hours after) it reads
+  nothing for the checklist. So "15 minutes before" means between 15 and about 30 minutes before, and
   "30 minutes after" between 30 and about 45 minutes after. GitHub's schedule can run late on a busy
   day.
 - Before migration `0027_closing` is run, the page says it needs the update, nothing can be ticked

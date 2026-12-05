@@ -111,7 +111,7 @@ export class Lift {
     const h = this.me.h;
     const src = this.rows.filter((r) => r.grp === this.me.grp);
     const mine = src.indexOf(this.me);
-    for (const g of new Set(this.rows.map((r) => r.grp))) {
+    for (const g of this.groups()) {
       const others = this.rows.filter((r) => r !== this.me && r.grp === g);
       others.forEach((r, j) => {
         const up = g === this.me.grp && src.indexOf(r) > mine ? -h : 0;
@@ -144,14 +144,11 @@ export class Lift {
 
   // The new order of both groups, with the lifted line in its place; null if it did not move.
   private order(): Order | null {
-    const out: Order = [];
-    for (const g of new Set(this.rows.map((r) => r.grp))) {
-      const ids = this.rows.filter((r) => r !== this.me && r.grp === g).map((r) => r.id);
-      if (g === this.tgt.grp) ids.splice(this.tgt.at, 0, this.me.id);
-      out.push({ grp: g, ids });
-    }
-    const was = (g: Group) => this.rows.filter((r) => r.grp === g).map((r) => r.id);
-    return out.every((o) => o.ids.join() === was(o.grp).join()) ? null : out;
+    return orderAfter(this.rows, this.me.id, this.tgt, this.groups());
+  }
+  // every group on the page, also one with no lines left (a line can be dropped into it)
+  private groups(): Group[] {
+    return [...new Set([...this.cards.map((c) => c.grp), ...this.rows.map((r) => r.grp)])];
   }
 
   // Let go: the copy settles into the landing place, then the page is told the new order. `done`
@@ -193,4 +190,21 @@ export class Lift {
     this.ghost.addEventListener('transitionend', settle, { once: true });
     setTimeout(settle, 260); // in case the transition never reports
   }
+}
+
+// Each group's lines after `id` is dropped at place `at` of group `grp`; null if nothing moved.
+// Every group in `groups` is in the answer, an empty one too.
+export function orderAfter(
+  rows: { id: string; grp: Group }[],
+  id: string,
+  tgt: { grp: Group; at: number },
+  groups: Group[],
+): Order | null {
+  const out: Order = groups.map((g) => {
+    const ids = rows.filter((r) => r.id !== id && r.grp === g).map((r) => r.id);
+    if (g === tgt.grp) ids.splice(tgt.at, 0, id);
+    return { grp: g, ids };
+  });
+  const was = (g: Group) => rows.filter((r) => r.grp === g).map((r) => r.id);
+  return out.every((o) => o.ids.join() === was(o.grp).join()) ? null : out;
 }

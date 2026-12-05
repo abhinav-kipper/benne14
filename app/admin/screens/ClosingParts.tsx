@@ -1,9 +1,82 @@
 'use client';
-// Pieces of the closing checklist (Closing.tsx): the "+ Add to Kitchen" box, the two small sheets
-// (who is ticking, and taking a line off the list) and the paper that falls when all is done.
+// Pieces of the closing checklist (Closing.tsx): the top of the page, the "+ Add to Kitchen" box,
+// Deleted lines, the two small sheets (who is ticking, and taking a line off the list) and the
+// paper that falls when all is done.
 import { useEffect, useRef, useState } from 'react';
-import { GROUP_NAME, MAX_BY, MAX_NAME, type Group } from '@/lib/closing';
+import { clock, GROUP_NAME, MAX_BY, MAX_NAME, type Group, type Line, type Night } from '@/lib/closing';
 import { Grab } from './Grab';
+import { dayLabel, hourLabel } from './shared';
+
+// The back arrow, the page's name, the big number of lines done and the bar under it.
+export function Hero({ n, complete, back }: { n: Night | undefined; complete: boolean; back: () => void }) {
+  return (
+    <>
+      <header className="ck-top">
+        <button className="ck-back" onClick={back} aria-label="Back to Today" data-testid="closing-back">
+          <svg width="11" height="19" viewBox="0 0 11 19" aria-hidden="true">
+            <path
+              d="M9.5 1.5l-8 8 8 8"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+        <h1>Closing</h1>
+      </header>
+
+      {n && (
+        <>
+          <div className="ck-hero">
+            <b data-testid="closing-done">{n.done}</b>
+            <div>
+              <strong data-testid="closing-of">of {n.total} done</strong>
+              {dayLabel(n.day).replace(',', '')} ·{' '}
+              {complete && n.finishedAt ? `finished ${clock(n.finishedAt)}` : `closes ${hourLabel(n.closesAt)}`}
+            </div>
+          </div>
+          <div className="ck-bar" aria-hidden="true">
+            {n.lines.map((l, i) => (
+              <i key={l.id} className={i < n.done ? 'on' : ''} />
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+// "Deleted lines" at the very bottom: a tap shows them, each with Put back.
+export function DeletedLines({ lines, putBack }: { lines: Line[]; putBack: (id: string) => void }) {
+  const [show, setShow] = useState(false);
+  if (lines.length === 0) return null;
+  return (
+    <>
+      <button className="ck-quiet" onClick={() => setShow((s) => !s)} data-testid="closing-deleted">
+        Deleted lines
+      </button>
+      {show && (
+        <div className="ck-card">
+          {lines.map((l) => (
+            <div className="ck-sw" key={l.id}>
+              <div className="ck-row auto">
+                <span className="ck-t">
+                  {l.name}
+                  <small>{GROUP_NAME[l.grp]}</small>
+                </span>
+                <button className="ck-pill" onClick={() => putBack(l.id)} data-testid={`closing-put-back-${l.id}`}>
+                  Put back
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
 
 // "+ Add to Kitchen": a tap turns it into a box in place, with an Add button. Enter adds too.
 export function AddLine(p: {
@@ -69,9 +142,15 @@ export function AddLine(p: {
   );
 }
 
-// "Who is ticking?": asked once on a phone; the name is kept with the one Money uses.
-export function WhoSheet(p: { names: string[]; pick: (name: string) => void; close: () => void }) {
-  const [name, setName] = useState('');
+// "Who is ticking?": asked once on a phone (and again from "Ticking as … · change").
+// `suggest` fills the box (this phone's name, or the one it uses in Money), to keep with OK or change.
+export function WhoSheet(p: {
+  names: string[];
+  suggest?: string | null;
+  pick: (name: string) => void;
+  close: () => void;
+}) {
+  const [name, setName] = useState(p.suggest ?? '');
   const n = name.replace(/\s+/g, ' ').trim();
   return (
     <>

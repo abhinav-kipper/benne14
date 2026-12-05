@@ -919,7 +919,7 @@ test('test run: a test order that cannot reach the server says so, takes nothing
 test('owner app Closing: a tick that does not save is taken back and says so', async ({ page }) => {
   await page.addInitScript((pin) => {
     localStorage.setItem('benne14.ownerPin', pin);
-    localStorage.setItem('benne14.buyer', 'Papa');
+    localStorage.setItem('benne14.closingName', 'Papa');
   }, PIN);
   await page.setViewportSize({ width: 390, height: 844 });
   let down = false;

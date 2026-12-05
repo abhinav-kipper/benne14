@@ -2,7 +2,7 @@
 // night's ticks, the orders and purchases behind the app's two lines), and the two notifications
 // sent from the regular check (lib/watch.ts). The rules themselves are in lib/closing.ts.
 import 'server-only';
-import { allLines, closingPush, night, nightOf, type ClosingView, type Night } from './closing';
+import { allLines, closingPush, inSendWindow, night, nightOf, type ClosingView, type Night } from './closing';
 import { buyersOf, LOOK_BACK } from './money';
 import { addDays, counts, type Order } from './orders';
 import { pushToAll } from './push';
@@ -49,11 +49,14 @@ export async function closingView(store: Store, now = Date.now()): Promise<Closi
   };
 }
 
-// Run with every check (GET /api/watch, every 15 minutes): send whichever closing notification is
-// due, once a night. The database says what has gone, so a server that restarted in between does
-// not send it again; before migration 0027 is run nothing is ever marked, so nothing goes.
+// Run with every check (GET /api/watch: every 15 minutes from the uptime job, and every minute while
+// the kitchen polls): send whichever closing notification is due, once a night. Outside the send
+// window (closing − 15 min to closing + 2 h) it returns before reading anything, so the rest of
+// the day costs the database nothing. The database says what has gone, so a server that restarted
+// in between does not send it again; before migration 0027 is run nothing is marked, so nothing goes.
 export async function closingWatch(store: Store, now = Date.now()): Promise<number> {
   const day = nightOf(now);
+  if (!inSendWindow(now, day)) return 0;
   const [{ n, hadOrders }, sent] = await Promise.all([loadNight(store, day), store.closingSent(day)]);
   const due = closingPush(now, n, sent, hadOrders);
   if (!due || !(await store.markClosingSent(day, due.kind))) return 0;

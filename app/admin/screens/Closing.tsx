@@ -7,15 +7,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { admin, ApiError, usePoll, type ClosingChange, type MoneyReport } from '@/lib/client';
-import { AUTO_COSTS, clock, counted, GROUP_NAME, GROUPS, type ClosingView, type Group } from '@/lib/closing';
+import { AUTO_COSTS, counted, GROUP_NAME, GROUPS, type ClosingView, type Group } from '@/lib/closing';
 import { istDay } from '@/lib/orders';
 import { Lift, type Order } from './closingLift';
-import { AddLine, Confetti, DeleteSheet, WhoSheet } from './ClosingParts';
+import { AddLine, Confetti, DeletedLines, DeleteSheet, Hero, WhoSheet } from './ClosingParts';
 import { AutoRow, LineRow, type Lifted } from './ClosingRow';
 import { MoneyAdd } from './MoneyAdd';
-import { dayLabel, hourLabel, type Ctx } from './shared';
+import type { Ctx } from './shared';
 
-const BUYER_KEY = 'benne14.buyer'; // the name this phone uses in Money: the same person ticks
+const NAME_KEY = 'benne14.closingName'; // who ticks on this phone
+const BUYER_KEY = 'benne14.buyer'; // the name this phone uses in Money: offered when it has none yet
 const PARTY_KEY = 'benne14.closingParty'; // the night the paper last fell on this phone
 const NO_NET = 'Not saved: no internet.';
 const kept = (k: string) => {
@@ -41,10 +42,12 @@ export function Closing(p: Ctx & { back: () => void }) {
   const [open, setOpen] = useState<string | null>(null); // the line swiped open
   const [leaving, setLeaving] = useState<string | null>(null);
   const [pop, setPop] = useState<string | null>(null);
-  const [ask, setAsk] = useState<{ who: string } | { del: string } | null>(null);
+  // "Who is ticking?" (with the line to tick after, or null when the name is only being changed)
+  const [ask, setAsk] = useState<{ who: string | null } | { del: string } | null>(null);
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => setName(kept(NAME_KEY)), []);
   const [adding, setAdding] = useState<Group | null>(null);
   const [addErr, setAddErr] = useState<string | null>(null);
-  const [showDeleted, setShowDeleted] = useState(false);
   const [money, setMoney] = useState<MoneyReport | null>(null);
   const [moneyBusy, setMoneyBusy] = useState(false);
   const [party, setParty] = useState(false);
@@ -76,10 +79,10 @@ export function Closing(p: Ctx & { back: () => void }) {
   // the page's colour in the phone's own bar, while this page is open
   useEffect(() => {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    const was = meta?.content;
+    const was = meta?.content ?? '';
     if (meta) meta.content = '#14120f';
     return () => {
-      if (meta && was) meta.content = was;
+      if (meta) meta.content = was || '#FBF7EF'; // the owner app's own colour (app/admin/page.tsx)
     };
   }, []);
   useEffect(() => () => lift.current?.destroy(), []);
@@ -138,7 +141,7 @@ export function Closing(p: Ctx & { back: () => void }) {
     navigator.vibrate?.(6);
     const at = new Date().toISOString();
     change(
-      { tick: id, by },
+      { tick: id, by, day: n?.day },
       night((x) => ({ ...x, lines: x.lines.map((l) => (l.id === id ? { ...l, done: true, by, at } : l)) })),
     );
   };
@@ -149,7 +152,7 @@ export function Closing(p: Ctx & { back: () => void }) {
     if (l.done) {
       setPop(null);
       change(
-        { untick: id },
+        { untick: id, day: n?.day },
         night((x) => ({
           ...x,
           lines: x.lines.map((y) => (y.id === id ? { ...y, done: false, by: null, at: null } : y)),
@@ -157,8 +160,7 @@ export function Closing(p: Ctx & { back: () => void }) {
       );
       return;
     }
-    const by = kept(BUYER_KEY);
-    if (by) tickAs(id, by);
+    if (name) tickAs(id, name);
     else setAsk({ who: id });
   };
   const remove = (id: string) => {
@@ -224,39 +226,7 @@ export function Closing(p: Ctx & { back: () => void }) {
   return (
     <>
       <section className="ck" ref={root} data-testid="closing">
-        <header className="ck-top">
-          <button className="ck-back" onClick={p.back} aria-label="Back to Today" data-testid="closing-back">
-            <svg width="11" height="19" viewBox="0 0 11 19" aria-hidden="true">
-              <path
-                d="M9.5 1.5l-8 8 8 8"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-          <h1>Closing</h1>
-        </header>
-
-        {n && (
-          <>
-            <div className="ck-hero">
-              <b data-testid="closing-done">{n.done}</b>
-              <div>
-                <strong data-testid="closing-of">of {n.total} done</strong>
-                {dayLabel(n.day).replace(',', '')} ·{' '}
-                {complete && n.finishedAt ? `finished ${clock(n.finishedAt)}` : `closes ${hourLabel(n.closesAt)}`}
-              </div>
-            </div>
-            <div className="ck-bar" aria-hidden="true">
-              {lines.map((l, i) => (
-                <i key={l.id} className={i < n.done ? 'on' : ''} />
-              ))}
-            </div>
-          </>
-        )}
+        <Hero n={n} complete={complete} back={p.back} />
         {complete && (
           <div className="ck-all" data-testid="closing-all-done">
             All done. Good night.
@@ -326,34 +296,15 @@ export function Closing(p: Ctx & { back: () => void }) {
               The same list every night. If anything is still open half an hour after closing, your phones are told
               which lines. Tap a line to tick it, swipe it left to delete it, press and hold to move it.
             </p>
-            {v.deleted.length > 0 && (
-              <>
-                <button className="ck-quiet" onClick={() => setShowDeleted((s) => !s)} data-testid="closing-deleted">
-                  Deleted lines
+            {name && (
+              <p className="ck-foot ck-as" data-testid="closing-as">
+                Ticking as {name} ·{' '}
+                <button onClick={() => setAsk({ who: null })} data-testid="closing-as-change">
+                  change
                 </button>
-                {showDeleted && (
-                  <div className="ck-card">
-                    {v.deleted.map((l) => (
-                      <div className="ck-sw" key={l.id}>
-                        <div className="ck-row auto">
-                          <span className="ck-t">
-                            {l.name}
-                            <small>{GROUP_NAME[l.grp]}</small>
-                          </span>
-                          <button
-                            className="ck-pill"
-                            onClick={() => change({ hide: l.id, on: false })}
-                            data-testid={`closing-put-back-${l.id}`}
-                          >
-                            Put back
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </>
+              </p>
             )}
+            <DeletedLines lines={v.deleted} putBack={(id) => change({ hide: id, on: false })} />
           </>
         )}
         <div className="ck-float" ref={layer} />
@@ -361,11 +312,13 @@ export function Closing(p: Ctx & { back: () => void }) {
         {ask && 'who' in ask && (
           <WhoSheet
             names={v?.names ?? []}
+            suggest={name ?? kept(BUYER_KEY)}
             close={() => setAsk(null)}
-            pick={(name) => {
-              keep(BUYER_KEY, name);
+            pick={(who) => {
+              keep(NAME_KEY, who);
+              setName(who);
               setAsk(null);
-              tickAs(ask.who, name);
+              if (ask.who) tickAs(ask.who, who);
             }}
           />
         )}
