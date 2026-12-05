@@ -205,6 +205,51 @@ test('a lifted line whose touch is taken away (a call comes in) goes back, and n
   expect(await kitchen(request)).toEqual(before);
 });
 
+// A finger, not the mouse: an iPhone follows a finger by its touch events (it takes a pointer away
+// as soon as the page might scroll), so the line listens to those. Chrome's own touches stand in.
+test('with a finger: a swipe uncovers Delete, a hold moves the line, and the page stays put', async ({
+  page,
+  request,
+}) => {
+  await owner(page);
+  await open(page);
+  const before = await kitchen(request);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number, y?: number) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: y! }] });
+  const row = box(page, before[1]);
+  await row.scrollIntoViewIfNeeded();
+  let b = (await row.boundingBox())!;
+  let y = b.y + b.height / 2;
+  // a swipe to the left
+  await touch('touchStart', b.x + b.width - 30, y);
+  for (let k = 1; k <= 8; k++) await touch('touchMove', b.x + b.width - 30 - k * 15, y);
+  await touch('touchEnd');
+  await expect(page.getByTestId(`closing-delete-${before[1]}`)).toBeVisible();
+  // a tap on the open line closes it, and ticks nothing
+  const was = await row.getAttribute('aria-checked');
+  await touch('touchStart', b.x + 60, y);
+  await touch('touchEnd');
+  await expect(page.getByTestId(`closing-delete-${before[1]}`)).toBeHidden();
+  await expect(row).toHaveAttribute('aria-checked', was!);
+
+  // press and hold the first line, then down past the next one
+  const first = box(page, before[0]);
+  b = (await first.boundingBox())!;
+  y = b.y + b.height / 2;
+  const scrolled = await page.evaluate(() => scrollY);
+  await touch('touchStart', b.x + 150, y);
+  await page.waitForTimeout(600); // held: it lifts
+  await expect(page.locator('.ck-float .ck-row')).toHaveCount(1);
+  for (let k = 1; k <= 10; k++) await touch('touchMove', b.x + 150, y + (b.height * 1.1 * k) / 10);
+  expect(await page.evaluate(() => scrollY)).toBe(scrolled); // the page did not scroll under it
+  await touch('touchEnd');
+  await expect(page.locator('.ck-float .ck-row')).toHaveCount(0);
+  await expect.poll(() => kitchen(request)).toEqual([before[1], before[0], ...before.slice(2)]);
+  await change(request, { order: [{ grp: 'kitchen', ids: before }] }); // as it was
+});
+
 test("Today's costs added: Nothing bought marks the night's day quiet in Money", async ({ page, request }) => {
   await owner(page);
   await open(page);
