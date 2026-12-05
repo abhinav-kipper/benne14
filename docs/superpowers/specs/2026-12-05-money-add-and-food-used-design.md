@@ -1,6 +1,6 @@
 # Money tab: adding costs fast, and counting food when it is used
 
-Design, 2026-12-05. Not built. Approved mockups are described in "Screens"; the pictures were shown to the owner in the session that wrote this.
+Design, 2026-12-05. Built on 2026-12-05; how it works now is `docs/money.md`. Approved mockups are described in "Screens"; the pictures were shown to the owner in the session that wrote this.
 
 ## Why
 
@@ -100,16 +100,16 @@ The sheet closes. The Money tab's message reads as today ("Saved: Quick ration �
 
 Title: **Food left in the store**. Line above: "Only if you want to".
 
-- "About how much food was in the store on the night of Mon 30 Nov?" and a large rupee box holding the app's estimate.
+- "About how much food was in the store on the night of Mon 30 Nov?" and a large rupee box holding the app's estimate (or the saved count), selected when tapped so typing replaces it. The button reads "Save ₹34,000".
 - "₹34,000 is the app's estimate, from what was bought and how fast each thing runs out. Change it if you know better. A rough figure is fine."
-- A slip showing the effect: Bought in November ₹43,600 / Still in the store on 30 Nov − ₹34,000 / Food used in November ₹9,600. "This ₹34,000 is counted in December, as it gets used."
+- A slip showing the effect, as the server works it out for the figure typed (a dry run of the count, nothing saved): Bought in November ₹43,600 / Still in the store on 30 Nov − ₹34,000 / Food used in November ₹9,600. "This ₹34,000 is counted in December, as it gets used."
 - The day defaults to the last day of last month during the first 7 days of a month, otherwise to today; it can be changed with the same calendar.
 - Saving stores the count. A saved count can be changed or removed from the same sheet.
 - On days 1 to 7 of a month, if no count exists for the last day of the previous month, the Money tab shows one quiet line (same style as "Nothing added for Friday"): "Know roughly what food was left on 30 Nov? The app guessed ₹34,000." with "Count" and "Leave it". "Leave it" is remembered for that month end.
 
 ## How food used is worked out
 
-Pure functions in `lib/money.ts`, whole rupees, integer maths, unit-tested. `summarize` gets what it needs as arguments.
+Pure functions in `lib/stock.ts`, called by `summarize` in `lib/money.ts`; whole rupees, integer maths, unit-tested. `summarize` gets what it needs as arguments.
 
 **Stock lines** are purchases of kind food or gas that have a quantity. Everything else is used on the day it is bought.
 
@@ -144,7 +144,7 @@ With no orders at all there is no opening day and nothing is moved. Food and gas
 
 - New table `stock_counts (day date primary key, amount int 0..10000000, updated_at)`, RLS on, no access for anon/authenticated, like the other money tables. Migration `0026_stock_counts.sql`, listed in `lib/migrations.ts`, recording itself in `schema_migrations`. (The parked inbox on commit `f2cb83c` also calls itself 0026; it takes the next number when it resumes.) Until the migration is run, the tab works as now with estimates only and the count sheet says a database update is needed.
 - Store interface: `stockCounts()`, `saveStockCount(day, amount)`, `removeStockCount(day)` in memory and Supabase stores, covered by `tests/support/store-contract.ts`.
-- `POST /api/admin/money` gains `{ count: { day, amount } }` and `{ uncount: day }` (owner PIN, as the route already requires). `GET` returns the counts, the days that have purchases and the days with orders for the calendar, and the summary with `used`, `bought`, `stockStart`, `stockEnd` and whether each stock figure is a count.
+- `POST /api/admin/money` gains `{ count: { day, amount } }` and `{ uncount: day }` (owner PIN, as the route already requires). `GET` returns the counts and the summary with food used (`out.food`), `bought.food`, and `stock` (start, end, and whether each is a count); with `countDay` and `countAmount` it is a dry run of a count not saved. The calendar's days with purchases and with orders come from `GET /api/admin/money/days`.
 - No change to `spends`, trips, items, or the trip save contract.
 
 ## Release
