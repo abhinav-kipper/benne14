@@ -28,9 +28,8 @@ export function MoneyPick(p: {
   onRepeat: () => void;
 }) {
   const q = p.find.trim();
-  const shown = (q ? p.tiles.filter((t) => t.name.toLowerCase().includes(q.toLowerCase())) : p.tiles).filter(
-    (t) => !p.similar.includes(t),
-  );
+  const shown = q ? p.tiles.filter((t) => t.name.toLowerCase().includes(q.toLowerCase())) : p.tiles;
+  const similar = p.similar.filter((t) => !shown.includes(t)); // those the name typed is not part of
   const tiles = (list: Tile[], id: string, pick: (t: Tile) => void) =>
     list.map((t) => (
       <button key={t.id} className="mn-tile" onClick={() => pick(t)} data-testid={`${id}-${t.id}`}>
@@ -98,10 +97,10 @@ export function MoneyPick(p: {
             </label>
           </div>
           <div className="mn-note">{q} is new. It is added to your list when you save.</div>
-          {p.similar.length > 0 && (
+          {similar.length > 0 && (
             <>
               <div className="mn-grp">Did you mean</div>
-              <div className="mn-tiles mn-three">{tiles(p.similar, 'mn-similar', p.pickSimilar)}</div>
+              <div className="mn-tiles mn-three">{tiles(similar, 'mn-similar', p.pickSimilar)}</div>
             </>
           )}
         </>
