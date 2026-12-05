@@ -229,7 +229,8 @@ test('with a finger: a swipe uncovers Delete, a hold moves the line, and the pag
   await expect(page.getByTestId(`closing-delete-${before[1]}`)).toBeVisible();
   // a tap on the open line closes it, and ticks nothing
   const was = await row.getAttribute('aria-checked');
-  await row.tap();
+  await touch('touchStart', b.x + 60, y);
+  await touch('touchEnd');
   await expect(page.getByTestId(`closing-delete-${before[1]}`)).toBeHidden();
   await expect(row).toHaveAttribute('aria-checked', was!);
 
