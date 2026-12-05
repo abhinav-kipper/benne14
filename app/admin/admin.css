@@ -4204,10 +4204,10 @@
 .adm .sheet.mn-sheet .mn-q .mn-amt {
   background: var(--s1);
 }
-/* the app's figure is a hint, never a value Save would take */
-.adm .sheet.mn-sheet .mn-q .mn-amt input::placeholder {
-  color: var(--i-ink2);
+/* the slip while the server works out a new figure: the last answer, dimmed */
+.adm .sheet.mn-sheet .mn-cslip.mn-wait {
   opacity: 0.45;
+  transition: opacity 120ms ease-out;
 }
 .adm .sheet.mn-sheet .mn-q + .mn-note,
 .adm .sheet.mn-sheet .mn-cslip + .mn-note {

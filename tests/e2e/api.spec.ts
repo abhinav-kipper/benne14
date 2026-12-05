@@ -471,4 +471,23 @@ test('Money: a count of food left and the month calendar refuse bad input in wor
     expect(r.status(), JSON.stringify(bad)).toBe(400);
     expect((await r.json()).error).toBeTruthy();
   }
+  // the count sheet's dry run: the same checks as saving, and an answer in words
+  for (const [q, error] of [
+    ['countDay=2026-12-01', 'The amount is whole rupees'],
+    ['countAmount=50', 'Pick a day up to today'],
+    ['countDay=2026-12-01&countAmount=x', 'The amount is whole rupees'],
+    ['countDay=2026-12-01&countAmount=1.5', 'The amount is whole rupees'],
+    ['countDay=2026-12-01&countAmount=-1', 'The amount is whole rupees'],
+    ['countDay=2026-12-01&countAmount=100000001', 'The amount is whole rupees'],
+    ['countDay=yesterday&countAmount=0', 'Pick a day up to today'],
+    ['countDay=2999-01-01&countAmount=0', 'Pick a day up to today'],
+    [
+      'countDay=2026-12-01&countAmount=9999999',
+      'That is more than everything bought since the last count. Check the figure.',
+    ],
+  ]) {
+    const r = await request.get(`/api/admin/money?from=2026-12-01&to=2026-12-01&${q}`, { headers: owner });
+    expect(r.status(), q).toBe(400);
+    expect((await r.json()).error, q).toBe(error);
+  }
 });

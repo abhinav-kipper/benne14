@@ -822,35 +822,50 @@ test('food bought by the kilo counts as it is used, and a count of what is left 
   await expect(slip.locator('h3')).toHaveText('How the app estimates');
   await expect(slip).toContainText('Your own count replaces the estimate for that night.');
 
-  // the count: nothing filled in for Save, a figure above all that was bought refused in words
+  // the count: the box holds the app's estimate; a figure above all that was bought is refused in words
+  // before Save, and one above a crore never reaches the server
   await page.getByTestId('money-store').click();
   const sheet = page.getByTestId('mn-count-sheet');
   await expect(sheet).toContainText('Only if you want to');
   await expect(sheet.locator('.ttl')).toHaveText('Food left in the store');
   await page.getByTestId('mn-day-today').click();
   await expect(sheet).toContainText('About how much food was in the store on the night of');
-  await expect(page.getByTestId('mn-count-amount')).toHaveValue('');
-  await expect(page.getByTestId('mn-count-amount')).toHaveAttribute(
-    'placeholder',
-    before.stock.end.toLocaleString('en-IN'),
-  );
+  const box = page.getByTestId('mn-count-amount');
+  const cslip = page.getByTestId('mn-count-slip');
+  const save = page.getByTestId('mn-count-save');
+  await expect(box).toHaveValue(before.stock.end.toLocaleString('en-IN'));
   await expect(sheet).toContainText(`${inr(before.stock.end)} is the app's estimate`);
-  await expect(page.getByTestId('mn-count-save')).toBeDisabled();
-  await page.getByTestId('mn-count-amount').fill('9999999');
-  await page.getByTestId('mn-count-save').click();
+  await expect(save).toHaveText(`Save ${inr(before.stock.end)}`);
+  await expect(save).toBeEnabled();
+  // the slip is the server's figures for the estimate as a count: the tab's own
+  await expect(cslip).not.toHaveClass(/mn-wait/);
+  await expect(cslip).toContainText('Food used');
+  await box.fill('9999999');
   await expect(page.getByTestId('mn-count-err')).toHaveText(
     'That is more than everything bought since the last count. Check the figure.',
   );
-  await page.getByTestId('mn-count-amount').fill('1000');
-  await expect(page.getByTestId('mn-count-slip')).toContainText(`Still in the store on ${short(today())}− ₹1,000`);
-  await expect(page.getByTestId('mn-count-save')).toHaveText('Save ₹1,000');
-  await page.getByTestId('mn-count-save').click();
+  await expect(save).toBeDisabled();
+  await box.fill('10000001');
+  await expect(save).toBeDisabled();
+  await expect(page.getByTestId('mn-count-err')).toHaveCount(0);
+  // a tap selects the figure in the box, so what is typed replaces it
+  await box.blur();
+  await box.click();
+  await page.keyboard.type('1000');
+  await expect(box).toHaveValue('1,000');
+  await expect(cslip).toContainText(`Still in the store on ${short(today())}− ₹1,000`);
+  await expect(cslip).not.toHaveClass(/mn-wait/);
+  await expect(page.getByTestId('mn-count-err')).toHaveCount(0);
+  const preview = (await cslip.locator('.mn-tot b').textContent()) ?? '';
+  await expect(save).toHaveText('Save ₹1,000');
+  await save.click();
   await expect(sheet).toHaveCount(0);
 
   // "Kept" moves by exactly what food used moved by
   const after = (await money(request)).summary;
   expect(after.stock).toMatchObject({ end: 1000, endCounted: true });
   expect(after.out.food).toBe(after.stock.start + after.bought.food - 1000);
+  expect(preview).toBe(inr(after.out.food)); // the slip said what the tab now shows
   expect(after.kept - before.kept).toBe(before.out.food - after.out.food);
   await expect(page.getByTestId('money-kept')).toHaveText(after.kept < 0 ? `−${inr(-after.kept)}` : inr(after.kept));
   expect(await figure(page, 'money-used')).toBe(after.out.food);
@@ -861,6 +876,7 @@ test('food bought by the kilo counts as it is used, and a count of what is left 
   await page.getByTestId('money-store').click();
   await page.getByTestId('mn-day-today').click();
   await expect(sheet).toContainText('₹1,000 is your count for this night.');
+  await expect(box).toHaveValue('1,000');
   await page.getByTestId('mn-count-remove').click();
   await page.getByTestId('mn-count-remove').click();
   await expect(sheet).toHaveCount(0);
@@ -935,4 +951,85 @@ test('the yellow add button never covers the last purchase', async ({ page, requ
   const fab = (await page.getByTestId('money-add').boundingBox())!;
   expect(row.y + row.height).toBeLessThanOrEqual(fab.y);
   await removeFrom(request, keys);
+});
+
+// The count sheet's slip is the server's dry run: the same figures as saving the count gives, also in
+// the case where a count reshapes the days before it (no count the night before the month, food in
+// the store when it began).
+test('a dry run of a count gives exactly the figures the saved count does, and writes nothing', async ({ request }) => {
+  const t = today();
+  const m = (back: number, d: number) =>
+    new Date(Date.UTC(Number(t.slice(0, 4)), Number(t.slice(5, 7)) - 1 - back, d)).toISOString().slice(0, 10);
+  const first = m(1, 1); // last month
+  const last = m(0, 0); // its last night
+  const keys = [`dry-a-${Date.now()}`, `dry-b-${Date.now()}`];
+  expect(
+    (await change(request, trip(keys[0], m(2, 20), [{ itemId: 'tea-leaves', qty: 6, unit: 'kg', amount: 3600 }]))).ok(),
+  ).toBe(true);
+  expect(
+    (await change(request, trip(keys[1], m(1, 10), [{ itemId: 'tea-leaves', qty: 4, unit: 'kg', amount: 2400 }]))).ok(),
+  ).toBe(true);
+  const get = async (q = '') =>
+    await (await request.get(`/api/admin/money?from=${first}&to=${last}${q}`, { headers: H })).json();
+  const before = await get();
+  expect(before.counts.filter((c: { day: string }) => c.day === addDay(first, -1) || c.day === last)).toEqual([]);
+  expect(before.summary.stock.start).toBeGreaterThan(0);
+  const amount = 300;
+  const dry = await get(`&countDay=${last}&countAmount=${amount}`);
+  expect((await get()).counts).toEqual(before.counts); // nothing written
+  expect((await change(request, { count: { day: last, amount } })).ok()).toBe(true);
+  const saved = await get();
+  expect(dry.summary).toEqual(saved.summary);
+  expect(saved.summary.stock).toMatchObject({ end: amount, endCounted: true });
+  // the count moved the month's opening figure too: why the slip cannot be worked out in the browser
+  expect(saved.summary.stock.start).not.toBe(before.summary.stock.start);
+  expect((await change(request, { uncount: last })).ok()).toBe(true);
+  await removeFrom(request, keys);
+});
+
+const addDay = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+
+// In a month's first days the tab asks, once, about the food left on the night before it began.
+test('in the first days of a month the tab asks about the food left, and "Leave it" is remembered', async ({
+  page,
+  request,
+}) => {
+  const first = monthStart();
+  const eve = addDay(first, -1);
+  const key = `ask-${Date.now()}`;
+  expect(
+    (
+      await change(
+        request,
+        trip(key, addDay(eve, -14), [{ itemId: 'coffee-powder', qty: 2, unit: 'kg', amount: 1500 }]),
+      )
+    ).ok(),
+  ).toBe(true);
+  expect((await change(request, { uncount: eve })).ok()).toBe(true);
+  // the phone's clock on the 1st, in the morning (the server's day is today: never earlier)
+  await page.clock.setFixedTime(new Date(`${first}T10:00:00+05:30`));
+  await owner(page);
+  const guess = (await (await request.get(`/api/admin/money?from=${first}&to=${first}`, { headers: H })).json()).summary
+    .stock.start;
+  const ask = page.getByTestId('mn-count-ask');
+  await expect(ask).toHaveText(
+    new RegExp(`Know roughly what food was left on ${short(eve)}\\? The app guessed ${inr(guess)}\\.`),
+  );
+  await page.getByTestId('mn-count-ask-go').click();
+  const sheet = page.getByTestId('mn-count-sheet');
+  const long = new Date(eve + 'T12:00:00Z')
+    .toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+    .replace(',', '');
+  await expect(sheet).toContainText(`About how much food was in the store on the night of ${long}?`);
+  await expect(page.getByTestId('mn-count-amount')).toHaveValue(guess.toLocaleString('en-IN'));
+  await sheet.getByLabel('Close').click();
+  await expect(sheet).toHaveCount(0);
+  await page.getByTestId('mn-count-leave').click();
+  await expect(ask).toHaveCount(0);
+  await page.reload();
+  await page.getByTestId('tab-money').click();
+  await expect(page.getByTestId('money-store')).toBeVisible();
+  await expect(ask).toHaveCount(0);
+  expect(await page.evaluate((k) => localStorage.getItem(k), `benne14.countLeft.${eve.slice(0, 7)}`)).toBe('1');
+  await removeFrom(request, [key]);
 });

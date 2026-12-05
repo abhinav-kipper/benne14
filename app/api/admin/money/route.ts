@@ -23,11 +23,13 @@ export const dynamic = 'force-dynamic';
 
 const newId = (prefix: string) => `${prefix}-${randomBytes(6).toString('hex').slice(0, 8)}`;
 const MAX_DAYS = 400;
+const TOO_MUCH = 'That is more than everything bought since the last count. Check the figure.';
 const EVER = '2000-01-01'; // before any purchase: food still in the store needs every one of them
 
 // Owner app → Money. ?from&to (IST days): what came in, what went out and what was kept, with the
 // tiles to add a purchase from, the monthly costs and the purchases in the period, and the owner's
-// counts of food left.
+// counts of food left. &countDay&countAmount: a dry run of a count not saved yet (the count sheet's
+// preview): the figures as they would be with it, worked out by the same code, nothing written.
 export async function GET(req: Request) {
   const denied = adminDenied(req);
   if (denied) return denied;
@@ -49,6 +51,15 @@ export async function GET(req: Request) {
       store.stockCounts(),
       store.firstOrderDay(),
     ]);
+    let tried = counts;
+    if (q.has('countDay') || q.has('countAmount')) {
+      const raw = q.get('countAmount') ?? '';
+      const c = cleanCount({ day: q.get('countDay'), amount: /^\d{1,9}$/.test(raw) ? Number(raw) : raw }, today);
+      if ('error' in c) return json({ error: c.error }, 400);
+      const others = counts.filter((x) => x.day !== c.day);
+      if (c.amount > maxCount(lotsOf(spends, openingDay), others, c.day)) return json({ error: TOO_MUCH }, 400);
+      tried = [...others, c].sort((a, b) => a.day.localeCompare(b.day));
+    }
     const items = allItems(own);
     const hiddenItems = allItems(own, true).filter((i) => i.hidden);
     const recent = spends.filter((s) => s.day >= addDays(today, -LOOK_BACK));
@@ -57,7 +68,7 @@ export async function GET(req: Request) {
       ready: store.kind === 'memory' || applied.includes('0021_money'),
       stockReady: store.kind === 'memory' || applied.includes('0026_stock_counts'),
       today,
-      summary: summarize(orders, spends, costs, quiet, from, to, today, { counts, openingDay }),
+      summary: summarize(orders, spends, costs, quiet, from, to, today, { counts: tried, openingDay }),
       tiles,
       hiddenItems,
       buyers: buyersOf(recent),
@@ -168,8 +179,7 @@ export async function POST(req: Request) {
         store.firstOrderDay(),
       ]);
       const others = counts.filter((x) => x.day !== c.day);
-      if (c.amount > maxCount(lotsOf(spends, openingDay), others, c.day))
-        return json({ error: 'That is more than everything bought since the last count. Check the figure.' }, 400);
+      if (c.amount > maxCount(lotsOf(spends, openingDay), others, c.day)) return json({ error: TOO_MUCH }, 400);
       await store.saveStockCount(c);
       return json({ count: c });
     }

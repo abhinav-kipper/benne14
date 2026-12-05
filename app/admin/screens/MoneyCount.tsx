@@ -1,9 +1,10 @@
 'use client';
 // Food left in the store: the owner's rough count, in rupees, of the food in the store at the end of
 // a night. It replaces the app's estimate for that night (lib/stock.ts). Optional, changed or removed
-// from the same sheet. Nothing is filled in for Save: the app's figure shows only as a hint, so a
-// count is always one the owner typed.
-import { useEffect, useState } from 'react';
+// from the same sheet. The box holds the app's estimate (or the count already saved), selected when
+// tapped so typing replaces it. The slip under it is the server's own dry run of the count (the same
+// code as the tab), so what it says is what the tab shows after saving.
+import { useEffect, useState, type FocusEvent, type MouseEvent } from 'react';
 import { admin, ApiError } from '@/lib/client';
 import type { MoneySummary } from '@/lib/money';
 import type { StockCount } from '@/lib/stock';
@@ -12,6 +13,8 @@ import { Bin } from './MoneyAddParts';
 import { MoneyDay } from './MoneyDay';
 import { dm, longDm, monthName, span } from './MoneyStock';
 import { inr, type Ctx } from './shared';
+
+const MAX_COUNT = 1_00_00_000; // the most a count can be (cleanCount); a bigger one is a typo
 import { Grab } from './Grab';
 
 export function MoneyCount(
@@ -26,8 +29,10 @@ export function MoneyCount(
 ) {
   const { pin, onAuthError } = p;
   const [day, setDay] = useState(p.day);
-  const [typed, setTyped] = useState('');
+  const [typed, setTyped] = useState<string | null>(null); // null: the box holds its own figure
   const [s, setS] = useState<MoneySummary | null>(null);
+  // the dry run for a figure: the tab's figures as they would be with it saved, or why it is refused
+  const [pv, setPv] = useState<{ amount: number; s: MoneySummary | null; refused: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const first = `${day.slice(0, 8)}01`;
@@ -36,6 +41,7 @@ export function MoneyCount(
   useEffect(() => {
     let live = true;
     setS(null);
+    setPv(null);
     admin.money(pin, first, day).then(
       (r) => live && setS(r.summary),
       (e) => {
@@ -50,8 +56,34 @@ export function MoneyCount(
   }, [pin, onAuthError, first, day]);
 
   const saved = p.counts.find((c) => c.day === day) ?? null;
-  const amount = /^\d{1,8}$/.test(typed) ? Number(typed) : null;
-  const figure = amount ?? s?.stock.end ?? null;
+  const held = saved?.amount ?? s?.stock.end ?? null;
+  const text = typed ?? (held === null ? '' : String(held));
+  const amount = /^\d{1,8}$/.test(text) ? Number(text) : null;
+  const tooBig = amount !== null && amount > MAX_COUNT;
+
+  // asked once the typing stops; the last answer stays on screen, dimmed, until the next one is in
+  useEffect(() => {
+    if (!s || amount === null || tooBig) return;
+    let live = true;
+    const t = setTimeout(() => {
+      admin.money(pin, first, day, { day, amount }).then(
+        (r) => live && setPv({ amount, s: r.summary, refused: null }),
+        (e) => {
+          if (!live) return;
+          onAuthError(e);
+          if (e instanceof ApiError && e.status === 400)
+            setPv((o) => ({ amount, s: o?.s ?? null, refused: e.message }));
+        },
+      );
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [pin, onAuthError, first, day, amount, tooBig, s]);
+  const fresh = pv !== null && pv.amount === amount;
+  const refused = fresh ? pv.refused : null;
+  const shown = pv?.s ?? null;
   const whole = addDays(day, 1).slice(8) === '01'; // the last night of its month
   const period = whole ? `in ${monthName(day)}` : span(first, day);
   const run = async (b: Parameters<typeof admin.moneyChange>[1]) => {
@@ -60,12 +92,12 @@ export function MoneyCount(
     try {
       await admin.moneyChange(pin, b);
       await p.changed();
-      p.close();
+      p.close(); // the sheet is gone: nothing more to set on it
     } catch (e) {
       onAuthError(e);
       setErr(e instanceof ApiError ? e.message : 'Not saved: no internet.');
+      setBusy(false);
     }
-    setBusy(false);
   };
 
   return (
@@ -88,7 +120,7 @@ export function MoneyCount(
           day={day}
           setDay={(d) => {
             setDay(d);
-            setTyped('');
+            setTyped(null);
             setErr(null);
           }}
           today={p.today}
@@ -102,8 +134,17 @@ export function MoneyCount(
                 id="mn-count-amount"
                 inputMode="numeric"
                 autoComplete="off"
-                placeholder={s ? s.stock.end.toLocaleString('en-IN') : ''}
-                value={typed ? Number(typed).toLocaleString('en-IN') : ''}
+                value={text ? Number(text).toLocaleString('en-IN') : ''}
+                onFocus={(e: FocusEvent<HTMLInputElement>) => {
+                  e.currentTarget.select();
+                  e.currentTarget.dataset.sel = '1';
+                }}
+                onMouseUp={(e: MouseEvent<HTMLInputElement>) => {
+                  // the tap that focused it would undo the selection
+                  if (!e.currentTarget.dataset.sel) return;
+                  e.preventDefault();
+                  delete e.currentTarget.dataset.sel;
+                }}
                 onChange={(e) => {
                   setTyped(e.target.value.replace(/\D/g, '').slice(0, 8));
                   setErr(null);
@@ -119,35 +160,39 @@ export function MoneyCount(
                 : `${inr(s.stock.end)} is the app's estimate, from what was bought and how fast each thing runs out. Change it if you know better. A rough figure is fine.`}
             </p>
           )}
-          {s && figure !== null && (
-            <>
-              <div className="mn-tripslip mn-cslip" data-testid="mn-count-slip">
-                {s.stock.start > 0 && (
-                  <div className="mn-tl">
-                    <div>In the store on {dm(first)}</div>
-                    <b>{inr(s.stock.start)}</b>
-                  </div>
-                )}
+          {shown && (
+            <div
+              className={`mn-tripslip mn-cslip ${fresh && !refused ? '' : 'mn-wait'}`}
+              aria-busy={!fresh}
+              data-testid="mn-count-slip"
+            >
+              {shown.stock.start > 0 && (
                 <div className="mn-tl">
-                  <div>Bought {period}</div>
-                  <b>
-                    {s.stock.start > 0 ? '+ ' : ''}
-                    {inr(s.bought.food)}
-                  </b>
+                  <div>In the store on {dm(first)}</div>
+                  <b>{inr(shown.stock.start)}</b>
                 </div>
-                <div className="mn-tl">
-                  <div>Still in the store on {dm(day)}</div>
-                  <b>− {inr(figure)}</b>
-                </div>
-                <div className="mn-tot">
-                  <span>Food used {period}</span>
-                  <b>{inr(s.stock.start + s.bought.food - figure)}</b>
-                </div>
+              )}
+              <div className="mn-tl">
+                <div>Bought {period}</div>
+                <b>
+                  {shown.stock.start > 0 ? '+ ' : ''}
+                  {inr(shown.bought.food)}
+                </b>
               </div>
-              <p className="mn-note">
-                This {inr(figure)} is counted in {monthName(addDays(day, 1))}, as it gets used.
-              </p>
-            </>
+              <div className="mn-tl">
+                <div>Still in the store on {dm(day)}</div>
+                <b>− {inr(shown.stock.end)}</b>
+              </div>
+              <div className="mn-tot">
+                <span>Food used {period}</span>
+                <b>{inr(shown.out.food)}</b>
+              </div>
+            </div>
+          )}
+          {amount !== null && !tooBig && !refused && (
+            <p className="mn-note">
+              This {inr(amount)} is counted in {monthName(addDays(day, 1))}, as it gets used.
+            </p>
           )}
           {!p.stockReady && (
             <p className="mn-note" data-testid="mn-count-update">
@@ -167,20 +212,20 @@ export function MoneyCount(
           )}
         </div>
 
-        {err && (
+        {(err ?? refused) && (
           <div className="err" data-testid="mn-count-err">
-            {err}
+            {err ?? refused}
           </div>
         )}
         <div className="mn-foot">
           {p.stockReady ? (
             <button
               className="btn y"
-              disabled={busy || amount === null || amount === saved?.amount}
+              disabled={busy || amount === null || tooBig || refused !== null}
               onClick={() => run({ count: { day, amount: amount! } })}
               data-testid="mn-count-save"
             >
-              {amount === null ? 'Nothing typed yet' : `Save ${inr(amount)}`}
+              {amount === null ? 'Save' : `Save ${inr(amount)}`}
             </button>
           ) : (
             <button className="btn o" onClick={p.close}>

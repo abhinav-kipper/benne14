@@ -46,8 +46,12 @@ export interface TestRun {
 export const admin = {
   report: (pin: string, from: string, to: string) =>
     call<Report>(`/api/admin/report?from=${from}&to=${to}`, { headers: pinHeader(pin) }),
-  money: (pin: string, from: string, to: string) =>
-    call<MoneyReport>(`/api/admin/money?from=${from}&to=${to}`, { headers: pinHeader(pin) }),
+  // `count`: a dry run, the figures as they would be with that count saved (nothing is written)
+  money: (pin: string, from: string, to: string, count?: StockCount) =>
+    call<MoneyReport>(
+      `/api/admin/money?from=${from}&to=${to}` + (count ? `&countDay=${count.day}&countAmount=${count.amount}` : ''),
+      { headers: pinHeader(pin) },
+    ),
   moneyChange: <T = unknown>(pin: string, b: MoneyChange) =>
     call<T>('/api/admin/money', { method: 'POST', body: JSON.stringify(b), headers: pinHeader(pin) }),
   // A month's calendar: the days something was added, and the past days with orders and nothing added.
