@@ -126,6 +126,12 @@ describe('owner reports', () => {
     expect(e).toMatchObject({ takings: 0, orders: 0, avgBill: 0, refunds: { count: 0, amount: 0 } });
   });
 
+  it('busy hours run to the day’s closing time: 10 pm on a weekday, 11 pm at the weekend', () => {
+    expect(summarize([], '2026-12-04', '2026-12-04').hours.at(-1)!.hour).toBe(21); // Friday: the 9 pm hour is the last
+    expect(summarize([], '2026-12-05', '2026-12-05').hours.at(-1)!.hour).toBe(22); // Saturday
+    expect(summarize([], '2026-11-30', '2026-12-06').hours.at(-1)!.hour).toBe(22); // a week with a weekend in it
+  });
+
   it('CSV for the CA: paid bills (refunds marked), GST per day, dishes', () => {
     const bills = billsCsv(orders).trim().split('\r\n');
     expect(bills).toHaveLength(1 + 5); // header + 4 counted + 1 refunded

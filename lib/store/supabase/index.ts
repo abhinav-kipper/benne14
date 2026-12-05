@@ -1,8 +1,9 @@
 // Supabase-backed store. Server only: uses the service role key; tables have RLS with no public policies.
-// One file per area (orders, menu, events, offers, system, money); each exports plain functions that take
+// One file per area (orders, menu, events, offers, system, money, closing); each exports plain functions that take
 // the database client first. This file gives them the client and presents them as one Store.
 import { createClient } from '@supabase/supabase-js';
 import type { Store } from '../index';
+import * as closing from './closing';
 import * as events from './events';
 import * as menu from './menu';
 import * as money from './money';
@@ -61,6 +62,7 @@ export function supabaseStore(url: string, serviceKey: string, fetchImpl?: typeo
     ...bind(db, offers),
     ...bind(db, system),
     ...bind(db, money),
+    ...bind(db, closing),
     ...bind(db, whatsapp),
   };
 }

@@ -1,4 +1,5 @@
 // What the owner app asks the server; every call carries the owner PIN.
+import type { ClosingView, Group } from '../closing';
 import type { CodeStats } from '../codestats';
 import type { Customer, DiscountCode, KioskSettings } from '../discounts';
 import { type Alert, type Device, type ErrorEntry, type Problem } from '../system';
@@ -53,6 +54,10 @@ export const admin = {
   // A month's calendar: the days something was added, and the past days with orders and nothing added.
   moneyDays: (pin: string, month: string) =>
     call<{ added: string[]; missed: string[] }>(`/api/admin/money/days?month=${month}`, { headers: pinHeader(pin) }),
+  // Today → Closing (app/api/admin/closing): tonight's list, and one change at a time
+  closing: (pin: string) => call<ClosingView>('/api/admin/closing', { headers: pinHeader(pin) }),
+  closingChange: (pin: string, b: ClosingChange) =>
+    call<ClosingView>('/api/admin/closing', { method: 'POST', body: JSON.stringify(b), headers: pinHeader(pin) }),
   events: (pin: string) => callList<AdminEvent>('/api/admin/events', { headers: pinHeader(pin) }),
   ordersOn: (pin: string, day: string) => callList<Order>(`/api/admin/orders?day=${day}`, { headers: pinHeader(pin) }),
   orderEvents: (pin: string, id: string) =>
@@ -251,3 +256,10 @@ export type MoneyChange =
   | { count: StockCount }
   | { uncount: string };
 export type { SpendItem };
+// Today → Closing (app/api/admin/closing)
+export type ClosingChange =
+  | { tick: string; by: string }
+  | { untick: string }
+  | { line: { id?: string; name: string; grp: Group } }
+  | { hide: string; on?: boolean }
+  | { order: { grp: Group; ids: string[] }[] };

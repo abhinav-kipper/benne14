@@ -15,7 +15,7 @@ import {
 } from './orders';
 
 export { counts }; // the one rule for what counts as takings lives in lib/orders.ts
-import { SHOP } from './shop';
+import { closeOn, SHOP } from './shop';
 
 export interface DishRow {
   itemId: string;
@@ -97,7 +97,11 @@ export function summarize(all: Order[], fromDay: string, toDay: string): Summary
   }
   const seen = [...byHour.keys()];
   const first = Math.min(SHOP.hours.open, ...seen);
-  const last = Math.max(SHOP.hours.close - 1, ...seen);
+  // the latest closing hour of any day in the range (a weekend day closes later)
+  const closes = Array.from({ length: Math.max(1, Math.min(7, daysBetween(fromDay, toDay))) }, (_, i) =>
+    closeOn(addDays(fromDay, i)),
+  );
+  const last = Math.max(Math.max(...closes) - 1, ...seen);
   const hours = Array.from({ length: last - first + 1 }, (_, i) => {
     const on = byHour.get(first + i) ?? [];
     return {

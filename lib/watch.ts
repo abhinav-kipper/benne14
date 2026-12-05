@@ -2,11 +2,12 @@
 // the shop's screens and the server have reported, work out what is wrong (lib/system.ts), and
 // tell the phones about anything new.
 import 'server-only';
+import { closingWatch } from './closing-load';
 import { MIGRATIONS } from './migrations';
-import { istHour } from './orders';
+import { istDay, istHour } from './orders';
 import { pushToAll } from './push';
 import { ownerPin, paymentMode } from './server';
-import { SHOP } from './shop';
+import { closeOn, SHOP } from './shop';
 import type { Store } from './store';
 import { alertChanges, problems, worthAPush, isNote, upiState } from './system';
 import { isTestMode } from './testmode';
@@ -40,7 +41,7 @@ export async function systemReport(store: Store) {
     phones: subs.length, // how many phones have notifications on
     problems: problems({
       now,
-      open: hour >= SHOP.hours.watchFrom && hour < SHOP.hours.close,
+      open: hour >= SHOP.hours.watchFrom && hour < closeOn(istDay(new Date(now))),
       build: BUILD_ID,
       screensBuild: SCREENS_ID,
       devices,
@@ -80,6 +81,12 @@ export async function watch(store: Store): Promise<{ fresh: number; gone: number
       body: 'If you turned Cash on for this, you can turn it off: Offers → On the kiosk.',
       tag: 'upi-down',
     });
+  // The closing checklist's two notifications (lib/closing.ts): never the reason the check fails.
+  try {
+    pushed += await closingWatch(store);
+  } catch (e) {
+    console.error('closing watch failed', e instanceof Error ? e.message : e);
+  }
   return { fresh: fresh.length, gone: gone.length, pushed };
 }
 
