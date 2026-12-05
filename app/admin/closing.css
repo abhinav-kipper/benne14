@@ -292,7 +292,7 @@ body:has(.adm > .ck) {
   flex-wrap: wrap;
   row-gap: 10px;
 }
-.ck .ck-acts {
+.ck .ck-two {
   flex: 1 0 100%;
   display: flex;
   gap: 8px;

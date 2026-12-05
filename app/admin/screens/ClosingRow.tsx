@@ -47,7 +47,7 @@ export function AutoRow(p: { l: NightLine; add?: () => void; none?: () => void; 
         <Tick on={l.done} />
         <Words l={l} />
         {p.add && !l.done && (
-          <span className="ck-acts">
+          <span className="ck-two">
             <button className="ck-go" onClick={p.add} disabled={p.busy} data-testid="closing-add-costs">
               Add
             </button>
