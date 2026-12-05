@@ -31,6 +31,7 @@ export class Lift {
   private calm: boolean;
   private ended = false;
   private up = new Map<Slot, number>(); // how far each line moved up to close the hole
+  private home: { grp: Group; at: number }; // where the line was lifted from
 
   constructor(
     private root: HTMLElement,
@@ -77,6 +78,7 @@ export class Lift {
     for (const r of this.rows) if (r !== this.me) r.el.style.transition = this.calm ? '' : SHIFT;
     for (const a of this.adds) a.el.style.transition = this.calm ? '' : SHIFT;
     this.tgt = { grp: this.me.grp, at: this.index(this.me.grp, this.me.top + this.me.h / 2) };
+    this.home = this.tgt;
     this.place();
     this.tick();
   }
@@ -149,6 +151,12 @@ export class Lift {
   // every group on the page, also one with no lines left (a line can be dropped into it)
   private groups(): Group[] {
     return [...new Set([...this.cards.map((c) => c.grp), ...this.rows.map((r) => r.grp)])];
+  }
+
+  // The touch was cancelled: the copy settles back where the line was lifted from; `done` hears null.
+  cancel(done: (o: Order | null) => void) {
+    this.tgt = this.home;
+    this.drop(done);
   }
 
   // Let go: the copy settles into the landing place, then the page is told the new order. `done`

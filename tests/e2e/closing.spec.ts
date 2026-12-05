@@ -136,6 +136,13 @@ test('a line swiped left is deleted with its Delete button, and can be put back'
   await expect(page.getByTestId('closing-tawa')).toHaveCount(0);
   await expect(page.getByTestId('closing-of')).toHaveText('of 12 done');
   expect((await view(request)).deleted.map((l) => l.id)).toContain('tawa');
+  // its name typed again: the server's words say where it went, not "already on the list"
+  await page.getByTestId('closing-new-kitchen').click();
+  await page.getByTestId('closing-name-kitchen').fill('tawa and counters cleaned');
+  await page.getByTestId('closing-save-kitchen').click();
+  await expect(page.getByTestId('closing-add-note-kitchen')).toHaveText(
+    'That was deleted. Put it back from Deleted lines.',
+  );
 
   await page.getByTestId('closing-deleted').click();
   await page.getByTestId('closing-put-back-tawa').click();
@@ -161,6 +168,41 @@ test('press and hold lifts a line, and it is dropped lower down', async ({ page,
   await expect(page.locator('[data-grp="kitchen"] .ck-sw').first()).toHaveAttribute('data-id', before[1]);
   await expect(box(page, 'gas')).toHaveAttribute('aria-checked', 'true'); // still ticked: a move is not a tap
   await change(request, { order: [{ grp: 'kitchen', ids: before }] }); // as it was
+});
+
+test('a lifted line whose touch is taken away (a call comes in) goes back, and nothing is saved', async ({
+  page,
+  request,
+}) => {
+  await owner(page);
+  await open(page);
+  const before = await kitchen(request);
+  const row = box(page, before[0]);
+  await row.scrollIntoViewIfNeeded();
+  const b = (await row.boundingBox())!;
+  let sent = 0;
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().includes('/api/admin/closing')) sent++;
+  });
+  await page.evaluate(() => {
+    const w = window as unknown as { pid: number };
+    addEventListener('pointerdown', (e) => (w.pid = e.pointerId), true);
+  });
+  await page.mouse.move(b.x + 150, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(600); // held: it lifts
+  await page.mouse.move(b.x + 150, b.y + b.height * 1.6, { steps: 10 }); // past the next line
+  await page.evaluate((id) => {
+    const el = document.querySelector(`[data-testid="closing-${id}"] .ck-row`)!;
+    const pointerId = (window as unknown as { pid: number }).pid;
+    el.dispatchEvent(new PointerEvent('pointercancel', { pointerId, pointerType: 'mouse', bubbles: true }));
+  }, before[0]);
+  await page.mouse.up();
+  await expect(page.locator('.ck-float .ck-row')).toHaveCount(0); // the lifted copy is gone
+  await expect(page.locator('[data-grp="kitchen"] .ck-sw').first()).toHaveAttribute('data-id', before[0]);
+  await page.waitForTimeout(500);
+  expect(sent).toBe(0);
+  expect(await kitchen(request)).toEqual(before);
 });
 
 test("Today's costs added turns done after a purchase; its Add opens the Money sheet", async ({ page, request }) => {

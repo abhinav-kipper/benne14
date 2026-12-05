@@ -58,6 +58,7 @@ type Mode = 'idle' | 'maybe' | 'swipe' | 'lift' | 'scroll';
 export interface Lifted {
   move: (y: number) => void;
   drop: () => void;
+  cancel: () => void; // the touch was taken away (a call came in): back where it was, nothing saved
 }
 
 export function LineRow(p: {
@@ -194,7 +195,8 @@ export function LineRow(p: {
     s.mode = 'idle';
     s.id = -1;
     if (was === 'lift') {
-      s.lifted?.drop();
+      if (e.type === 'pointercancel') s.lifted?.cancel();
+      else s.lifted?.drop();
       s.lifted = null;
     } else if (was === 'swipe') {
       const a = s.hist[0],

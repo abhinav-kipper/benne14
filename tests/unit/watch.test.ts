@@ -187,4 +187,26 @@ describe('the closing checklist’s notifications', () => {
     vi.setSystemTime(new Date('2026-12-07T21:45:00+05:30')); // inside: it does read
     await expect(closingWatch(none)).rejects.toThrow(/read/);
   });
+
+  it('once both notifications have gone, reads only what was sent and nothing else', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-07T22:40:00+05:30'));
+    const s = new MemoryStore();
+    await s.markClosingSent('2026-12-07', 'start');
+    await s.markClosingSent('2026-12-07', 'late');
+    const called: string[] = [];
+    const watched = new Proxy(s, {
+      get: (t, k) => {
+        const f = Reflect.get(t, k);
+        return typeof f === 'function'
+          ? (...a: unknown[]) => {
+              called.push(String(k));
+              return f.apply(t, a);
+            }
+          : f;
+      },
+    });
+    expect(await closingWatch(watched)).toBe(0);
+    expect(called).toEqual(['closingSent']);
+  });
 });

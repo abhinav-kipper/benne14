@@ -16,6 +16,7 @@ components/                          Fit (scaled fixed-size designs), PinGate, C
 lib/menu.ts  pricing.ts  orders.ts   menu in code + owner overrides (mergeCatalog), pricing + GST, order model
 lib/reports.ts  admin.ts  server.ts  dashboard numbers, input cleaning, PINs + lockout + rate limits
 lib/stock.ts  money-add.ts          food used: lots, the estimate, counts (docs/money.md); what the add sheet offers first
+lib/closing.ts  closing-load.ts     the nightly closing checklist: the list, ticks, when its two notifications go (docs/closing.md)
 lib/client/                          every browser API call and hook, one file per concern; import from '@/lib/client'
 lib/gateway.ts  easebuzz.ts          payments; lib/kioskkey.ts the kiosk's signed key
 lib/system.ts  watch.ts  push.ts     System page rules, the check that runs them, notifications

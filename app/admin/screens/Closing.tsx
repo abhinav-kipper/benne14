@@ -56,16 +56,23 @@ export function Closing(p: Ctx & { back: () => void }) {
   const lift = useRef<Lift | null>(null);
   const viewRef = useRef(v);
   viewRef.current = v;
-  // A read that began before the latest change here (or while one is saving, or a line is lifted)
-  // would put the old picture back on screen: it is dropped.
+  // A read that began before the latest change here had its answer (or while one is saving, or a
+  // line is lifted) would put the old picture back on screen: it is dropped. An answer that comes
+  // while a line is lifted waits in `held` until the drop, so the list does not move under the finger.
   const changedAt = useRef(0);
+  const settledAt = useRef(0);
   const saving = useRef(0);
+  const held = useRef<ClosingView | null>(null);
+  const show = (x: ClosingView) => {
+    if (lift.current) held.current = x;
+    else setV(x);
+  };
 
   const load = useCallback(async () => {
     const started = Date.now();
     try {
       const r = await admin.closing(pin);
-      if (started < changedAt.current || saving.current > 0 || lift.current) return;
+      if (started < changedAt.current || started < settledAt.current || saving.current > 0 || lift.current) return;
       setV(r);
       setErr(null);
     } catch (e) {
@@ -117,13 +124,15 @@ export function Closing(p: Ctx & { back: () => void }) {
     try {
       const r = await admin.closingChange(pin, b);
       saving.current--;
-      if (saving.current === 0) setV(r);
+      settledAt.current = Date.now();
+      if (saving.current === 0) show(r);
       setUnsaved(null);
       return true;
     } catch (e) {
       saving.current--;
+      settledAt.current = Date.now();
       onAuthError(e);
-      if (mine === changedAt.current && before) setV(before);
+      if (mine === changedAt.current && before) show(before);
       // the server's own words for a refusal (a name already there, the database update); else the internet
       said(e instanceof ApiError && (e.status < 500 || e.status === 503) ? e.message : NO_NET);
       changedAt.current = 0;
@@ -181,6 +190,12 @@ export function Closing(p: Ctx & { back: () => void }) {
   };
   const reorder = (o: Order | null) => {
     lift.current = null;
+    const h = held.current; // what came in while the line was held: drawn now, under the new order
+    held.current = null;
+    if (h) {
+      viewRef.current = h;
+      if (!o) setV(h);
+    }
     if (!o) return;
     const pos = new Map(o.flatMap((g) => g.ids.map((id, i) => [id, { grp: g.grp, i }] as const)));
     change(
@@ -205,7 +220,7 @@ export function Closing(p: Ctx & { back: () => void }) {
     setOpen(null);
     const l = new Lift(root.current, layer.current, id, y);
     lift.current = l;
-    return { move: (cy) => l.move(cy), drop: () => l.drop(reorder) };
+    return { move: (cy) => l.move(cy), drop: () => l.drop(reorder), cancel: () => l.cancel(reorder) };
   };
   const addCosts = async () => {
     if (!n) return;
@@ -220,8 +235,8 @@ export function Closing(p: Ctx & { back: () => void }) {
   };
 
   const lines = n?.lines ?? [];
-  const taken = (name: string) =>
-    [...lines, ...(v?.deleted ?? [])].some((l) => l.name.toLowerCase() === name.toLowerCase());
+  // only the lines on screen: for a deleted one the server says where to put it back
+  const taken = (name: string) => lines.some((l) => l.name.toLowerCase() === name.toLowerCase());
   const ask_ = ask && 'del' in ask ? lines.find((l) => l.id === ask.del) : null;
   return (
     <>
