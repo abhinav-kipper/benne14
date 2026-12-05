@@ -219,7 +219,7 @@ test('the Money API: owner PIN, bad input refused in words, retries saved once',
   let d = await money(request);
   expect(d.counts.filter((c: { day: string }) => c.day === today())).toEqual([{ day: today(), amount: 50 }]);
   expect(d.summary.stock).toMatchObject({ end: 50, endCounted: true });
-  expect(d).toMatchObject({ stockReady: true, usual: [], repeat: null });
+  expect(d).toMatchObject({ stockReady: true });
   // the month's calendar has the day of the purchase
   const days = await (await request.get(`/api/admin/money/days?month=${today().slice(0, 7)}`, { headers: H })).json();
   expect(days.added).toContain(today());
@@ -231,6 +231,40 @@ test('the Money API: owner PIN, bad input refused in words, retries saved once',
   expect(d.counts.filter((c: { day: string }) => c.day === today())).toEqual([]);
   expect(d.summary.stock.endCounted).toBe(false);
   expect((await change(request, { removeTrip: trip.key })).ok()).toBe(true);
+
+  // the add sheet's offers: an item with no unit bought on 3 days is a usual row; the latest bill of
+  // 4 or more lines is the one to repeat
+  const day = (back: number) => new Date(Date.parse(today() + 'T00:00:00Z') - back * 864e5).toISOString().slice(0, 10);
+  const stamp = Date.now();
+  const keys = [0, 1, 2].map((back) => `e2e-usual-${back}-${stamp}`);
+  for (const [i, key] of keys.entries())
+    expect(
+      (
+        await change(request, {
+          trip: {
+            key,
+            day: day(i),
+            paidWith: 'cash',
+            buyer: 'Papa',
+            lines: [{ itemId: 'vegetables', amount: 300 + i }],
+          },
+        })
+      ).ok(),
+    ).toBe(true);
+  const bill = `e2e-bill-${stamp}`;
+  const lines = ['sugar', 'oil', 'ghee', 'onions'].map((itemId) => ({
+    itemId,
+    qty: 1,
+    unit: itemId === 'oil' ? 'litre' : 'kg',
+    amount: 100,
+  }));
+  expect((await change(request, { trip: { key: bill, day: day(1), paidWith: 'upi', lines } })).ok()).toBe(true);
+  d = await money(request);
+  expect(d.usual.map((u: { tile: { id: string } }) => u.tile.id)).toContain('vegetables');
+  expect(d.usual[0].tile.last).toMatchObject({ amount: 300, paidWith: 'cash', buyer: 'Papa' });
+  expect(d.repeat).toMatchObject({ key: bill, paidWith: 'upi' });
+  expect(d.repeat.lines).toHaveLength(4);
+  for (const key of [...keys, bill]) expect((await change(request, { removeTrip: key })).ok()).toBe(true);
 });
 
 test('a day with orders and nothing added is asked about once, and "nothing bought" quiets it', async ({

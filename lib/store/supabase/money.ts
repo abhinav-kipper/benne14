@@ -167,10 +167,18 @@ const COUNTS_NOT_YET = () =>
   new StoreError('Counting food needs database update 0026_stock_counts. Run it in Supabase first.', 503);
 
 export async function stockCounts(db: Db): Promise<StockCount[]> {
-  const { data, error } = await db.from('stock_counts').select('day,amount').order('day');
-  if (missing(error)) return [];
-  if (error) throw new StoreError(error.message, 500);
-  return (data as StockCount[]).map((r) => ({ day: r.day, amount: r.amount }));
+  const out: StockCount[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db
+      .from('stock_counts')
+      .select('day,amount')
+      .order('day')
+      .range(from, from + 999);
+    if (missing(error)) return [];
+    if (error) throw new StoreError(error.message, 500);
+    out.push(...(data as StockCount[]).map((r) => ({ day: r.day, amount: r.amount })));
+    if (data.length < 1000) return out;
+  }
 }
 
 export async function saveStockCount(db: Db, c: StockCount) {

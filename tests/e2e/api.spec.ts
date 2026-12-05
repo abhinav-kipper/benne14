@@ -465,6 +465,7 @@ test('Money: a count of food left and the month calendar refuse bad input in wor
     { count: { day: '2999-01-01', amount: 0 } },
     { uncount: 7 },
     { uncount: '2026-02-30' },
+    { uncount: '2999-01-01' },
   ]) {
     const r = await request.post('/api/admin/money', { data: bad, headers: owner });
     expect(r.status(), JSON.stringify(bad)).toBe(400);

@@ -13,6 +13,7 @@ import {
   tilesFor,
   tripsOf,
 } from '@/lib/money';
+import { repeatOf, usualOf } from '@/lib/money-add';
 import { addDays, daysBetween, isDay, istDay } from '@/lib/orders';
 import { lotsOf, maxCount } from '@/lib/stock';
 import { getStore } from '@/lib/store';
@@ -51,19 +52,20 @@ export async function GET(req: Request) {
     const items = allItems(own);
     const hiddenItems = allItems(own, true).filter((i) => i.hidden);
     const recent = spends.filter((s) => s.day >= addDays(today, -LOOK_BACK));
+    const tiles = tilesFor(items, recent);
     return json({
       ready: store.kind === 'memory' || applied.includes('0021_money'),
       stockReady: store.kind === 'memory' || applied.includes('0026_stock_counts'),
       today,
       summary: summarize(orders, spends, costs, quiet, from, to, today, { counts, openingDay }),
-      tiles: tilesFor(items, recent),
+      tiles,
       hiddenItems,
       buyers: buyersOf(recent),
       costs: costs.sort((a, b) => Number(a.varies) - Number(b.varies) || b.amount - a.amount),
       trips: tripsOf(spends.filter((s) => s.day >= from && s.day <= to)).slice(0, 40),
       counts,
-      usual: [],
-      repeat: null,
+      usual: usualOf(tiles, recent),
+      repeat: repeatOf(recent),
     });
   } catch (e) {
     return fail(e);
@@ -172,7 +174,7 @@ export async function POST(req: Request) {
       return json({ count: c });
     }
     if (b.uncount !== undefined) {
-      if (!isDay(b.uncount)) return json({ error: 'Bad day' }, 400);
+      if (!isDay(b.uncount) || b.uncount > today) return json({ error: 'Bad day' }, 400);
       await store.removeStockCount(b.uncount);
       return json({ uncounted: b.uncount });
     }

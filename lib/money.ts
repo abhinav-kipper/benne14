@@ -387,7 +387,15 @@ export function tilesFor(items: SpendItem[], spends: Spend[]) {
         ...i,
         times: mine.length,
         last: last
-          ? { day: last.day, amount: last.amount, qty: last.qty, unit: last.unit, per: unitPrice(last) }
+          ? {
+              day: last.day,
+              amount: last.amount,
+              qty: last.qty,
+              unit: last.unit,
+              per: unitPrice(last),
+              paidWith: last.paidWith,
+              buyer: last.buyer,
+            }
           : null,
       };
     })

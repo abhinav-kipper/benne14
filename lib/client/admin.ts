@@ -4,6 +4,7 @@ import type { Customer, DiscountCode, KioskSettings } from '../discounts';
 import { type Alert, type Device, type ErrorEntry, type Problem } from '../system';
 import type { TechReport } from '../tech';
 import type { CustomItem, Overrides } from '../menu';
+import type { Usual } from '../money-add';
 import type { MoneySummary, MonthlyCost, PaidWith, SpendItem, SpendKind, Tile, Trip, Unit } from '../money';
 import type { AdminEvent, Order, OrderEvent } from '../orders';
 import type { StockCount } from '../stock';
@@ -227,8 +228,8 @@ export interface MoneyReport {
   trips: Trip[];
   counts: StockCount[]; // the owner's counts of food left, oldest first
   stockReady: boolean; // false until database update 0026_stock_counts is run
-  usual: unknown[]; // not filled in yet
-  repeat: Trip | null; // not filled in yet
+  usual: Usual[]; // the everyday rows the add sheet opens with
+  repeat: Trip | null; // the latest bill of 4 or more lines, to repeat
 }
 export type MoneyChange =
   | {
