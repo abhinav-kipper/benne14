@@ -96,6 +96,7 @@ export function LineRow(p: {
     timer: undefined as ReturnType<typeof setTimeout> | undefined,
     lifted: null as Lifted | null,
     eat: false, // the click that follows a swipe or a move is not a tap
+    touch: false, // this touch is a finger's (touch events), not the mouse's (pointer events)
   });
 
   // move the line sideways: at once while the finger is down, with a transition after
@@ -126,28 +127,17 @@ export function LineRow(p: {
     requestAnimationFrame(() => (w.style.height = '0px'));
   }, [p.leaving]);
 
-  // a sideways swipe or a lifted line must not scroll the page: only a non-passive listener can stop it
-  useEffect(() => {
-    const r = row.current;
-    if (!r) return;
-    const stop = (e: TouchEvent) => {
-      const m = g.current.mode;
-      if ((m === 'swipe' || m === 'lift') && e.cancelable) e.preventDefault();
-    };
-    r.addEventListener('touchmove', stop, { passive: false });
-    return () => r.removeEventListener('touchmove', stop);
-  }, []);
-
   const unpress = () => row.current?.classList.remove('press');
-  const down = (e: React.PointerEvent) => {
+  // A finger or the mouse lands at (x, y). `capture` keeps a mouse's later moves coming to this line;
+  // a finger's touch events come to it anyway, wherever the finger goes.
+  const start = (id: number, x: number, y: number, t: number, capture?: () => void) => {
     const s = g.current;
-    if (s.mode !== 'idle' || (e.pointerType === 'mouse' && e.button !== 0)) return;
     s.mode = 'maybe';
-    s.id = e.pointerId;
-    s.x0 = e.clientX;
-    s.y0 = e.clientY;
+    s.id = id;
+    s.x0 = x;
+    s.y0 = y;
     s.base = s.x;
-    s.hist = [{ x: s.x, t: e.timeStamp }];
+    s.hist = [{ x: s.x, t }];
     s.eat = false;
     row.current!.classList.add('press'); // felt the moment the finger lands
     clearTimeout(s.timer);
@@ -161,25 +151,28 @@ export function LineRow(p: {
       s.lifted = lifted;
       s.eat = true;
       try {
-        row.current!.setPointerCapture(s.id);
+        capture?.();
       } catch {
         // the pointer is already gone: the up that follows ends it
       }
       navigator.vibrate?.(8);
     }, HOLD_MS);
   };
-  const move = (e: React.PointerEvent) => {
+  const moved = (x: number, y: number, t: number, capture?: () => void) => {
     const s = g.current;
-    if (e.pointerId !== s.id) return;
-    const dx = e.clientX - s.x0,
-      dy = e.clientY - s.y0;
+    const dx = x - s.x0,
+      dy = y - s.y0;
     if (s.mode === 'maybe') {
       if (Math.abs(dx) > SLOP && Math.abs(dx) > Math.abs(dy) * 1.2) {
         s.mode = 'swipe';
         s.eat = true;
         clearTimeout(s.timer);
         unpress();
-        row.current!.setPointerCapture(e.pointerId);
+        try {
+          capture?.();
+        } catch {
+          // gone already
+        }
         cb.current.setOpen(true); // closes any other open line
       } else if (Math.abs(dy) > SLOP) {
         s.mode = 'scroll';
@@ -188,23 +181,22 @@ export function LineRow(p: {
       }
     }
     if (s.mode === 'swipe') {
-      let x = s.base + dx;
-      if (x > 0) x = x * 0.2; // nothing to the right: it resists
-      slide(x, false);
-      s.hist.push({ x, t: e.timeStamp });
+      let nx = s.base + dx;
+      if (nx > 0) nx = nx * 0.2; // nothing to the right: it resists
+      slide(nx, false);
+      s.hist.push({ x: nx, t });
       if (s.hist.length > 6) s.hist.shift();
-    } else if (s.mode === 'lift') s.lifted?.move(e.clientY);
+    } else if (s.mode === 'lift') s.lifted?.move(y);
   };
-  const up = (e: React.PointerEvent) => {
+  const ended = (cancelled: boolean) => {
     const s = g.current;
-    if (e.pointerId !== s.id) return;
     clearTimeout(s.timer);
     unpress();
     const was = s.mode;
     s.mode = 'idle';
     s.id = -1;
     if (was === 'lift') {
-      if (e.type === 'pointercancel') s.lifted?.cancel();
+      if (cancelled) s.lifted?.cancel();
       else s.lifted?.drop();
       s.lifted = null;
     } else if (was === 'swipe') {
@@ -212,7 +204,7 @@ export function LineRow(p: {
         b = s.hist[s.hist.length - 1];
       const v = b.t > a.t ? (b.x - a.x) / (b.t - a.t) : 0; // px a ms; negative is leftwards
       const width = row.current!.offsetWidth;
-      if (e.type === 'pointercancel') {
+      if (cancelled) {
         slide(0, true);
         cb.current.setOpen(false);
       } else if (s.x < -width / 2) {
@@ -226,6 +218,81 @@ export function LineRow(p: {
         cb.current.setOpen(false);
       }
     }
+  };
+
+  // A finger is followed by its touch events, not pointer events: an iPhone takes a pointer away
+  // (pointercancel, then silence) the moment it thinks the page might scroll, but a touch's events keep
+  // coming to the line it landed on until the finger lifts. Only a non-passive touchmove can stop the
+  // page scrolling under a sideways swipe or a lifted line, and an iPhone only obeys one that was
+  // listening before the finger landed, so these are put on once.
+  useEffect(() => {
+    const r = row.current;
+    if (!r) return;
+    const mine = (e: TouchEvent) => [...e.changedTouches].find((t) => t.identifier === g.current.id);
+    const ts = (e: TouchEvent) => {
+      const s = g.current;
+      if (s.mode !== 'idle') {
+        // a second finger: whatever was going on is called off
+        if (s.touch) ended(true);
+        return;
+      }
+      if (e.touches.length !== 1) return;
+      const t = e.changedTouches[0];
+      s.touch = true;
+      start(t.identifier, t.clientX, t.clientY, e.timeStamp);
+    };
+    const tm = (e: TouchEvent) => {
+      const s = g.current;
+      const t = s.touch ? mine(e) : undefined;
+      if (!t) return;
+      moved(t.clientX, t.clientY, e.timeStamp);
+      if ((s.mode === 'swipe' || s.mode === 'lift') && e.cancelable) e.preventDefault();
+    };
+    const te = (e: TouchEvent) => {
+      const s = g.current;
+      if (!s.touch || !mine(e)) return;
+      // a swipe or a move ends here: no tap is made of it. The browser usually sends no click
+      // after it, so the flag that would eat one is put down again shortly
+      const acted = s.mode === 'swipe' || s.mode === 'lift';
+      ended(e.type === 'touchcancel');
+      s.touch = false;
+      if (acted) {
+        if (e.cancelable) e.preventDefault();
+        setTimeout(() => (s.eat = false), 350);
+      }
+    };
+    r.addEventListener('touchstart', ts, { passive: true });
+    r.addEventListener('touchmove', tm, { passive: false });
+    r.addEventListener('touchend', te, { passive: false });
+    r.addEventListener('touchcancel', te);
+    return () => {
+      r.removeEventListener('touchstart', ts);
+      r.removeEventListener('touchmove', tm);
+      r.removeEventListener('touchend', te);
+      r.removeEventListener('touchcancel', te);
+    };
+    // start, moved and ended read only refs: the first ones made are as good as the latest
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // the mouse (and a pen): pointer events, held to this line while a button is down
+  const down = (e: React.PointerEvent) => {
+    const s = g.current;
+    if (e.pointerType === 'touch' || s.mode !== 'idle' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const id = e.pointerId;
+    s.touch = false;
+    start(id, e.clientX, e.clientY, e.timeStamp, () => row.current!.setPointerCapture(id));
+  };
+  const move = (e: React.PointerEvent) => {
+    const s = g.current;
+    if (s.touch || e.pointerId !== s.id) return;
+    const id = e.pointerId;
+    moved(e.clientX, e.clientY, e.timeStamp, () => row.current!.setPointerCapture(id));
+  };
+  const up = (e: React.PointerEvent) => {
+    const s = g.current;
+    if (s.touch || e.pointerId !== s.id) return;
+    ended(e.type === 'pointercancel');
   };
   const click = () => {
     const s = g.current;
