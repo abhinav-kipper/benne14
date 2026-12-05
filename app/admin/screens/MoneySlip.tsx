@@ -4,7 +4,7 @@
 // until it is touched.
 import { useEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { PAID_NAME, unitsFor, type PaidWith, type Tile, type Unit } from '@/lib/money';
-import { NEW, PaidBy, Per, qtyOk, UNIT_SHORT, type Row } from './MoneyAddParts';
+import { billOf, NEW, PaidBy, Per, qtyOk, UNIT_SHORT, type Row } from './MoneyAddParts';
 import { inr } from './shared';
 
 export const rupeesIn = (v: string) => Number(v.replace(/\D/g, '').replace(/^0+/, '').slice(0, 7) || 0);
@@ -34,6 +34,8 @@ export function MoneySlip(p: {
   focus: { i: number; n: number } | null; // the row whose rupee box takes the cursor
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const bill = billOf(p.rows, p.pending); // what Save saves: the new name only when there is room
+  const pending = bill.length > p.rows.length ? p.pending : null;
   useEffect(() => {
     if (p.focus) box.current?.querySelector<HTMLInputElement>(`[data-testid="mn-row-${p.focus.i}-amount"]`)?.focus();
   }, [p.focus]);
@@ -49,7 +51,13 @@ export function MoneySlip(p: {
             data-testid={`mn-row-${i}`}
           >
             <div className="n">
-              <button className="mn-r-name" onClick={() => p.rename(r.tile)}>
+              <button
+                className="mn-r-name"
+                onClick={(e) => {
+                  e.stopPropagation(); // renaming the item is not looking at the row's figures
+                  p.rename(r.tile);
+                }}
+              >
                 {r.tile.id.startsWith(NEW) ? `New: ${r.tile.name}` : r.tile.name}
               </button>
               {!r.fresh ? (
@@ -88,22 +96,20 @@ export function MoneySlip(p: {
           </div>
         );
       })}
-      {p.pending && (
+      {pending && (
         <div className="mn-r" data-testid="mn-row-new">
           <div className="n">
-            <button className="mn-r-name" onClick={() => p.rename(p.pending!.tile)}>
-              New: {p.pending.tile.name}
+            <button className="mn-r-name" onClick={() => p.rename(pending.tile)}>
+              New: {pending.tile.name}
             </button>
             <small>Food · just the amount</small>
           </div>
-          <b className="mn-r-amt">{inr(p.pending.amount)}</b>
+          <b className="mn-r-amt">{inr(pending.amount)}</b>
         </div>
       )}
       <div className="mn-tot">
         <span>Total</span>
-        <b data-testid="mn-trip-total">
-          {inr([...p.rows, ...(p.pending ? [p.pending] : [])].reduce((a, r) => a + r.amount, 0))}
-        </b>
+        <b data-testid="mn-trip-total">{inr(bill.reduce((a, r) => a + r.amount, 0))}</b>
       </div>
     </div>
   );

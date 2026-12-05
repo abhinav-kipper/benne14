@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import {
   KIND_NAME,
+  MAX_LINES,
   PAID_NAME,
   PAID_WITH,
   SPEND_KINDS,
@@ -32,6 +33,35 @@ export const asTile = (i: SpendItem): Tile => ({ ...i, times: 0, last: null });
 // A name typed that is not on the list yet: made into an item when the bill is saved.
 export const NEW = 'new:';
 export const newTile = (name: string): Tile => asTile({ id: NEW + name.toLowerCase(), name, kind: 'food', unit: null });
+// What is saved: the rows, and the new name typed under them when it has an amount and there is
+// room. The slip's total and the Save button both read this, so they cannot differ.
+export const billOf = (rows: Row[], pending: Row | null) =>
+  pending && rows.length < MAX_LINES ? [...rows, pending] : rows;
+// The rows of a saved purchase being corrected, black: they are what was saved.
+export const rowsOf = (ed: Trip | null, tiles: Tile[]): Row[] =>
+  (ed?.lines ?? []).map((l) => ({
+    tile: tiles.find((t) => t.id === l.itemId) ?? asTile({ id: l.itemId, name: l.name, kind: l.kind, unit: l.unit }),
+    qty: l.qty,
+    unit: l.unit,
+    amount: l.amount,
+    fresh: true,
+  }));
+// one name, whatever its case and spaces at the ends
+export const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+export const BUYER_KEY = 'benne14.buyer'; // the last person who bought, picked again next time
+export const PAID_KEY = 'benne14.paidWith'; // and how this phone paid last
+const remembered = (k: string) => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+// Who paid how, as this phone did last (a way of paying the app does not know is UPI).
+export const lastChoice = () => ({
+  paid: PAID_WITH.find((k) => k === remembered(PAID_KEY)) ?? 'upi',
+  buyer: remembered(BUYER_KEY),
+});
 // A tile tapped: last time's quantity, unit and amount, grey (just the amount if that was all it
 // had); or, never bought, 1 of its first unit and the amount to type.
 export function rowFor(t: Tile): Row {

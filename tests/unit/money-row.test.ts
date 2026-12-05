@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { newTile, rowFor, tileNote } from '@/app/admin/screens/MoneyAddParts';
-import { tilesFor, type Spend, type SpendItem } from '@/lib/money';
+import { billOf, newTile, rowFor, tileNote } from '@/app/admin/screens/MoneyAddParts';
+import { MAX_LINES, tilesFor, type Spend, type SpendItem } from '@/lib/money';
 
 // A tile tapped on the add sheet: what its row on the bill starts with.
 const items: SpendItem[] = [
@@ -40,5 +40,19 @@ describe('rowFor', () => {
   it('a new name is food with just an amount, kept apart from the list by its id', () => {
     expect(rowFor(newTile('Curd'))).toMatchObject({ qty: null, unit: null, amount: 0, fresh: true });
     expect(newTile('Curd')).toMatchObject({ id: 'new:curd', name: 'Curd', kind: 'food', unit: null });
+  });
+});
+
+describe('billOf', () => {
+  const row = (name: string, amount: number) => ({ ...rowFor(newTile(name)), amount });
+  const curd = row('Curd', 40);
+  it('is the rows and the new name typed under them, so the total and Save agree', () => {
+    expect(billOf([row('Ghee', 900)], curd).map((r) => r.amount)).toEqual([900, 40]);
+    expect(billOf([row('Ghee', 900)], null)).toHaveLength(1);
+  });
+  it('leaves the new name out when the slip is full, as Save does', () => {
+    const full = Array.from({ length: MAX_LINES }, (_, i) => row(`x${i}`, 10));
+    expect(billOf(full, curd)).toEqual(full);
+    expect(billOf(full.slice(1), curd)).toHaveLength(MAX_LINES);
   });
 });

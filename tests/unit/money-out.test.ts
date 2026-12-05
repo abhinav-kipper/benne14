@@ -19,7 +19,7 @@ import {
   type Spend,
 } from '@/lib/money';
 import type { Order } from '@/lib/orders';
-import { foodUsed } from '@/lib/stock';
+import { foodUsed, MAX_COUNT } from '@/lib/stock';
 
 let n = 0;
 const order = (day: string, subtotal: number, o: Partial<Order> = {}): Order =>
@@ -146,6 +146,9 @@ describe('a count of the food left', () => {
     expect(cleanCount({ day: '2026-11-30', amount: 34000 }, TODAY)).toEqual({ day: '2026-11-30', amount: 34000 });
     expect(cleanCount({ day: TODAY, amount: 0 }, TODAY)).toEqual({ day: TODAY, amount: 0 });
     expect(cleanCount({ day: TODAY, amount: 1_00_00_000 }, TODAY)).toEqual({ day: TODAY, amount: 1_00_00_000 });
+    // the count sheet's own cap is the same figure: a typo above it never reaches the server
+    expect(MAX_COUNT).toBe(1_00_00_000);
+    expect(cleanCount({ day: TODAY, amount: MAX_COUNT + 1 }, TODAY)).toEqual({ error: 'The amount is whole rupees' });
     for (const b of [{ day: '2026-12-11', amount: 1 }, { day: '2026-02-30', amount: 1 }, { amount: 1 }, null])
       expect(cleanCount(b, TODAY), JSON.stringify(b)).toEqual({ error: 'Pick a day up to today' });
     for (const amount of [-1, 12.5, '100', 1_00_00_001, null])

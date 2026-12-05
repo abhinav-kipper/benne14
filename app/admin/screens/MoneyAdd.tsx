@@ -6,26 +6,30 @@
 // things itself. This file holds the state and the saving; MoneyPick and MoneySlip draw it.
 import { useRef, useState } from 'react';
 import { admin, ApiError, newKey } from '@/lib/client';
-import { MAX_LINES, PAID_WITH, unitsFor, type PaidWith, type SpendItem, type Tile, type Trip } from '@/lib/money';
+import { MAX_LINES, unitsFor, type PaidWith, type SpendItem, type Tile, type Trip } from '@/lib/money';
 import { similarTo, type Usual } from '@/lib/money-add';
-import { Arrange, asTile, ItemBody, NEW, newTile, repeatRows, rowFor, type ItemDraft, type Row } from './MoneyAddParts';
+import {
+  Arrange,
+  asTile,
+  billOf,
+  BUYER_KEY,
+  ItemBody,
+  lastChoice,
+  NEW,
+  newTile,
+  PAID_KEY,
+  repeatRows,
+  rowFor,
+  rowsOf,
+  same,
+  type ItemDraft,
+  type Row,
+} from './MoneyAddParts';
 import { MoneyDay } from './MoneyDay';
 import { MoneyPick } from './MoneyPick';
 import { Go, MoneySlip } from './MoneySlip';
 import { inr, type Ctx } from './shared';
 import { Grab } from './Grab';
-
-type Line = Row;
-const BUYER_KEY = 'benne14.buyer'; // the last person who bought, picked again next time
-const PAID_KEY = 'benne14.paidWith'; // and how this phone paid last
-const remembered = (k: string) => {
-  try {
-    return localStorage.getItem(k);
-  } catch {
-    return null;
-  }
-};
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export function MoneyAdd(
   p: Ctx & {
@@ -44,25 +48,13 @@ export function MoneyAdd(
   const ed = p.editing ?? null;
   const [tiles, setTiles] = useState(p.tiles);
   const [hidden, setHidden] = useState(p.hidden);
-  const [rows, setRowsNow] = useState<Row[]>(() =>
-    (ed?.lines ?? []).map((l) => ({
-      tile:
-        p.tiles.find((t) => t.id === l.itemId) ?? asTile({ id: l.itemId, name: l.name, kind: l.kind, unit: l.unit }),
-      qty: l.qty,
-      unit: l.unit,
-      amount: l.amount,
-      fresh: true,
-    })),
-  );
+  const [rows, setRowsNow] = useState<Row[]>(() => rowsOf(ed, p.tiles));
   const [focus, setFocus] = useState<{ i: number; n: number } | null>(null);
   // who paid how: from the purchase corrected, or chosen by hand; until then worked out below
   const [chosen, setChosen] = useState<{ paid: PaidWith; buyer: string | null } | null>(
     ed ? { paid: ed.paidWith, buyer: ed.buyer } : null,
   );
-  const [phone] = useState(() => ({
-    paid: PAID_WITH.find((k) => k === remembered(PAID_KEY)) ?? 'upi',
-    buyer: remembered(BUYER_KEY),
-  }));
+  const [phone] = useState(lastChoice);
   const [day, setDay] = useState(ed?.day ?? p.day);
   const [find, setFind] = useState('');
   const [newAmount, setNewAmount] = useState(0);
@@ -102,7 +94,7 @@ export function MoneyAdd(
   const q = find.trim();
   const isNew = !!q && ![...tiles, ...hidden].some((t) => same(t.name, q)) && !rows.some((r) => same(r.tile.name, q));
   const pending: Row | null = isNew && newAmount > 0 ? { ...rowFor(newTile(q)), amount: newAmount } : null;
-  const all = pending && rows.length < MAX_LINES ? [...rows, pending] : rows;
+  const all = billOf(rows, pending);
   const total = all.reduce((a, l) => a + l.amount, 0);
   const grey = all.filter((r) => !r.fresh).length;
   const ready = all.length > 0 && all.every((r) => r.amount > 0 && (!r.unit || (r.qty ?? 0) > 0));
@@ -149,7 +141,7 @@ export function MoneyAdd(
       return null;
     }
   };
-  const save = async (all: Line[]) => {
+  const save = async (all: Row[]) => {
     if (!all.length || busy) return;
     const trip = {
       day,
@@ -181,15 +173,23 @@ export function MoneyAdd(
       label: all.length === 1 ? all[0].tile.name : `${all.length} items`,
     });
   };
-  // A new name made into an item, once. Refused because it is there already (made by a try whose
-  // answer was lost), the list is read again and that item is used.
+  // A new name made into an item, once. Refused as there already (made by a try whose answer was lost),
+  // the list is read again (Save off meanwhile) and that item used; one taken off the list is said.
   const itemFor = async (name: string, was: string) => {
     let item: SpendItem | null | undefined = made.current.get(was);
     if (item) return item;
     item = (await call<{ item: SpendItem }>({ item: { name, kind: 'food', unit: null } }))?.item;
     if (!item) {
+      setBusy(true);
       const d = await admin.money(p.pin, p.today, p.today).catch(() => null);
-      item = d && [...d.tiles, ...(d.hiddenItems ?? [])].find((t) => same(t.name, name));
+      setBusy(false);
+      const off = d?.hiddenItems?.find((t) => same(t.name, name));
+      if (off) {
+        setHidden((cur) => [...cur.filter((h) => h.id !== off.id), off]); // a name typed shows it, with Put back
+        setErr(pending?.tile.id === was ? null : `${off.name} was taken off the list.`);
+        return null;
+      }
+      item = d?.tiles.find((t) => same(t.name, name));
       if (item) setErr(null);
     }
     if (item) made.current.set(was, item);
@@ -200,7 +200,7 @@ export function MoneyAdd(
     if (!ready || busy) return;
     if (grey && !ask) return setAsk(true);
     setAsk(false);
-    const lines: Line[] = [];
+    const lines: Row[] = [];
     for (const r of all) {
       if (!r.tile.id.startsWith(NEW)) {
         lines.push(r);

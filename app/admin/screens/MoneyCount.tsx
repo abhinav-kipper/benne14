@@ -7,14 +7,12 @@
 import { useEffect, useState, type FocusEvent, type MouseEvent } from 'react';
 import { admin, ApiError } from '@/lib/client';
 import type { MoneySummary } from '@/lib/money';
-import type { StockCount } from '@/lib/stock';
+import { MAX_COUNT, type StockCount } from '@/lib/stock';
 import { addDays } from '@/lib/orders';
 import { Bin } from './MoneyAddParts';
 import { MoneyDay } from './MoneyDay';
 import { dm, longDm, monthName, span } from './MoneyStock';
 import { inr, type Ctx } from './shared';
-
-const MAX_COUNT = 1_00_00_000; // the most a count can be (cleanCount); a bigger one is a typo
 import { Grab } from './Grab';
 
 export function MoneyCount(
@@ -31,8 +29,14 @@ export function MoneyCount(
   const [day, setDay] = useState(p.day);
   const [typed, setTyped] = useState<string | null>(null); // null: the box holds its own figure
   const [s, setS] = useState<MoneySummary | null>(null);
-  // the dry run for a figure: the tab's figures as they would be with it saved, or why it is refused
-  const [pv, setPv] = useState<{ amount: number; s: MoneySummary | null; refused: string | null } | null>(null);
+  // the dry run for a figure: the tab's figures as they would be with it saved, why it is refused, or
+  // that it could not be asked (no internet, a server fault); `s` stays the last answer that came
+  const [pv, setPv] = useState<{
+    amount: number;
+    s: MoneySummary | null;
+    refused: string | null;
+    failed?: boolean;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const first = `${day.slice(0, 8)}01`;
@@ -71,8 +75,8 @@ export function MoneyCount(
         (e) => {
           if (!live) return;
           onAuthError(e);
-          if (e instanceof ApiError && e.status === 400)
-            setPv((o) => ({ amount, s: o?.s ?? null, refused: e.message }));
+          const no = e instanceof ApiError && e.status === 400;
+          setPv((o) => ({ amount, s: o?.s ?? null, refused: no ? e.message : null, failed: !no }));
         },
       );
     }, 300);
@@ -83,6 +87,8 @@ export function MoneyCount(
   }, [pin, onAuthError, first, day, amount, tooBig, s]);
   const fresh = pv !== null && pv.amount === amount;
   const refused = fresh ? pv.refused : null;
+  const failed = fresh && !!pv.failed ? 'Could not check that figure. Check the internet.' : null;
+  const answered = fresh && !refused && !failed; // the slip is this figure's
   const shown = pv?.s ?? null;
   const whole = addDays(day, 1).slice(8) === '01'; // the last night of its month
   const period = whole ? `in ${monthName(day)}` : span(first, day);
@@ -162,7 +168,7 @@ export function MoneyCount(
           )}
           {shown && (
             <div
-              className={`mn-tripslip mn-cslip ${fresh && !refused ? '' : 'mn-wait'}`}
+              className={`mn-tripslip mn-cslip ${answered ? '' : 'mn-wait'}`}
               aria-busy={!fresh}
               data-testid="mn-count-slip"
             >
@@ -189,8 +195,8 @@ export function MoneyCount(
               </div>
             </div>
           )}
-          {amount !== null && !tooBig && !refused && (
-            <p className="mn-note">
+          {amount !== null && !tooBig && answered && (
+            <p className="mn-note" data-testid="mn-count-next">
               This {inr(amount)} is counted in {monthName(addDays(day, 1))}, as it gets used.
             </p>
           )}
@@ -212,16 +218,16 @@ export function MoneyCount(
           )}
         </div>
 
-        {(err ?? refused) && (
+        {(err ?? refused ?? failed) && (
           <div className="err" data-testid="mn-count-err">
-            {err ?? refused}
+            {err ?? refused ?? failed}
           </div>
         )}
         <div className="mn-foot">
           {p.stockReady ? (
             <button
               className="btn y"
-              disabled={busy || amount === null || tooBig || refused !== null}
+              disabled={busy || amount === null || tooBig || refused !== null || amount === saved?.amount}
               onClick={() => run({ count: { day, amount: amount! } })}
               data-testid="mn-count-save"
             >

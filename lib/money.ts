@@ -3,7 +3,7 @@
 // come from the orders. Pure, so the server and tests share it. tests/unit/money-out.test.ts.
 // Money is whole rupees in integer maths; only a unit price (₹ a kg) is a display figure.
 import { counts, addDays, daysBetween, isDay, type Order } from './orders';
-import { foodUsed, type StockCount } from './stock';
+import { foodUsed, MAX_COUNT, type StockCount } from './stock';
 
 export const SPEND_KINDS = ['food', 'gas', 'packaging', 'cleaning', 'repairs', 'other'] as const;
 export type SpendKind = (typeof SPEND_KINDS)[number];
@@ -207,7 +207,7 @@ export function cleanCost(b: unknown, id: string): MonthlyCost | { error: string
 export function cleanCount(b: unknown, today: string): StockCount | { error: string } {
   const c = (b ?? {}) as Record<string, unknown>;
   if (!isDay(c.day) || c.day > today) return { error: 'Pick a day up to today' };
-  if (!Number.isSafeInteger(c.amount) || (c.amount as number) < 0 || (c.amount as number) > 1_00_00_000)
+  if (!Number.isSafeInteger(c.amount) || (c.amount as number) < 0 || (c.amount as number) > MAX_COUNT)
     return { error: 'The amount is whole rupees' };
   return { day: c.day, amount: c.amount as number };
 }

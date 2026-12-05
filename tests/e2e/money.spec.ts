@@ -213,6 +213,11 @@ test('a bill is repeated with its rows grey until looked at, and grey rows are a
   await page.getByTestId('mn-row-2').dispatchEvent('pointerdown');
   await page.getByTestId('mn-row-2').dispatchEvent('touchstart');
   await expect(page.getByTestId('mn-row-2')).toHaveClass(/mn-was/);
+  // its name opens the item to rename it: that is not looking at its figures, so it stays grey
+  await page.getByTestId('mn-row-2').getByRole('button', { name: 'Oil', exact: true }).click();
+  await expect(sheet.locator('.ttl')).toHaveText('Change item');
+  await sheet.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByTestId('mn-row-2')).toHaveClass(/mn-was/);
   await page.getByTestId('mn-row-0').locator('small').click();
   await expect(page.getByTestId('mn-row-0')).not.toHaveClass(/mn-was/);
   await page.getByTestId('mn-save').click();
@@ -856,6 +861,7 @@ test('food bought by the kilo counts as it is used, and a count of what is left 
   await expect(cslip).toContainText(`Still in the store on ${short(today())}− ₹1,000`);
   await expect(cslip).not.toHaveClass(/mn-wait/);
   await expect(page.getByTestId('mn-count-err')).toHaveCount(0);
+  await expect(page.getByTestId('mn-count-next')).toContainText('This ₹1,000 is counted in ');
   const preview = (await cslip.locator('.mn-tot b').textContent()) ?? '';
   await expect(save).toHaveText('Save ₹1,000');
   await save.click();
@@ -877,6 +883,11 @@ test('food bought by the kilo counts as it is used, and a count of what is left 
   await page.getByTestId('mn-day-today').click();
   await expect(sheet).toContainText('₹1,000 is your count for this night.');
   await expect(box).toHaveValue('1,000');
+  await expect(save).toBeDisabled(); // the count as it is saved: nothing to save
+  await box.fill('1001');
+  await expect(save).toBeEnabled();
+  await box.fill('1000');
+  await expect(save).toBeDisabled();
   await page.getByTestId('mn-count-remove').click();
   await page.getByTestId('mn-count-remove').click();
   await expect(sheet).toHaveCount(0);

@@ -722,6 +722,57 @@ test('owner app Money: a new item made but its answer lost is found again, not m
   await request.post('/api/admin/money', { data: { removeTrip: saved[0].key }, headers: H });
 });
 
+test('owner app Money: a new name whose item was made and then taken off the list is said, not used', async ({
+  page,
+}) => {
+  await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), PIN);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const H = { 'x-staff-pin': PIN };
+  // the item is made, taken off the list on another phone, and the answer to this one is lost
+  let lose = 1;
+  await page.route('**/api/admin/money', async (r) => {
+    if (r.request().method() === 'POST' && r.request().postData()?.includes('"item"') && lose-- > 0) {
+      const { item } = (await (await r.fetch()).json()) as { item: { id: string } };
+      await page.request.post('/api/admin/money', { data: { hideItem: item.id }, headers: H });
+      return r.abort();
+    }
+    return r.fallback();
+  });
+  let trips = 0;
+  page.on('request', (q) => q.method() === 'POST' && q.postData()?.includes('"trip"') && trips++);
+  await page.goto('/admin');
+  await page.getByTestId('tab-money').click();
+  await page.getByTestId('money-add').click();
+  await page.getByTestId('mn-find').fill('Kokum');
+  await page.getByTestId('mn-new').fill('65');
+  await page.getByTestId('mn-save').click();
+  await expect(page.getByTestId('mn-off-list')).toContainText('Kokum was taken off the list.');
+  await expect(page.getByTestId('mn-err')).toHaveCount(0);
+  await expect(page.getByTestId('money-sheet')).toBeVisible();
+  expect(lose).toBe(0);
+  expect(trips).toBe(0); // nothing saved against an item taken off the list
+});
+
+test('owner app Money: a count whose check cannot reach the server says so', async ({ page }) => {
+  await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), PIN);
+  await page.setViewportSize({ width: 390, height: 844 });
+  let down = true;
+  await page.route('**/api/admin/money?*', (r) =>
+    down && r.request().url().includes('countAmount') ? r.abort() : r.fallback(),
+  );
+  await page.goto('/admin');
+  await page.getByTestId('tab-money').click();
+  await page.getByTestId('money-store').click();
+  await expect(page.getByTestId('mn-count-err')).toHaveText('Could not check that figure. Check the internet.');
+  await expect(page.getByTestId('mn-count-next')).toHaveCount(0);
+  // back on line, the next figure typed is checked
+  down = false;
+  await page.getByTestId('mn-count-amount').fill('');
+  await page.getByTestId('mn-count-amount').fill('0');
+  await expect(page.getByTestId('mn-count-err')).toHaveCount(0);
+  await expect(page.getByTestId('mn-count-next')).toContainText('This ₹0 is counted in ');
+});
+
 test('owner app Money: the calendar still opens and a day is picked when its marks do not load', async ({ page }) => {
   await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), PIN);
   await page.setViewportSize({ width: 390, height: 844 });

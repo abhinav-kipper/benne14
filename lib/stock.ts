@@ -16,6 +16,7 @@ export interface Lot {
   span: number; // days it lasts, >= 1
 }
 export const DEFAULT_SPAN = 30;
+export const MAX_COUNT = 1_00_00_000; // the most a count can be, in rupees; more is a typo
 
 // Food and gas bought by quantity; a line with no quantity is not stock.
 export const isStock = (s: Pick<Spend, 'kind' | 'qty' | 'unit'>) =>
