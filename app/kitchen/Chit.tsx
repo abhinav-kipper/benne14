@@ -31,7 +31,7 @@ export function Chit({
   const age = m >= LATE_MIN ? 'late' : m >= WARN_MIN ? 'warn' : '';
   return (
     <div
-      className={`chit ${o.status} ${age} ${fresh ? 'fresh' : ''} ${o.status === 'new' && m >= UNSTARTED_MIN ? 'waiting' : ''} ${o.test ? 'test' : ''}`}
+      className={`chit ${o.status} ${age} ${fresh ? 'fresh' : ''} ${o.status === 'new' && m >= UNSTARTED_MIN ? 'waiting' : ''} ${o.test ? 'test' : ''} ${o.type === 'dine_in' ? '' : 'pack'}`}
       data-testid={`chit-${o.token}`}
     >
       <span className="clip" />
@@ -45,10 +45,12 @@ export function Chit({
           <small>min</small>
         </span>
       </div>
-      {/* In words, not only a symbol: the cook plates one and packs the other. */}
+      {/* In words, not only a symbol: the cook plates one and packs the other. A takeaway is on blue
+          paper with the order to pack on its strip, and its last button says Packed, so the chit
+          cannot be finished without reading the one word that changes what the cook does. */}
       <div className={`kind ${o.type === 'dine_in' ? 'in' : 'out'}`} data-testid={`kind-${o.token}`}>
         {o.type === 'dine_in' ? <Dine /> : <Bag />}
-        {o.type === 'dine_in' ? 'Dine in' : 'Takeaway'}
+        {o.type === 'dine_in' ? 'Dine in' : 'Takeaway · Pack'}
       </div>
       {/* a test run's order (owner app → Technical detail): the same chit, stamped */}
       {o.test && (
@@ -115,7 +117,7 @@ export function Chit({
         ) : (
           <>
             <Check />
-            Ready
+            {o.type === 'dine_in' ? 'Ready' : 'Packed'}
           </>
         )}
       </button>

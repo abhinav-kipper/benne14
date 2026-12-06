@@ -6,6 +6,7 @@
   --warn: #e9b13b;
   --late: #d9553a;
   --chit: #ffffff;
+  --pack: #1d4a86; /* takeaway: the strip, the edge, the tag on the shelf */
   --chit-2: #f1ebdf;
   width: 100%; /* 1280 on the 16:10 tablet; wider screens get more room for chits (Fit stretch) */
   min-width: 1280px;
@@ -208,10 +209,32 @@
   background: var(--chit-2);
   color: var(--ink);
 }
-/* Takeaway is the one that changes what the cook does (it gets packed), so it is the loud one. */
+/* Takeaway is the one that changes what the cook does (it gets packed), so the whole chit is the
+   odd one out: blue paper (no other thing on this screen is blue; green, amber and red are the
+   chit's age), a deep blue strip across it with the order to pack, and a blue edge. */
+.chit.pack {
+  --chit: #cbdcf3;
+  --chit-2: #b3cbea;
+  box-shadow:
+    inset 0 0 0 3px var(--pack),
+    0 14px 24px -14px rgba(60, 45, 20, 0.45);
+}
 .chit .kind.out {
-  background: var(--ink);
+  margin: 0 3px 8px;
+  border-radius: 0;
+  height: 44px;
+  gap: 6px;
+  background: var(--pack);
   color: #ffffff;
+  font-size: 21px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.chit.pack .ch-h {
+  padding-top: 3px;
+}
+.chit.pack .perf {
+  border-top-color: #8fb0dc;
 }
 .chit .kind svg {
   width: 20px;
@@ -495,6 +518,42 @@
   border-radius: 14px;
   padding: 12px;
   margin-bottom: 12px;
+}
+/* a takeaway on the shelf keeps its blue, and says so in a word */
+.kitchen .plate.pack {
+  background: #cbdcf3;
+  border-color: var(--pack);
+  box-shadow: inset 0 0 0 2px var(--pack);
+}
+.kitchen .plate .pk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--pack);
+  color: #ffffff;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.kitchen .plate.pack .row1 {
+  gap: 8px;
+}
+.kitchen .plate.pack .w {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.kitchen .plate .pk svg {
+  width: 15px;
+  height: 15px;
+  color: #ffffff;
+}
+.kitchen .plate.pack .nm2 {
+  color: var(--ink-2);
 }
 .kitchen .plate.fresh {
   animation: slidein 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
