@@ -581,6 +581,11 @@
 .kitchen .pass.d3 .plate.pack .row1 {
   flex-wrap: nowrap;
 }
+/* two to a row there is no room to spare: the minutes may fold as they do on a white card */
+.kitchen .pass.d3 .plate.pack .w {
+  white-space: normal;
+  flex-shrink: 1;
+}
 .kitchen .pass.d2 .plate .pk b,
 .kitchen .pass.d3 .plate .pk {
   display: none;
