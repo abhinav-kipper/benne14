@@ -228,7 +228,7 @@ test('kitchen: a tap that fails offline says so, and the chit stays where it was
   expect((await (await page.request.get(`/api/orders/${o.id}`)).json()).status).toBe('new');
   await page.unroute('**/status');
   await go.click();
-  await expect(go).toContainText('Ready');
+  await expect(go).toContainText('Packed'); // a takeaway's last button
 });
 
 test('kiosk: a customer who walks away mid-order is asked, then the kiosk starts fresh', async ({ page }) => {

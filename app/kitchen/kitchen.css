@@ -215,9 +215,19 @@
 .chit.pack {
   --chit: #cbdcf3;
   --chit-2: #b3cbea;
-  box-shadow:
-    inset 0 0 0 3px var(--pack),
-    0 14px 24px -14px rgba(60, 45, 20, 0.45);
+}
+/* the blue edge is drawn over the chit, not as its shadow: the red ring of a late chit and the
+   flash of one nobody has started are shadows, and they must not take it away */
+.chit.pack::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--pack);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.chit.pack .clip {
+  z-index: 1; /* the clip stays in front of the edge */
 }
 .chit .kind.out {
   margin: 0 3px 8px;
@@ -230,11 +240,30 @@
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
-.chit.pack .ch-h {
-  padding-top: 3px;
+.kitchen .chits.narrow .chit .kind.out {
+  margin: 0 3px 6px;
+  height: 36px;
+  gap: 4px;
+  font-size: 18px;
 }
+.kitchen .chits.narrow .chit .kind.out svg {
+  width: 16px;
+  height: 16px;
+}
+/* what was drawn for white paper, on blue: the tear line, the rule between dishes, white numbers
+   on black, and a green dark enough to read */
 .chit.pack .perf {
   border-top-color: #8fb0dc;
+}
+.chit.pack .ln + .ln {
+  border-top-color: #a9c2e4;
+}
+.chit.pack .qty:not(.one),
+.chit.pack .tg.note {
+  color: #ffffff;
+}
+.chit.pack .gv {
+  color: #2c6140;
 }
 .chit .kind svg {
   width: 20px;
@@ -525,6 +554,9 @@
   border-color: var(--pack);
   box-shadow: inset 0 0 0 2px var(--pack);
 }
+.kitchen .plate .pk b {
+  font-weight: inherit;
+}
 .kitchen .plate .pk {
   display: inline-flex;
   align-items: center;
@@ -542,6 +574,19 @@
 }
 .kitchen .plate.pack .row1 {
   gap: 8px;
+  flex-wrap: wrap; /* a three-figure number and a long wait: the minutes go under, never over the edge */
+}
+/* the tight shelves: only the bag in its blue square, then (two to a row) the blue card alone */
+.kitchen .pass.d2 .plate.pack .row1,
+.kitchen .pass.d3 .plate.pack .row1 {
+  flex-wrap: nowrap;
+}
+.kitchen .pass.d2 .plate .pk b,
+.kitchen .pass.d3 .plate .pk {
+  display: none;
+}
+.kitchen .pass.d2 .plate .pk {
+  padding: 4px;
 }
 .kitchen .plate.pack .w {
   white-space: nowrap;

@@ -63,7 +63,7 @@ export function Pass({
                 ) : (
                   <span className="pk" data-testid={`ready-pack-${o.token}`}>
                     <Bag />
-                    Takeaway
+                    <b>Takeaway</b>
                   </span>
                 )}
                 <span className="w">
