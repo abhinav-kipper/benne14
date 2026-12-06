@@ -61,7 +61,7 @@ export function Pass({
                 {o.type === 'dine_in' ? (
                   <Dine />
                 ) : (
-                  <span className="pk" data-testid={`ready-pack-${o.token}`}>
+                  <span className="pk" data-testid={`packtag-${o.token}`}>
                     <Bag />
                     <b>Takeaway</b>
                   </span>

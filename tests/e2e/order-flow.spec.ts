@@ -69,7 +69,7 @@ test('kiosk → kitchen → TV board → phone bill', async ({ browser }) => {
   await expect(board.getByTestId(`board-prep-${token}`)).toBeVisible({ timeout: 5000 });
   await expect(board.getByTestId(`board-prep-name-${token}`)).toHaveText('Rahul'); // the name is there before it is ready too
   await kitchen.getByTestId(`go-${token}`).click(); // Packed
-  await expect(kitchen.getByTestId(`ready-pack-${token}`)).toHaveText('Takeaway'); // and the shelf still says so
+  await expect(kitchen.getByTestId(`packtag-${token}`)).toHaveText('Takeaway'); // and the shelf still says so
   await expect(board.getByTestId('board-hero')).toContainText(token, { timeout: TV_WAIT }); // the TV says it a few seconds after the kitchen
   await expect(board.getByTestId('board-hero')).toContainText('Rahul');
 
