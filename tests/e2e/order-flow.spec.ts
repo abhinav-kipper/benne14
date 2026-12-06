@@ -58,17 +58,18 @@ test('kiosk → kitchen → TV board → phone bill', async ({ browser }) => {
   await expect(chit.locator('.min')).toContainText('min'); // minutes waiting, spelled out
   await expect(chit).toBeVisible({ timeout: 5000 });
   await expect(chit).toContainText('Ghee Podi Benne Dosa');
-  await expect(kitchen.getByTestId(`kind-${token}`)).toHaveText('Takeaway'); // in words, for the cook
+  await expect(kitchen.getByTestId(`kind-${token}`)).toHaveText('Takeaway · Pack'); // in words, for the cook
   await expect(chit.locator('.tg.more')).toHaveText('+Extra benne'); // additions in green with a +
   await kitchen.getByTestId(`go-${token}`).click(); // Start
-  await expect(kitchen.getByTestId(`go-${token}`)).toContainText('Ready');
+  await expect(kitchen.getByTestId(`go-${token}`)).toHaveText('Packed'); // a takeaway cannot be finished as "Ready"
 
   // Board shows it cooking, then ready with the name.
   const board = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   await board.goto('/board');
   await expect(board.getByTestId(`board-prep-${token}`)).toBeVisible({ timeout: 5000 });
   await expect(board.getByTestId(`board-prep-name-${token}`)).toHaveText('Rahul'); // the name is there before it is ready too
-  await kitchen.getByTestId(`go-${token}`).click(); // Ready
+  await kitchen.getByTestId(`go-${token}`).click(); // Packed
+  await expect(kitchen.getByTestId(`packtag-${token}`)).toHaveText('Takeaway'); // and the shelf still says so
   await expect(board.getByTestId('board-hero')).toContainText(token, { timeout: TV_WAIT }); // the TV says it a few seconds after the kitchen
   await expect(board.getByTestId('board-hero')).toContainText('Rahul');
 

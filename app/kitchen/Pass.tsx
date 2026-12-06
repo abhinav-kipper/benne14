@@ -52,13 +52,20 @@ export function Pass({
           const w = o.readyAt ? minutesSince(o.readyAt, now) : 0;
           return (
             <div
-              className={`plate ${isFresh(o) ? 'fresh' : ''} ${ask === o.id ? 'asking' : ''}`}
+              className={`plate ${isFresh(o) ? 'fresh' : ''} ${ask === o.id ? 'asking' : ''} ${o.type === 'dine_in' ? '' : 'pack'}`}
               key={o.id}
               data-testid={`ready-${o.token}`}
             >
               <div className="row1">
                 <span className="tok">{o.token}</span>
-                {o.type === 'dine_in' ? <Dine /> : <Bag />}
+                {o.type === 'dine_in' ? (
+                  <Dine />
+                ) : (
+                  <span className="pk" data-testid={`packtag-${o.token}`}>
+                    <Bag />
+                    <b>Takeaway</b>
+                  </span>
+                )}
                 <span className="w">
                   <i className={w >= 3 ? 'long' : ''} />
                   {w} min
