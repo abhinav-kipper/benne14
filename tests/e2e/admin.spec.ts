@@ -1661,6 +1661,36 @@ test('system API: the page needs the PIN; the two open endpoints take only short
   expect(refused).toBeGreaterThan(0);
 });
 
+test('System shows the table cards: the menu opens, and how many phones opened it today', async ({ page, request }) => {
+  const from = { 'x-forwarded-for': '10.7.7.9' };
+  const card = async () =>
+    (
+      (await (await request.get('/api/admin/system', { headers: H })).json()) as {
+        card: { today: number; week: number };
+      }
+    ).card;
+  const before = await card();
+  expect((await request.post('/api/seen', { data: { what: 'menu' }, headers: from })).ok()).toBe(true);
+  expect((await request.post('/api/seen', { data: { what: 'menu', from: 'google' }, headers: from })).ok()).toBe(true);
+  const after = await card();
+  expect(after.today).toBe(before.today + 1); // the link from Google is counted apart
+  expect(after.week).toBe(before.week + 1);
+
+  await owner(page);
+  await page.getByTestId('sysline').click();
+  const cards = page.getByTestId('table-cards');
+  await expect(cards.getByTestId('card-menu')).toContainText('Opens');
+  await expect(cards.getByTestId('card-opens')).toContainText(
+    `Opened on ${after.today} ${after.today === 1 ? 'phone' : 'phones'} today`,
+  );
+  await expect(cards.getByTestId('card-opens')).toContainText('more from links elsewhere');
+  // the menu page not answering shows here, in words
+  await page.route('**/menu', (r) => r.abort());
+  await page.reload();
+  await page.getByTestId('sysline').click();
+  await expect(page.getByTestId('card-menu')).toContainText('Did not open');
+});
+
 // ---- Alerts to the owner's phone ----
 test('notifications API: PIN, only real push services, a test reaches every subscribed phone', async ({ request }) => {
   const push = (data: unknown, headers: Record<string, string> = H) =>

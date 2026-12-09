@@ -1055,3 +1055,49 @@ test('owner app Closing: "Nothing bought" that does not save says so, and the li
   await expect(page.getByTestId('closing-nothing-bought')).toBeEnabled();
   expect(posts).toBe(1);
 });
+
+test('menu on a phone: if the "menu was opened" count cannot be sent, the menu is the menu it always was', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  let tried = 0;
+  await page.route('**/api/seen', (r) => {
+    tried++;
+    return r.abort();
+  });
+  await page.goto('/menu');
+  await expect(page.getByTestId('dish-masala-dosa')).toContainText(/₹\d+/);
+  await expect(page.getByTestId('menu-bar')).toBeVisible();
+  await expect.poll(() => tried).toBe(1);
+  // it was not counted, so the next visit tries again (and is not stuck trying on this one)
+  await page.reload();
+  await expect(page.getByTestId('dish-masala-dosa')).toBeVisible();
+  await expect.poll(() => tried).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+// The kitchen tablet's browser empties its storage every few hours and keeps its cookies
+// (2026-12-09). It must come back as the same screen, or the owner app watches a tablet that is gone.
+test('kitchen: a browser that loses its storage is still the same screen, with its sound choice', async ({ page }) => {
+  await staff(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/kitchen');
+  const id = () => page.evaluate(() => localStorage.getItem('benne14.device'));
+  await expect.poll(id).toMatch(/^[a-z0-9]{8,24}$/);
+  const first = await id();
+  await page.evaluate(() => localStorage.setItem('benne14.sound', '1'));
+  await page.reload(); // the choice is copied to its cookie the next time it is read
+  await expect.poll(() => page.evaluate(() => document.cookie)).toContain('b14sound=1');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect.poll(id).toBe(first);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('benne14.sound'))).toBe('1');
+  // a browser that lost both is a new screen, as before
+  await page.evaluate(() => localStorage.clear());
+  await page.context().clearCookies();
+  await page.reload();
+  await expect.poll(id).toMatch(/^[a-z0-9]{8,24}$/);
+  expect(await id()).not.toBe(first);
+});

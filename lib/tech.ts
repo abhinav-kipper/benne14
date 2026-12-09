@@ -2,6 +2,7 @@
 // whether money or the kitchen is stuck, and how big the database is. Pure, so it can be tested
 // without a clock or a database. The plain-language page for the shop is lib/system.ts.
 import { minutesSince, type Order } from './orders';
+import { OP_NAME } from './opnames';
 import { NOTE, isNote, type Device, type ErrorEntry, type Problem } from './system';
 
 export interface Timing {
@@ -17,14 +18,6 @@ export interface DbStats {
   firstOrder: string | null;
 }
 
-export const OP_NAME: Record<string, string> = {
-  'order.place': 'Placing an order',
-  'order.move': 'Kitchen tap (start, ready, handed over, paid)',
-  'pay.start': 'Easebuzz: starting a payment',
-  'pay.check': 'Easebuzz: checking a payment (slow or failed only)',
-  'orders.list': 'Loading the live orders (slow only)',
-  'menu.page': 'The menu page on a customer’s phone (slow or failed only)',
-};
 export const SLOW_MS = 1500; // a step slower than this is worth a row even when it is not always recorded
 const STUCK_PAY_MIN = 5; // a UPI payment still open after this long
 const STUCK_COUNTER_MIN = 10; // a card or cash order nobody has confirmed

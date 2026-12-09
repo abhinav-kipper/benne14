@@ -95,6 +95,8 @@ export function System({
 
           <Screens {...ctx} sys={sys} now={now} reload={reload} />
 
+          <TableCards card={sys.card} now={now} />
+
           <Notify {...ctx} phones={sys.phones} />
 
           {sys.alerts.length > 0 && (
@@ -332,6 +334,59 @@ function Screens({
           <b>{note}</b>
         </div>
       )}
+    </div>
+  );
+}
+
+// The table cards: does the menu their QR leads to open, and are customers using it? The first is
+// tried from this phone each time the page is opened (the same request a customer's phone makes);
+// the second is one count per phone per day (lib/seen.ts).
+type MenuState = 'checking' | 'opens' | 'down';
+function TableCards({ card, now }: { card: SystemReport['card']; now: number }) {
+  const [menu, setMenu] = useState<MenuState>('checking');
+  useEffect(() => {
+    let gone = false;
+    fetch('/menu', { cache: 'no-store' })
+      .then(async (r) => (r.ok && (await r.text()).includes('data-testid="phone-menu"') ? 'opens' : 'down'))
+      .catch(() => 'down' as const)
+      .then((m) => {
+        if (!gone) setMenu(m);
+      });
+    return () => {
+      gone = true;
+    };
+  }, []);
+  const phones = (n: number) => `${n} ${n === 1 ? 'phone' : 'phones'}`;
+  return (
+    <div className="mcat" data-testid="table-cards">
+      <h3>Table cards</h3>
+      <div className={`dev ${menu === 'down' ? 'off' : menu === 'opens' ? 'on' : 'idle'}`} data-testid="card-menu">
+        <i />
+        <div>
+          <b>Menu on customers’ phones</b>
+          <span>
+            {menu === 'checking'
+              ? 'Checking…'
+              : menu === 'opens'
+                ? 'Opens · checked just now from this phone'
+                : 'Did not open from this phone just now. Check this phone’s internet, then scan a card.'}
+          </span>
+        </div>
+      </div>
+      {card && (
+        <div className={`dev ${card.today ? 'on' : 'idle'}`} data-testid="card-opens">
+          <i />
+          <div>
+            <b>{card.today ? `Opened on ${phones(card.today)} today` : 'Not opened yet today'}</b>
+            <span>
+              {phones(card.week)} in the last 7 days
+              {card.elsewhere > 0 && ` · ${card.elsewhere} more from links elsewhere`}
+              {card.lastAt && ` · last opened ${ago(card.lastAt, now)}`}
+            </span>
+          </div>
+        </div>
+      )}
+      <div className="was">One count for each phone each day. Nothing about the customer is kept.</div>
     </div>
   );
 }

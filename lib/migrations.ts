@@ -29,4 +29,5 @@ export const MIGRATIONS = [
   '0025_first_token',
   '0026_stock_counts',
   '0027_closing',
+  '0028_page_opens',
 ];

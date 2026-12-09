@@ -525,6 +525,21 @@ describe('database (supabase/migrations)', () => {
     await db.exec('delete from closing_lines; delete from closing_ticks; delete from closing_sent');
   });
 
+  it('menu opens keep a time and one short word, and are for the server alone (0028)', async () => {
+    await db.query("insert into page_opens (what) values ('menu'), ('menu-google')");
+    for (const bad of ['', 'Menu', 'menu google', '9menu', 'x'.repeat(25), "menu'; drop table orders; --"])
+      await expect(db.query('insert into page_opens (what) values ($1)', [bad]), bad).rejects.toThrow();
+    const got = await db.query<{ n: number; cols: string }>(
+      "select (select count(*)::int from page_opens) n, (select string_agg(column_name, ',' order by ordinal_position) from information_schema.columns where table_name = 'page_opens') cols",
+    );
+    expect(got.rows[0]).toEqual({ n: 2, cols: 'id,at,what' }); // nothing about the phone
+    const can = await db.query<{ a: boolean; b: boolean; rls: boolean }>(
+      "select has_table_privilege('anon', 'public.page_opens', 'select') a, has_table_privilege('authenticated', 'public.page_opens', 'insert') b, (select relrowsecurity from pg_class where relname = 'page_opens') rls",
+    );
+    expect(can.rows[0]).toEqual({ a: false, b: false, rls: true });
+    await db.exec('delete from page_opens');
+  });
+
   it('migrations can run twice (safe to re-run in Supabase)', async () => {
     for (const f of readdirSync(dir)
       .filter((f) => f.endsWith('.sql'))

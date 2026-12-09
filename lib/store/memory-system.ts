@@ -1,6 +1,7 @@
 // The in-memory store's system half: screens seen, errors, step timings, phones that want alerts,
 // the alerts themselves and the app's own keys. MemoryStore (./memory.ts) extends this.
 import { FORGET_MS, type Alert, type Device, type DeviceKind, type ErrorEntry } from '../system';
+import type { Seen } from '../seen';
 import type { Timing } from '../tech';
 import { StoreError } from './error';
 import type { PushSub } from './index';
@@ -11,6 +12,7 @@ export const MAX_DEVICES = 40;
 export const MAX_ERRORS = 500;
 export const MAX_TIMINGS = 5000; // about a week of a busy counter
 export const MAX_SUBS = 20; // phones with notifications on
+export const MAX_SEEN = 20000; // menu opens kept: years of a busy shop's tables
 // open alerts first (newest first), then the cleared ones (latest first)
 export const sortAlerts = (a: Alert[]) =>
   a.sort(
@@ -26,6 +28,7 @@ export class MemorySystem {
   private keys = new Map<string, string>();
   private errors: ErrorEntry[] = [];
   private timings: Timing[] = [];
+  private seen: { at: string; what: string }[] = [];
   protected get errorCount() {
     return this.errors.length;
   }
@@ -80,6 +83,13 @@ export class MemorySystem {
   }
   async listTimings(limit = MAX_TIMINGS) {
     return this.timings.slice(0, limit);
+  }
+  async noteSeen(what: Seen) {
+    this.seen.unshift({ at: new Date().toISOString(), what });
+    this.seen.length = Math.min(this.seen.length, MAX_SEEN);
+  }
+  async listSeen(sinceIso: string) {
+    return this.seen.filter((r) => r.at >= sinceIso);
   }
   async listSubs() {
     return [...this.subs.values()];

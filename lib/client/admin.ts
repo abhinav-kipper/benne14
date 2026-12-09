@@ -8,6 +8,7 @@ import type { CustomItem, Overrides } from '../menu';
 import type { Usual } from '../money-add';
 import type { MoneySummary, MonthlyCost, PaidWith, SpendItem, SpendKind, Tile, Trip, Unit } from '../money';
 import type { AdminEvent, Order, OrderEvent } from '../orders';
+import type { SeenCounts } from '../seen';
 import type { StockCount } from '../stock';
 import type { Summary, WeekAgo } from '../reports';
 import { ApiError, call, callList, callOrder } from './http';
@@ -32,6 +33,7 @@ export interface SystemReport {
   problems: Problem[];
   alerts: Alert[]; // what was announced to the owner's phone: open ones first
   phones: number; // phones with notifications on
+  card?: SeenCounts; // menus opened from the table card (absent from a server before it counted)
 }
 // until: when the run switches itself off (null: none is on). orders: today's test orders.
 // Owner app → Offers → WhatsApp (lib/whatsapp.ts)

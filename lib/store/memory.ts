@@ -45,7 +45,7 @@ interface ItemRow {
 }
 
 export { StoreError } from './error';
-export { MAX_DEVICES, MAX_ERRORS, MAX_SUBS, MAX_TIMINGS, sortAlerts } from './memory-system';
+export { MAX_DEVICES, MAX_ERRORS, MAX_SEEN, MAX_SUBS, MAX_TIMINGS, sortAlerts } from './memory-system';
 
 export class MemoryStore extends MemoryMoney {
   readonly kind = 'memory' as const;

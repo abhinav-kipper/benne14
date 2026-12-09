@@ -3,15 +3,31 @@
 // tell the phones about anything new.
 import 'server-only';
 import { closingWatch } from './closing-load';
+import { mergeCatalog } from './menu';
+import { menuPage } from './menupage';
 import { MIGRATIONS } from './migrations';
 import { istDay, istHour } from './orders';
 import { pushToAll } from './push';
+import { NO_SEEN, dayStartIso, seenCounts, weekStart } from './seen';
 import { ownerPin, paymentMode } from './server';
 import { closeOn, SHOP } from './shop';
 import type { Store } from './store';
-import { alertChanges, problems, worthAPush, isNote, upiState } from './system';
+import { alertChanges, clip, problems, worthAPush, isNote, upiState } from './system';
 import { isTestMode } from './testmode';
 import { BUILD_ID, SCREENS_ID } from './version';
+
+// Can the customers' menu page (app/menu) be made from what the database holds right now? The same
+// two steps the page takes, so a change of the owner's that the page cannot digest is seen here, by
+// the minute's check, before a customer scans the card. Null when it can.
+async function menuDown(store: Store): Promise<string | null> {
+  try {
+    const o = await store.getOverrides();
+    const page = menuPage(mergeCatalog({ ...o, custom: (o.custom ?? []).filter((c) => c.live) }));
+    return page.sections.length ? null : 'no dish is showing';
+  } catch (e) {
+    return clip(e instanceof Error ? e.message : e, 120) || 'unknown error';
+  }
+}
 
 export async function systemReport(store: Store) {
   const [devices, logged, applied, events, alerts, subs] = await Promise.all([
@@ -21,6 +37,12 @@ export async function systemReport(store: Store) {
     store.listEvents(100),
     store.listAlerts(30),
     store.listSubs(),
+  ]);
+  const today = istDay(new Date());
+  // neither may fail the report: the screens and the alerts matter more than the table cards
+  const [seen, menu] = await Promise.all([
+    store.listSeen(dayStartIso(weekStart(today))).catch(() => null),
+    menuDown(store),
   ]);
   const errors = logged.filter((e) => !isNote(e)); // what a screen says about itself is not an error
   const now = Date.now();
@@ -37,6 +59,7 @@ export async function systemReport(store: Store) {
     devices,
     errors,
     upiBackAt: upiState(logged).backAt,
+    card: seen ? seenCounts(seen, today) : NO_SEEN, // menus opened from the table card (lib/seen.ts)
     alerts,
     phones: subs.length, // how many phones have notifications on
     problems: problems({
@@ -51,6 +74,7 @@ export async function systemReport(store: Store) {
       ownerPinSet: !!ownerPin(),
       upiBackAt: upiState(logged).backAt,
       fssaiFeePaidUpto: SHOP.fssai.feePaidUpto,
+      menuDown: menu,
       payments: events
         .filter((e) => e.kind === 'payment')
         .map((e) => ({ at: e.at, subject: e.subject, note: e.note ?? e.after })),

@@ -69,6 +69,7 @@ export interface SystemInput {
   ownerPinSet?: boolean; // does the owner app have its own PIN yet?
   upiBackAt?: string | null; // when a QR was last made after UPI had failed (lib/system.ts upiState)
   fssaiFeePaidUpto?: string; // YYYY-MM-DD: the registration lapses if the yearly fee is not paid by then
+  menuDown?: string | null; // why the customers' menu page (app/menu) cannot be made right now, if it cannot
 }
 
 // The server marks an error this way when the payment provider would not start a UPI payment, so
@@ -100,16 +101,23 @@ export function problems(s: SystemInput): Problem[] {
     const live = mine.filter((d) => isOnline(d, s.now));
     if (!live.length && s.open) {
       const last = mine.reduce((a, d) => (d.seenAt > a ? d.seenAt : a), mine[0].seenAt);
+      // The picked screen is silent while another device shows the same screen. That may be a phone,
+      // so the alarm stands; it may also be the shop's own tablet under a new identity (a browser
+      // that lost its storage), and then the owner picks it again and the alarm is about the right one.
+      const another = all.some((d) => !d.shop && isOnline(d, s.now));
       out.push({
         key: `silent:${kind}`,
         level: kind === 'board' ? 'warn' : 'bad',
         text: `${KIND_NAME[kind]} has been silent since ${ago(last, s.now)}`,
         hint:
-          kind === 'kiosk'
+          (kind === 'kiosk'
             ? 'Customers cannot order on it. Check it is on, awake and on Wi-Fi.'
             : kind === 'kitchen'
               ? 'The cook is not seeing new orders. Check the tablet, or open the kitchen screen on a phone.'
-              : 'Customers cannot see their number. Check the TV and its Wi-Fi.',
+              : 'Customers cannot see their number. Check the TV and its Wi-Fi.') +
+          (another
+            ? ` Another ${KIND_NAME[kind].toLowerCase()} is on right now. If that one is the shop’s own, pick it under Screens → Other devices.`
+            : ''),
       });
     }
     // on a version from before the last update, ten minutes after it should have reloaded itself
@@ -150,6 +158,13 @@ export function problems(s: SystemInput): Problem[] {
       level: 'bad',
       text: `Payment needs a look: ${p.subject}`,
       hint: p.note ?? undefined,
+    });
+  if (s.menuDown)
+    out.push({
+      key: 'menu-page',
+      level: 'warn',
+      text: 'The menu on customers’ phones is not opening',
+      hint: `The table card’s QR leads to it. Customers can still order at the kiosk. Tell whoever looks after the app: ${s.menuDown}`,
     });
   if (s.missingMigrations.length)
     out.push({

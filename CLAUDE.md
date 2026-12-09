@@ -12,6 +12,8 @@ Next.js 15 (App Router, TS strict) · Supabase (Postgres with RLS; server-only a
 app/kiosk  app/admin                 Kiosk.tsx / Admin.tsx hold state; one file per screen in screens/
 app/kitchen  app/board  app/r/[id]   kitchen display (Kitchen.tsx + Chit, Pass, Tray, History, hooks), TV board, phone bill
 app/menu  lib/menupage.ts            the menu on a customer's phone, from the table card's QR (scripts/table-card.mjs prints the card)
+lib/seen.ts  app/api/seen           how many phones open that menu each day (owner app → System → Table cards; migration 0028)
+lib/client/keep.ts                   what a shop screen must not forget (its identity, the kitchen's sound): storage plus a cookie copy
 app/api/...                          route handlers: the only code that touches the database
 components/                          Fit (scaled fixed-size designs), PinGate, Catalog (menu state via context), Recover (crash screen)
 lib/menu.ts  pricing.ts  orders.ts   menu in code + owner overrides (mergeCatalog), pricing + GST, order model
@@ -62,7 +64,7 @@ Commands: `npm run dev` · `npm run check` (typecheck, lint, format check, unit 
 
 - **The shop is live and serving customers on `main` (since 2026-11-28).** Every change is built so nothing running can break: full `npm run check` and the whole e2e suite before pushing, an independent read of anything that touches money, the kitchen or the TV, and no merge on a red or half-run check.
 - **One release at a time, and never two back to back.** A merge to `main` switches the live site to a new version, and the shop's screens reload for it when it changes what they run (next rule). After a merge, check that the kitchen and the kiosk are being heard from on the new screens' version before merging anything else: `screens` from `GET /api/version` on the live address is what a shop device's `build` should read (owner app → System, or the `devices` table). On 2026-11-30 two merges three seconds apart left the kiosk out of contact for eleven minutes.
-- **Which releases reload the shop.** The kiosk, kitchen and TV reload only when `SCREENS_ID` changes (`lib/version.ts`: everything except `app/admin`, `app/api/admin`, `lib/client/admin.ts`, `lib/reports.ts`, docs, tests and tooling). A change inside that list can go out during shop hours; anything else goes out before noon IST (the shop opens at 1 pm and its screens are watched from noon) or after closing time. `GET /api/version` on the live address shows both ids: compare `screens` before and after.
+- **Which releases reload the shop.** The kiosk, kitchen and TV reload only when `SCREENS_ID` changes (`lib/version.ts`: everything except the files listed in `lib/notscreens.ts`: the owner app, the customers' menu page, docs, tests and tooling). A new page no shop screen runs is listed there in the commit that adds it, and then it never reloads the shop. A change inside that list can go out during shop hours; anything else goes out before noon IST (the shop opens at 1 pm and its screens are watched from noon) or after closing time. `GET /api/version` on the live address shows both ids: compare `screens` before and after.
 - **A fresh audit before every pull request is offered for merging** (owner's rule, 2026-12-02). An independent reader who has not seen the change traces every core flow against the diff and gives each a verdict: kiosk ordering, pricing and offers, payment and `settle()`, kitchen, TV, phone bill, the owner app's existing tabs, Reports and takings, and whether the release reloads the shop's screens (`isShopCode` in `lib/version.ts`). It also covers security, migrations and what alerts fire before one is run. Every finding is fixed or explained, and the report to the owner lists the verdicts and any concerns worth knowing (reports changing, things to check on the preview, when to release). Tests passing is not the audit.
 - One milestone = one branch (`feat/<slug>`, `fix/…`, `chore/…`) off `main` = one PR = one Vercel preview. Merge when CI is green and the owner has seen it; delete the branch after.
 - Before pushing: `npm run check` and `npm run e2e`.
@@ -90,7 +92,7 @@ Commands: `npm run dev` · `npm run check` (typecheck, lint, format check, unit 
 ## Debugging a live problem
 
 - Ask the owner for the technical report first: owner app → System → Technical detail → Copy report, pasted into the chat. It has the build, settings as on/off, what needs a look, every screen, step timings, grouped errors with stack traces, stuck payments and kitchen pace, and the database's size. Rules in `lib/tech.ts`.
-- A step worth watching gets `timed('area.step', fn)` from `lib/server.ts` (third argument `true` for anything that runs all day: only slow or failed runs are kept) and a name in `OP_NAME`.
+- A step worth watching gets `timed('area.step', fn)` from `lib/server.ts` (third argument `true` for anything that runs all day: only slow or failed runs are kept) and a name in `OP_NAME` (`lib/opnames.ts`).
 
 ## Running things in a Claude session
 

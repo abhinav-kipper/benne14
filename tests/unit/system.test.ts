@@ -95,6 +95,32 @@ describe('system page: what needs the owner’s eye', () => {
     expect(fine.filter((p) => p.text.includes('Kiosk'))).toEqual([]);
   });
 
+  it('a picked screen gone silent while another shows the same screen: still an alarm, and it says to pick again', () => {
+    // the kitchen tablet's browser lost its storage and came back as a new device (2026-12-09)
+    const old = dev('kitchen', 2300, { id: 'oldtablet001', shop: true });
+    const again = dev('kitchen', 0, { id: 'newtablet001' });
+    const p = problems(input({ devices: [old, again] })).filter((x) => x.key === 'silent:kitchen');
+    expect(p).toHaveLength(1);
+    expect(p[0].level).toBe('bad'); // it may be a phone: the alarm stands until the owner says
+    expect(p[0].hint).toContain('Another kitchen screen is on right now');
+    expect(p[0].hint).toContain('Other devices');
+    // nothing else of that kind is on: the plain hint
+    const alone = problems(input({ devices: [old, dev('kitchen', 9, { id: 'newtablet001' })] }));
+    expect(alone.find((x) => x.key === 'silent:kitchen')!.hint).not.toContain('Another');
+    // a live kiosk is not "another kitchen screen"
+    const other = problems(input({ devices: [old, dev('kiosk', 0)] }));
+    expect(other.find((x) => x.key === 'silent:kitchen')!.hint).not.toContain('Another');
+  });
+
+  it('the customers’ menu page not opening is worth a look, never a notification', () => {
+    expect(problems(input({ menuDown: null }))).toEqual([]);
+    const p = problems(input({ menuDown: 'no dish is showing' }));
+    expect(p.map((x) => [x.key, x.level])).toEqual([['menu-page', 'warn']]);
+    expect(p[0].hint).toContain('no dish is showing');
+    expect(p[0].hint).toContain('kiosk'); // customers can still order
+    expect(worthAPush(p[0])).toBe(false);
+  });
+
   it('a silent screen after closing time is not a problem, and a screen never connected is not a fault', () => {
     expect(problems(input({ open: false, devices: [dev('kiosk', 300)] }))).toEqual([]);
     expect(problems(input({ devices: [dev('kitchen', 0)] }))).toEqual([]);
