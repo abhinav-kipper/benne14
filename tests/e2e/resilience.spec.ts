@@ -1094,10 +1094,12 @@ test('kitchen: a browser that loses its storage is still the same screen, with i
   await page.reload();
   await expect.poll(id).toBe(first);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('benne14.sound'))).toBe('1');
-  // a browser that lost both is a new screen, as before
+  // a browser that lost both is a new screen, as before (cleared from a page that is not the
+  // kitchen, so nothing puts the id back between the two)
+  await page.goto('/api/ping');
   await page.evaluate(() => localStorage.clear());
   await page.context().clearCookies();
-  await page.reload();
+  await page.goto('/kitchen');
   await expect.poll(id).toMatch(/^[a-z0-9]{8,24}$/);
   expect(await id()).not.toBe(first);
 });

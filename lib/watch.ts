@@ -23,7 +23,7 @@ async function menuDown(store: Store): Promise<string | null> {
   try {
     const o = await store.getOverrides();
     const page = menuPage(mergeCatalog({ ...o, custom: (o.custom ?? []).filter((c) => c.live) }));
-    return page.sections.length ? null : 'no dish is showing';
+    return page.hero || page.sections.length ? null : 'no dish is showing';
   } catch (e) {
     return clip(e instanceof Error ? e.message : e, 120) || 'unknown error';
   }
@@ -40,8 +40,8 @@ export async function systemReport(store: Store) {
   ]);
   const today = istDay(new Date());
   // neither may fail the report: the screens and the alerts matter more than the table cards
-  const [seen, menu] = await Promise.all([
-    store.listSeen(dayStartIso(weekStart(today))).catch(() => null),
+  const [card, menu] = await Promise.all([
+    (async () => seenCounts(await store.listSeen(dayStartIso(weekStart(today))), today))().catch(() => NO_SEEN),
     menuDown(store),
   ]);
   const errors = logged.filter((e) => !isNote(e)); // what a screen says about itself is not an error
@@ -59,7 +59,7 @@ export async function systemReport(store: Store) {
     devices,
     errors,
     upiBackAt: upiState(logged).backAt,
-    card: seen ? seenCounts(seen, today) : NO_SEEN, // menus opened from the table card (lib/seen.ts)
+    card, // menus opened from the table card (lib/seen.ts)
     alerts,
     phones: subs.length, // how many phones have notifications on
     problems: problems({

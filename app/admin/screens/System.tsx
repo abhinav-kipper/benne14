@@ -369,7 +369,7 @@ function TableCards({ card, now }: { card: SystemReport['card']; now: number }) 
               ? 'Checking…'
               : menu === 'opens'
                 ? 'Opens · checked just now from this phone'
-                : 'Did not open from this phone just now. Check this phone’s internet, then scan a card.'}
+                : 'Did not open from this phone just now. Scan a table card to check. If it fails there too, tell whoever looks after the app.'}
           </span>
         </div>
       </div>
