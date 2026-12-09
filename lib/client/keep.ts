@@ -30,22 +30,32 @@ export function pickKept(stored: string | null, cookie: string | null): { value:
   return { value: cookie || null, wiped: !!cookie };
 }
 
-function setCookie(name: string, value: string) {
-  const secure = location.protocol === 'https:' ? '; secure' : '';
-  document.cookie = `${name}=${encodeURIComponent(value)}; max-age=${YEAR_S}; path=/; samesite=lax${secure}`;
+// The cookie line for a kept value, or (value null) the line that removes it. Removing uses the same
+// attributes as keeping, `secure` included, so the browser is in no doubt which cookie is meant.
+export function cookieLine(name: string, value: string | null, https: boolean): string {
+  const body = value === null ? `${name}=; max-age=0` : `${name}=${encodeURIComponent(value)}; max-age=${YEAR_S}`;
+  return `${body}; path=/; samesite=lax${https ? '; secure' : ''}`;
 }
+const https = () => location.protocol === 'https:';
 
-// Read a kept value. Throws only if the browser has no storage at all (the caller decides what then).
+// Read a kept value. Throws only if the browser's storage cannot be read at all (the caller decides
+// what then).
 export function kept(key: string, cookie: string): { value: string | null; wiped: boolean } {
   const got = pickKept(localStorage.getItem(key), cookieValue(document.cookie, cookie));
   if (got.value) keep(key, cookie, got.value); // put back whichever copy was missing, and renew the cookie
   return got;
 }
 
+// Keep a value in both places. Each is tried on its own: a storage that is full or refuses writes
+// must not cost the cookie copy, and cookies switched off must not cost the storage copy.
 export function keep(key: string, cookie: string, value: string) {
-  localStorage.setItem(key, value);
   try {
-    setCookie(cookie, value);
+    localStorage.setItem(key, value);
+  } catch {
+    // the cookie copy is all there is
+  }
+  try {
+    document.cookie = cookieLine(cookie, value, https());
   } catch {
     // cookies off: the storage copy is all there is, as before
   }
@@ -54,9 +64,13 @@ export function keep(key: string, cookie: string, value: string) {
 // Drop a kept value from both places (a PIN the server no longer accepts must not come back).
 export function forget(key: string, cookie: string) {
   try {
-    document.cookie = `${cookie}=; max-age=0; path=/; samesite=lax`;
+    document.cookie = cookieLine(cookie, null, https());
   } catch {
     // cookies off: there was no copy
   }
-  localStorage.removeItem(key);
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // no storage: nothing was kept there
+  }
 }
