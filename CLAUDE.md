@@ -11,6 +11,7 @@ Next.js 15 (App Router, TS strict) · Supabase (Postgres with RLS; server-only a
 ```
 app/kiosk  app/admin                 Kiosk.tsx / Admin.tsx hold state; one file per screen in screens/
 app/kitchen  app/board  app/r/[id]   kitchen display (Kitchen.tsx + Chit, Pass, Tray, History, hooks), TV board, phone bill
+app/menu  lib/menupage.ts            the menu on a customer's phone, from the table card's QR (scripts/table-card.mjs prints the card)
 app/api/...                          route handlers: the only code that touches the database
 components/                          Fit (scaled fixed-size designs), PinGate, Catalog (menu state via context), Recover (crash screen)
 lib/menu.ts  pricing.ts  orders.ts   menu in code + owner overrides (mergeCatalog), pricing + GST, order model

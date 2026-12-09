@@ -8,8 +8,8 @@ export interface MenuSection {
   items: MenuItem[];
 }
 
-// The house special heads the page with a big photo, as on the kiosk, and is not repeated in its
-// section. A section with nothing left to show has no heading and no tab. The payment test never
+// The house special heads the page with a big photo, as on the kiosk. Unlike the kiosk it is not
+// repeated in its section: a phone page is one long read. A section with nothing left to show has no heading and no tab. The payment test never
 // shows: this page is for customers, test mode or not.
 export function menuPage(cat: Catalog): { hero?: MenuItem; sections: MenuSection[] } {
   const items = visibleItems(false, cat);
