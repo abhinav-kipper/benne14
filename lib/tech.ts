@@ -23,6 +23,7 @@ export const OP_NAME: Record<string, string> = {
   'pay.start': 'Easebuzz: starting a payment',
   'pay.check': 'Easebuzz: checking a payment (slow or failed only)',
   'orders.list': 'Loading the live orders (slow only)',
+  'menu.page': 'The menu page on a customer’s phone (slow or failed only)',
 };
 export const SLOW_MS = 1500; // a step slower than this is worth a row even when it is not always recorded
 const STUCK_PAY_MIN = 5; // a UPI payment still open after this long

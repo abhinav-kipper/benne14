@@ -7,3 +7,6 @@ playwright-report/
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+
+# the table card as a web page: made again by scripts/table-card.mjs (the PDF beside it is kept)
+docs/print/*.html
