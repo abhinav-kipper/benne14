@@ -1126,7 +1126,20 @@ test('kitchen: the PIN survives a wiped storage, and a PIN the server refuses is
     localStorage.setItem('benne14.staffPin', '0000');
     document.cookie = 'b14staff=0000; path=/';
   });
+  const o = await (
+    await page.request.post('/api/orders', {
+      data: {
+        key: `res-pin-${Date.now()}`,
+        type: 'takeaway',
+        name: null,
+        payMethod: 'cash',
+        lines: [{ itemId: 'plain-dosa', qty: 1, choices: {}, notes: [] }],
+      },
+    })
+  ).json();
+  await page.request.post(`/api/orders/${o.id}/status`, { data: { to: 'new' }, headers: { 'x-staff-pin': PIN } });
   await page.goto('/kitchen');
+  await page.getByTestId(`go-${o.token}`).click(); // the first tap is where the server says no
   await expect(page.getByTestId('pin-gate')).toBeVisible({ timeout: 10_000 });
   await expect(page.getByTestId('pin-gate')).toContainText('The PIN was changed');
   expect(await page.evaluate(() => document.cookie)).not.toContain('b14staff');
