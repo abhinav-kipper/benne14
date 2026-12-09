@@ -77,6 +77,36 @@ test('the customer’s bill: right money, fits the phone, and follows the order 
   );
 });
 
+// The QR on the table card opens this. It is the kiosk's menu to read: the owner's "sold out" shows,
+// and there is nothing on it to order with (orders need the kiosk).
+test('the menu from the table card: dishes and prices, sold out said, nothing to tap to order', async ({
+  page,
+  request,
+}) => {
+  await request.post('/api/admin/menu', { data: { itemId: 'thatte-idli', soldOut: true }, headers: H });
+  try {
+    await page.goto('/menu');
+    await expect(page.getByTestId('phone-menu')).toBeVisible();
+    await expect(page.getByTestId('menu-hero')).toContainText('Ghee Podi Benne Dosa');
+    await expect(page.getByTestId('dish-masala-dosa')).toContainText(/₹\d+/);
+    await expect(page.getByTestId('dish-masala-dosa')).not.toContainText('Sold out');
+    await expect(page.getByTestId('dish-thatte-idli')).toContainText('Sold out');
+    await expect(page.getByTestId('dish-test-1')).toHaveCount(0);
+    await expect(page.getByTestId('menu-bar')).toContainText('Order at the kiosk');
+    await expect(page.getByTestId('menu-bar')).toBeInViewport();
+    await expect(page.locator('button, input')).toHaveCount(0);
+    await fitsTheScreen(page, 'the menu page');
+    // a section's name brings its dishes up, and the bar stays where it was
+    await expect(page.getByTestId('dish-filter-coffee')).not.toBeInViewport();
+    await page.getByRole('link', { name: 'Coffee & Tea' }).tap();
+    await expect(page.getByTestId('dish-filter-coffee')).toBeInViewport();
+    await expect(page.getByTestId('menu-bar')).toBeInViewport();
+    await fitsTheScreen(page, 'the menu page after a jump');
+  } finally {
+    await request.post('/api/admin/menu', { data: { itemId: 'thatte-idli', soldOut: false }, headers: H });
+  }
+});
+
 test('a wrong bill link says so on a phone', async ({ page }) => {
   await page.goto('/r/00000000-0000-4000-8000-000000000000');
   await expect(page.getByTestId('bill-missing')).toBeVisible();

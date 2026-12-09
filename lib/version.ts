@@ -17,6 +17,8 @@ const NOT_THE_SCREENS = [
   'app/api/admin/',
   'lib/client/admin.ts',
   'lib/reports.ts',
+  'app/menu/', // the customers' menu page on their own phones: no shop screen opens it
+  'lib/menupage.ts',
   'docs/',
   'tests/',
   'prototype/',

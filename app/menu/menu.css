@@ -1,0 +1,255 @@
+/* The customers' menu on their own phone (app/menu/page.tsx). Normal page flow, no Fit; everything
+   is scoped by .pmenu. Colours, fonts and sizes are the kiosk's, drawn for a phone held in the hand. */
+html:has(.pmenu) {
+  scroll-behavior: smooth;
+}
+.pmenu {
+  max-width: 520px;
+  margin: 0 auto;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  -webkit-user-select: text;
+  user-select: text;
+}
+.pmenu header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 10px;
+}
+.pmenu .logo {
+  height: 44px;
+  display: block;
+}
+.pmenu .gst {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cream-3);
+}
+
+/* Sections to jump to. They stay at the top while the list moves under them. */
+.pmenu nav {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: 20px;
+  padding: 0 34px 0 16px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+  /* the last name fades out at the edge: there is more to the right */
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
+}
+.pmenu nav::-webkit-scrollbar {
+  display: none;
+}
+.pmenu nav a {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 21px;
+  line-height: 1;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--cream-2);
+  padding: 12px 0 11px;
+}
+.pmenu nav a:active {
+  color: var(--cream);
+}
+
+.pmenu .tag {
+  display: inline-block;
+  background: var(--benne);
+  color: var(--benne-ink);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  margin-bottom: 4px;
+}
+.pmenu .price {
+  font-size: 25px;
+  line-height: 1;
+  color: var(--cream);
+  flex: none;
+}
+.pmenu .soldout {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--chilli);
+  white-space: nowrap;
+}
+
+/* The house special, with its photo across the page */
+.pmenu .hero {
+  margin: 14px 16px 0;
+  border-radius: 20px;
+  overflow: hidden;
+  position: relative;
+  aspect-ratio: 358 / 210;
+  background: var(--s3);
+}
+.pmenu .hero img,
+.pmenu .hero .nophoto {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.pmenu .hero .tag {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  font-size: 13px;
+  padding: 3px 9px;
+  margin: 0;
+}
+.pmenu .hero .hb {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 38px 14px 12px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.78));
+  color: #fff;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pmenu .hero h1 {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 27px;
+  line-height: 0.95;
+  text-transform: uppercase;
+}
+.pmenu .hero .price,
+.pmenu .hero .soldout {
+  color: #fff;
+}
+
+.pmenu .sec {
+  scroll-margin-top: 46px; /* clear of the sections bar */
+}
+.pmenu h2 {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 30px;
+  line-height: 1;
+  text-transform: uppercase;
+  margin: 24px 16px 2px;
+}
+.pmenu .row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.pmenu .ph {
+  width: 76px;
+  height: 76px;
+  border-radius: 14px;
+  overflow: hidden;
+  flex: none;
+  background: var(--s2);
+}
+.pmenu .ph img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.pmenu .nophoto {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 4px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--cream-3);
+}
+.pmenu .t {
+  flex: 1;
+  min-width: 0;
+}
+.pmenu h3 {
+  font-size: 17.5px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+.pmenu .t p {
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--cream-2);
+  margin-top: 3px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.pmenu .amt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  flex: none;
+}
+
+/* Sold out today (the owner's switch): greyed as on the kiosk, and said in words */
+.pmenu .row.out img,
+.pmenu .hero.out img {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.pmenu .row.out h3,
+.pmenu .row.out p,
+.pmenu .row.out .price {
+  color: var(--cream-3);
+}
+
+/* Where to order: always in view */
+.pmenu .bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  background: var(--cream);
+  color: #fff;
+  padding: 13px 18px calc(15px + env(safe-area-inset-bottom));
+}
+.pmenu .bar b {
+  display: block;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 25px;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--benne);
+}
+.pmenu .bar span {
+  display: block;
+  font-size: 14px;
+  color: #d8d0c0;
+  margin-top: 4px;
+}
+.pmenu .down {
+  margin: 40px 24px;
+  font-size: 18px;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--cream-2);
+}
