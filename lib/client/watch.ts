@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { BEAT_MS } from '../system';
 import { BUILD_ID, SCREENS_ID } from '../version';
 import { FOREIGN_KEY, net, timeLimit } from './http';
+import { keep, kept } from './keep';
 import { HEALED, serverAnswers } from './screen';
 import { usePoll } from './poll';
 
@@ -18,17 +19,21 @@ export const SCREEN_PATH: Record<string, string> = {
   owner: '/admin',
 };
 let freshDevice = false; // this page load had to make a new id: the browser kept nothing from before
+let wipedStorage = false; // the storage had lost the id and the cookie gave it back (lib/client/keep.ts)
+const DEVICE_COOKIE = 'b14dev';
 function deviceId(): string | null {
   try {
-    let id = localStorage.getItem(DEVICE_KEY);
-    if (!id || !/^[a-z0-9]{8,24}$/.test(id)) {
-      freshDevice = true;
-      id =
-        Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => (b % 36).toString(36)).join('') +
-        Date.now().toString(36);
-      id = id.slice(0, 20);
-      localStorage.setItem(DEVICE_KEY, id);
+    const was = kept(DEVICE_KEY, DEVICE_COOKIE);
+    if (was.value && /^[a-z0-9]{8,24}$/.test(was.value)) {
+      wipedStorage ||= was.wiped;
+      return was.value;
     }
+    freshDevice = true;
+    const id = (
+      Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => (b % 36).toString(36)).join('') +
+      Date.now().toString(36)
+    ).slice(0, 20);
+    keep(DEVICE_KEY, DEVICE_COOKIE, id);
     return id;
   } catch {
     return null; // no storage: this screen goes unlisted, and works all the same
@@ -102,7 +107,14 @@ export function browserDetails(now = Date.now()): string {
       had ? `yes, first ${new Date(Number(had[1])).toISOString()}` : 'NO (first visit, or cookies are wiped)',
     );
     if (!had) document.cookie = `${SEEN_COOKIE}=${now}; max-age=31536000; path=/; samesite=lax`;
-    say('storage from an earlier visit', freshDevice ? 'NO (first visit, or storage is wiped)' : 'yes');
+    say(
+      'storage from an earlier visit',
+      freshDevice
+        ? 'NO (first visit, or storage is wiped)'
+        : wipedStorage
+          ? 'NO, it was wiped (this device is still known by its cookie)'
+          : 'yes',
+    );
     say('clock', net.skewMs == null ? 'not compared yet' : `${Math.round(net.skewMs / 1000)} s from the server's`);
     say('time zone', Intl.DateTimeFormat().resolvedOptions().timeZone);
     say(

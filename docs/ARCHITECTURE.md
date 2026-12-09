@@ -43,6 +43,7 @@ supabase/migrations/                SQL, run by hand in order; logged in schema_
 - `orders.invoice_no`, `invoice_counters` (0015): the GST invoice number, given by a trigger in the same transaction as the payment, one unbroken run per financial year; fixed once given. The shop's legal details printed with it are in `lib/shop.ts`; the rules are in `docs/tax-invoice.md`.
 - `timings` (0014): how long placing an order, a kitchen tap and each Easebuzz call took (`timed()` in `lib/server.ts`, written after the answer has gone out; polling is recorded only when slow or failed; the newest 5,000 are kept). `db_stats()` gives the database's size. `lib/tech.ts` turns these, the error log and today's orders into the owner app's technical page (`/api/admin/tech`) and its "Copy report" text.
 - `devices`, `error_log` (0012): which screens are alive (each posts to `/api/beat` every 30 s through `useWatch`) and what went wrong (`/api/log` from screens, `fail()` on the server). `lib/system.ts` turns them into the owner app's System page (`/api/admin/system`). Both endpoints are open (the kiosk has no PIN): short clipped fields, a per-address brake, and capped tables.
+- `page_opens` (0028): one row each time a phone opens the customers' menu (`/menu`, from the table card) for the first time that day: when, and which link. `lib/seen.ts` turns a week of them into owner app → System → Table cards. Open endpoint `/api/seen`: one validated word, a per-address brake, a capped table.
 - `menu_layout.extras` (0011): the owner's own extras, sets of extras and kitchen notes, new names, what is switched off, and which set each dish offers (`ExtrasLayout` in `lib/menu.ts`; changed through `/api/admin/extras`). `mergeCatalog()` builds `catalog.groups` and `catalog.notes` from it; `notesFor(item, catalog)` says which notes a dish takes. Extras and notes are switched off, not deleted: the kitchen loads the full catalog so old chits keep their colours.
 - `menu_overrides`, `option_overrides`: the owner's changes on top of `lib/menu.ts` (price, name,
   description, sold out today; extras' prices). `save_menu_edit()` writes an edit and its history in one transaction.
@@ -88,6 +89,7 @@ refuses it (409) if the order moved on, so two tablets can't undo each other.
 | `POST /api/discounts/check` | open, rate-limited | does this code work (for display only) |
 | `/api/admin/*` | owner PIN | reports, CSV, menu, dishes, extras, photos, offers, customers, refunds, system page, notifications |
 | `POST /api/beat`, `/api/log` | open, rate-limited | a screen says "I'm here"; a screen reports an error |
+| `POST /api/seen` | open, rate-limited | a customer's phone says "a menu was opened" (one word, nothing about the phone) |
 | `GET /api/watch` | open, rate-limited | run the system check now (the uptime job) |
 | `/api/payments/easebuzz/webhook`, `/return`, `/api/payments/instacollect/webhook` | Easebuzz | payment messages; never trusted on their own |
 | `GET /api/health`, `/api/version`, `/api/ping`, `/api/qr` | open | setup check (no secrets); running build; is the server up; QR for a bill link |

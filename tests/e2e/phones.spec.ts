@@ -86,9 +86,23 @@ test('the menu from the table card: dishes and prices, sold out said, nothing to
   // the Android and iPhone runs share one server: each marks its own dish sold out
   const dish = info.project.name === 'iphone' ? 'mallige-idli' : 'thatte-idli';
   await request.post('/api/admin/menu', { data: { itemId: dish, soldOut: true }, headers: H });
+  // the page tells the shop "a menu was opened", once per phone per day
+  let told = 0;
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/seen')) told++;
+  });
+  const opened = async () =>
+    ((await (await request.get('/api/admin/system', { headers: H })).json()).card?.today ?? 0) as number;
+  const before = await opened();
   try {
     await page.goto('/menu');
     await expect(page.getByTestId('phone-menu')).toBeVisible();
+    await expect.poll(opened).toBeGreaterThan(before);
+    expect(told).toBe(1);
+    await page.reload(); // the same phone again today: not counted twice
+    await expect(page.getByTestId('phone-menu')).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(told).toBe(1);
     await expect(page.getByTestId('menu-hero')).toContainText('Ghee Podi Benne Dosa');
     await expect(page.getByTestId('dish-masala-dosa')).toContainText(/₹\d+/);
     await expect(page.getByTestId('dish-masala-dosa')).not.toContainText('Sold out');

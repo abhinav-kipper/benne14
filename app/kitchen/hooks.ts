@@ -4,9 +4,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BASE_CATALOG, mergeCatalog, type Catalog, type MenuItem } from '@/lib/menu';
 import { type Order } from '@/lib/orders';
-import { api, chime } from '@/lib/client';
+import { api, chime, keep, kept } from '@/lib/client';
 
 const SOUND_KEY = 'benne14.sound';
+const SOUND_COOKIE = 'b14sound'; // the tablet's browser empties its storage: lib/client/keep.ts
 
 // Sound. The choice is remembered, but a browser only plays audio after a tap on the page, so after
 // every reload a bar asks for one tap anywhere. New orders also flash the screen, sound or not.
@@ -16,7 +17,11 @@ export function useKitchenSound(orders: Order[] | null) {
   const [unlocked, setUnlocked] = useState(false);
   const soundOn = wantSound && unlocked;
   useEffect(() => {
-    setWantSound(localStorage.getItem(SOUND_KEY) === '1');
+    try {
+      setWantSound(kept(SOUND_KEY, SOUND_COOKIE).value === '1');
+    } catch {
+      // no storage: sound stays off until the cook turns it on
+    }
   }, []);
   const unlock = useCallback(() => {
     audio.current ??= new AudioContext();
@@ -46,11 +51,11 @@ export function useKitchenSound(orders: Order[] | null) {
   }, [orders, soundOn]);
   const toggleSound = () => {
     if (wantSound) {
-      localStorage.setItem(SOUND_KEY, '0');
+      keep(SOUND_KEY, SOUND_COOKIE, '0');
       setWantSound(false);
       return;
     }
-    localStorage.setItem(SOUND_KEY, '1');
+    keep(SOUND_KEY, SOUND_COOKIE, '1');
     unlock();
     setWantSound(true);
     chime(audio.current, [660]);

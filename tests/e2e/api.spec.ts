@@ -538,3 +538,25 @@ test('Closing: the checklist refuses bad input in words, and strangers', async (
   });
   expect((await post({ untick: 'gas' })).status()).toBe(200);
 });
+
+test('menu opens: one short word is taken, anything else is refused, and a flood is slowed', async ({ request }) => {
+  // its own address: the brake counts per address
+  const from = { 'x-forwarded-for': '10.9.9.1' };
+  const seen = (data: unknown) => request.post('/api/seen', { data: data as object, headers: from });
+  for (const bad of [{}, { what: 'bill' }, { what: 7 }, { what: ['menu'] }, { from: 'google' }])
+    expect((await seen(bad)).status(), JSON.stringify(bad)).toBe(400);
+  // not JSON at all: refused quietly, never a server error
+  const junk = await request.post('/api/seen', {
+    data: 'not json',
+    headers: { ...from, 'Content-Type': 'text/plain' },
+  });
+  expect(junk.status()).toBeLessThan(500);
+  // where it came from is one of a few known words; anything else counts as the card
+  for (const ok of [{ what: 'menu' }, { what: 'menu', from: 'google' }, { what: 'menu', from: '<script>'.repeat(200) }])
+    expect((await seen(ok)).status(), JSON.stringify(ok).slice(0, 60)).toBe(200);
+  // nothing here is readable without the owner PIN
+  expect((await request.get('/api/seen')).status()).toBeGreaterThanOrEqual(400);
+  let refused = 0;
+  for (let n = 0; n < 40; n++) if ((await seen({ what: 'menu' })).status() === 429) refused++;
+  expect(refused).toBeGreaterThan(0);
+});

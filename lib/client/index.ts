@@ -23,3 +23,4 @@ export {
   useChallengeHeal,
 } from './screen';
 export { reportError, useWatch, SCREEN_KEY, SCREEN_PATH } from './watch';
+export { forget, keep, kept } from './keep';

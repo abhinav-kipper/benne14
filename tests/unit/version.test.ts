@@ -21,6 +21,12 @@ describe('what counts towards the shop screens’ own version', () => {
       'next.config.ts',
       'supabase/migrations/0001_init.sql',
       'vercel.json',
+      'lib/version.ts',
+      'lib/tech.ts',
+      'lib/system.ts',
+      'lib/watch.ts',
+      'lib/client/keep.ts',
+      'app/api/beat/route.ts',
     ])
       expect(isShopCode(path), path).toBe(true);
   });
@@ -35,6 +41,11 @@ describe('what counts towards the shop screens’ own version', () => {
       'app/menu/page.tsx',
       'app/menu/menu.css',
       'lib/menupage.ts',
+      'app/menu/Seen.tsx',
+      'app/api/seen/route.ts',
+      'lib/seen.ts',
+      'lib/notscreens.ts', // the list itself: a new customer page is added without reloading the shop
+      'lib/opnames.ts',
       'docs/state.md',
       'tests/e2e/busy.spec.ts',
       'CLAUDE.md',

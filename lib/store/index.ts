@@ -9,6 +9,7 @@ import type { StockCount } from '../stock';
 import type { AdminEvent, GatewayPayment, Order, OrderEvent, OrderStatus, PlaceOrderInput } from '../orders';
 import type { WaKind, WaRow, WaSettings, WaStatus } from '../whatsapp';
 import type { Alert, Device, DeviceKind, ErrorEntry } from '../system';
+import type { Seen } from '../seen';
 import type { DbStats, Timing } from '../tech';
 import { MemoryStore, StoreError } from './memory';
 import { supabaseStore } from './supabase';
@@ -126,6 +127,10 @@ export interface Store {
   logTiming(t: Omit<Timing, 'at'>): Promise<void>;
   listTimings(limit?: number): Promise<Timing[]>; // newest first
   dbStats(): Promise<DbStats>;
+  // Menus opened from the table card (lib/seen.ts, migration 0028). Before it is run nothing is kept
+  // and nothing is listed. noteSeen never throws: counting must never be what breaks a customer's page.
+  noteSeen(what: Seen): Promise<void>;
+  listSeen(sinceIso: string): Promise<{ at: string; what: string }[]>; // every open since then, any order
   // Alerts to the owner's phone (migration 0013). Before it is run: no phones, no alerts, no keys.
   listSubs(): Promise<PushSub[]>;
   saveSub(s: PushSub): Promise<void>;

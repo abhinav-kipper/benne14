@@ -647,6 +647,21 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       if (s.kind === 'supabase') expect(db.bytes).toBeGreaterThan(0);
     });
 
+    it('counts menus opened from the table card: when and from which link, nothing else', async () => {
+      const since = new Date(Date.now() - 60_000).toISOString();
+      expect(await s.listSeen(since)).toEqual([]);
+      await s.noteSeen('menu');
+      await s.noteSeen('menu');
+      await s.noteSeen('menu-google');
+      const rows = await s.listSeen(since);
+      expect(rows.map((r) => r.what).sort()).toEqual(['menu', 'menu', 'menu-google']);
+      for (const r of rows) {
+        expect(Object.keys(r).sort()).toEqual(['at', 'what']);
+        expect(Date.parse(r.at)).toBeGreaterThan(Date.parse(since));
+      }
+      expect(await s.listSeen(new Date(Date.now() + 60_000).toISOString())).toEqual([]); // only since then
+    });
+
     it("keeps the phones that want alerts, the alerts themselves, and the app's own keys", async () => {
       expect(await s.listSubs()).toEqual([]);
       const phone = { endpoint: 'https://phone1.push.invalid/abc', p256dh: 'p'.repeat(40), auth: 'a'.repeat(20) };

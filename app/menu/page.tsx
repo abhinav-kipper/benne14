@@ -3,6 +3,7 @@ import { mergeCatalog, photoFor, placeholderFor, type MenuItem } from '@/lib/men
 import { menuPage } from '@/lib/menupage';
 import { getStore } from '@/lib/store';
 import { timed } from '@/lib/server';
+import { Seen } from './Seen';
 import './menu.css';
 
 // The menu on a customer's own phone, from the QR on the table card. Open to anyone on purpose: it
@@ -109,6 +110,7 @@ export default async function MenuPage() {
         </section>
       ))}
       <Bar />
+      <Seen />
     </div>
   );
 }

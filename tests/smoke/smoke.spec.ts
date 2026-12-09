@@ -31,6 +31,18 @@ test('kiosk opens and shows the menu with prices', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('the menu on a customer’s phone (the table card’s QR) opens with dishes and prices', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/api/seen', (r) => r.fulfill({ json: { ok: true } })); // a check is not a customer
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/menu');
+  await expect(page.getByTestId('phone-menu')).toBeVisible();
+  await expect(page.getByTestId('dish-masala-dosa')).toContainText(/₹\d+/);
+  await expect(page.getByTestId('menu-bar')).toContainText('Order at the kiosk');
+  expect(errors).toEqual([]);
+});
+
 test('kitchen asks for the staff PIN', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/kitchen');

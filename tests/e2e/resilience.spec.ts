@@ -1055,3 +1055,95 @@ test('owner app Closing: "Nothing bought" that does not save says so, and the li
   await expect(page.getByTestId('closing-nothing-bought')).toBeEnabled();
   expect(posts).toBe(1);
 });
+
+test('menu on a phone: if the "menu was opened" count cannot be sent, the menu is the menu it always was', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  let tried = 0;
+  await page.route('**/api/seen', (r) => {
+    tried++;
+    return r.abort();
+  });
+  await page.goto('/menu');
+  await expect(page.getByTestId('dish-masala-dosa')).toContainText(/₹\d+/);
+  await expect(page.getByTestId('menu-bar')).toBeVisible();
+  await expect.poll(() => tried).toBe(1);
+  // it was not counted, so the next visit tries again (and is not stuck trying on this one)
+  await page.reload();
+  await expect(page.getByTestId('dish-masala-dosa')).toBeVisible();
+  await expect.poll(() => tried).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+// The kitchen tablet's browser empties its storage every few hours and keeps its cookies
+// (2026-12-09). It must come back as the same screen, or the owner app watches a tablet that is gone.
+test('kitchen: a browser that loses its storage is still the same screen, with its sound choice', async ({ page }) => {
+  await staff(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/kitchen');
+  const id = () => page.evaluate(() => localStorage.getItem('benne14.device'));
+  await expect.poll(id).toMatch(/^[a-z0-9]{8,24}$/);
+  const first = await id();
+  await page.evaluate(() => localStorage.setItem('benne14.sound', '1'));
+  await page.reload(); // the choice is copied to its cookie the next time it is read
+  await expect.poll(() => page.evaluate(() => document.cookie)).toContain('b14sound=1');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect.poll(id).toBe(first);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('benne14.sound'))).toBe('1');
+  // a browser that lost both is a new screen, as before (cleared from a page that is not the
+  // kitchen, so nothing puts the id back between the two)
+  await page.goto('/api/ping');
+  await page.evaluate(() => localStorage.clear());
+  await page.context().clearCookies();
+  await page.goto('/kitchen');
+  await expect.poll(id).toMatch(/^[a-z0-9]{8,24}$/);
+  expect(await id()).not.toBe(first);
+});
+
+test('kitchen: the PIN survives a wiped storage, and a PIN the server refuses is forgotten everywhere', async ({
+  page,
+}) => {
+  // its own address: wrong PINs are counted per address
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': '10.8.8.8' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/kitchen');
+  await expect(page.getByTestId('pin-gate')).toBeVisible();
+  await page.evaluate((pin) => localStorage.setItem('benne14.staffPin', pin), PIN);
+  await page.reload(); // read once: the copy is made
+  await expect(page.getByTestId('pin-gate')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => document.cookie)).toContain(`b14staff=${PIN}`);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.getByTestId('pin-gate')).toHaveCount(0); // the cook is not asked again
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('benne14.staffPin'))).toBe(PIN);
+  // the PIN was changed: the old one is dropped from both places, and does not come back
+  await page.goto('/api/ping');
+  await page.evaluate(() => {
+    localStorage.setItem('benne14.staffPin', '0000');
+    document.cookie = 'b14staff=0000; path=/';
+  });
+  const o = await (
+    await page.request.post('/api/orders', {
+      data: {
+        key: `res-pin-${Date.now()}`,
+        type: 'takeaway',
+        name: null,
+        payMethod: 'cash',
+        lines: [{ itemId: 'plain-dosa', qty: 1, choices: {}, notes: [] }],
+      },
+    })
+  ).json();
+  await page.request.post(`/api/orders/${o.id}/status`, { data: { to: 'new' }, headers: { 'x-staff-pin': PIN } });
+  await page.goto('/kitchen');
+  await page.getByTestId(`go-${o.token}`).click(); // the first tap is where the server says no
+  await expect(page.getByTestId('pin-gate')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId('pin-gate')).toContainText('The PIN was changed');
+  expect(await page.evaluate(() => document.cookie)).not.toContain('b14staff');
+  expect(await page.evaluate(() => localStorage.getItem('benne14.staffPin'))).toBeNull();
+  await page.reload();
+  await expect(page.getByTestId('pin-gate')).toBeVisible();
+});

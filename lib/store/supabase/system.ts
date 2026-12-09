@@ -1,8 +1,9 @@
 // Watching the system: screens' heartbeats, errors, phone subscriptions, alerts, stored keys, migrations.
 import type { PushSub } from '../index';
 import { FORGET_MS, type Alert, type Device, type DeviceKind, type ErrorEntry } from '../../system';
+import type { Seen } from '../../seen';
 import type { DbStats, Timing } from '../../tech';
-import { MAX_DEVICES, MAX_ERRORS, MAX_SUBS, MAX_TIMINGS, StoreError, sortAlerts } from '../memory';
+import { MAX_DEVICES, MAX_ERRORS, MAX_SEEN, MAX_SUBS, MAX_TIMINGS, StoreError, sortAlerts } from '../memory';
 import { missing, noColumn, storeError, type Db } from './shared';
 
 // None of these may ever throw into a screen: a failed "I'm here" or a failed error report is
@@ -236,6 +237,35 @@ export async function listTimings(db: Db, limit = MAX_TIMINGS): Promise<Timing[]
     if (missing(error)) return [];
     if (error) throw new StoreError(error.message, 500);
     out.push(...(data as Timing[]));
+    if ((data ?? []).length < 1000) break;
+  }
+  return out;
+}
+
+// Menus opened from the table card. An open that cannot be saved is dropped (and before migration
+// 0028 nothing is kept): counting must never fail a customer's page.
+export async function noteSeen(db: Db, what: Seen) {
+  const { data, error } = await db.from('page_opens').insert({ what }).select('id').maybeSingle();
+  if (!error && data && (data as { id: number }).id % 200 === 0)
+    await db
+      .from('page_opens')
+      .delete()
+      .lt('id', (data as { id: number }).id - MAX_SEEN);
+}
+
+export async function listSeen(db: Db, sinceIso: string): Promise<{ at: string; what: string }[]> {
+  const out: { at: string; what: string }[] = [];
+  // Supabase returns at most 1000 rows per request: page through (a week of a busy shop is a few hundred).
+  for (let from = 0; from < MAX_SEEN; from += 1000) {
+    const { data, error } = await db
+      .from('page_opens')
+      .select('at,what')
+      .gte('at', sinceIso)
+      .order('id', { ascending: false })
+      .range(from, from + 999);
+    if (missing(error)) return [];
+    if (error) throw new StoreError(error.message, 500);
+    out.push(...(data as { at: string; what: string }[]));
     if ((data ?? []).length < 1000) break;
   }
   return out;
