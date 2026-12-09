@@ -1103,3 +1103,34 @@ test('kitchen: a browser that loses its storage is still the same screen, with i
   await expect.poll(id).toMatch(/^[a-z0-9]{8,24}$/);
   expect(await id()).not.toBe(first);
 });
+
+test('kitchen: the PIN survives a wiped storage, and a PIN the server refuses is forgotten everywhere', async ({
+  page,
+}) => {
+  // its own address: wrong PINs are counted per address
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': '10.8.8.8' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/kitchen');
+  await expect(page.getByTestId('pin-gate')).toBeVisible();
+  await page.evaluate((pin) => localStorage.setItem('benne14.staffPin', pin), PIN);
+  await page.reload(); // read once: the copy is made
+  await expect(page.getByTestId('pin-gate')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => document.cookie)).toContain(`b14staff=${PIN}`);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.getByTestId('pin-gate')).toHaveCount(0); // the cook is not asked again
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('benne14.staffPin'))).toBe(PIN);
+  // the PIN was changed: the old one is dropped from both places, and does not come back
+  await page.goto('/api/ping');
+  await page.evaluate(() => {
+    localStorage.setItem('benne14.staffPin', '0000');
+    document.cookie = 'b14staff=0000; path=/';
+  });
+  await page.goto('/kitchen');
+  await expect(page.getByTestId('pin-gate')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId('pin-gate')).toContainText('The PIN was changed');
+  expect(await page.evaluate(() => document.cookie)).not.toContain('b14staff');
+  expect(await page.evaluate(() => localStorage.getItem('benne14.staffPin'))).toBeNull();
+  await page.reload();
+  await expect(page.getByTestId('pin-gate')).toBeVisible();
+});

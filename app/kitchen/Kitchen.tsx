@@ -13,6 +13,9 @@ import {
   useLiveOrders,
   useNightlyReload,
   useWatch,
+  forget,
+  keep,
+  kept,
 } from '@/lib/client';
 import { Check, List, Speaker, Undo } from './icons';
 import { Chit } from './Chit';
@@ -25,6 +28,7 @@ const DOWN_AFTER_MS = 20_000;
 // With no order being paid for, cooked or waiting, the kitchen asks this often instead of every 1.5 s.
 const QUIET_MS = 5000;
 const PIN_KEY = 'benne14.staffPin';
+const PIN_COOKIE = 'b14staff'; // the tablet's browser empties its storage: lib/client/keep.ts
 const NARROW_FROM = 5; // this many orders on the rail → narrower chits, so five fit instead of four
 
 const UNDO_TEXT: Partial<Record<OrderStatus, string>> = {
@@ -38,7 +42,11 @@ export default function Kitchen() {
   const [pinChecked, setPinChecked] = useState(false);
   const [pinNote, setPinNote] = useState<string | null>(null);
   useEffect(() => {
-    setPin(localStorage.getItem(PIN_KEY));
+    try {
+      setPin(kept(PIN_KEY, PIN_COOKIE).value);
+    } catch {
+      // no storage: the PIN is asked for each time
+    }
     setPinChecked(true);
   }, []);
 
@@ -115,7 +123,7 @@ export default function Kitchen() {
   const failed = (e: unknown) => {
     // Only a PIN the server now rejects (e.g. changed in Vercel) sends the cook back to the PIN screen.
     if (e instanceof ApiError && e.status === 401) {
-      localStorage.removeItem(PIN_KEY);
+      forget(PIN_KEY, PIN_COOKIE);
       setPinNote('The PIN was changed. Enter the new PIN.');
       setPin(null);
     }
@@ -347,7 +355,7 @@ export default function Kitchen() {
           title="Kitchen"
           note={pinNote}
           onPin={(p) => {
-            localStorage.setItem(PIN_KEY, p);
+            keep(PIN_KEY, PIN_COOKIE, p);
             setPinNote(null);
             setPin(p);
           }}

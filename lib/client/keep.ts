@@ -3,7 +3,10 @@
 // is on. They live in the browser's storage, and a copy goes in a cookie, because the kitchen
 // tablet's browser empties its storage every few hours while its cookies stay (seen 2026-12-09: one
 // cookie from 30 November, five new device ids in a day, and an alert for a kitchen screen "silent
-// for 38 hours" while it was cooking). Nothing secret goes here: a cookie travels with every request.
+// for 38 hours" while it was cooking). A cookie travels with every request to this site, so the only
+// secret kept this way is the kitchen's staff PIN, on the owner's word (2026-12-09): the tablet
+// already sends that PIN with each request it makes, and without the copy the cook was asked for it
+// after every wipe. The owner's PIN is never copied.
 const YEAR_S = 400 * 24 * 3600; // the longest a browser will keep a cookie
 
 // The value of one cookie in a `document.cookie` string, or null.
@@ -46,4 +49,14 @@ export function keep(key: string, cookie: string, value: string) {
   } catch {
     // cookies off: the storage copy is all there is, as before
   }
+}
+
+// Drop a kept value from both places (a PIN the server no longer accepts must not come back).
+export function forget(key: string, cookie: string) {
+  try {
+    document.cookie = `${cookie}=; max-age=0; path=/; samesite=lax`;
+  } catch {
+    // cookies off: there was no copy
+  }
+  localStorage.removeItem(key);
 }
