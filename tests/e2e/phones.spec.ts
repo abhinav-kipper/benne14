@@ -82,15 +82,18 @@ test('the customer’s bill: right money, fits the phone, and follows the order 
 test('the menu from the table card: dishes and prices, sold out said, nothing to tap to order', async ({
   page,
   request,
-}) => {
-  await request.post('/api/admin/menu', { data: { itemId: 'thatte-idli', soldOut: true }, headers: H });
+}, info) => {
+  // the Android and iPhone runs share one server: each marks its own dish sold out
+  const dish = info.project.name === 'iphone' ? 'mallige-idli' : 'thatte-idli';
+  await request.post('/api/admin/menu', { data: { itemId: dish, soldOut: true }, headers: H });
   try {
     await page.goto('/menu');
     await expect(page.getByTestId('phone-menu')).toBeVisible();
     await expect(page.getByTestId('menu-hero')).toContainText('Ghee Podi Benne Dosa');
     await expect(page.getByTestId('dish-masala-dosa')).toContainText(/₹\d+/);
     await expect(page.getByTestId('dish-masala-dosa')).not.toContainText('Sold out');
-    await expect(page.getByTestId('dish-thatte-idli')).toContainText('Sold out');
+    await expect(page.getByTestId(`dish-${dish}`)).toContainText('Sold out');
+    await expect(page.getByTestId(`dish-${dish}`)).toContainText(/₹\d+/);
     await expect(page.getByTestId('dish-test-1')).toHaveCount(0);
     await expect(page.getByTestId('menu-bar')).toContainText('Order at the kiosk');
     await expect(page.getByTestId('menu-bar')).toBeInViewport();
@@ -103,7 +106,7 @@ test('the menu from the table card: dishes and prices, sold out said, nothing to
     await expect(page.getByTestId('menu-bar')).toBeInViewport();
     await fitsTheScreen(page, 'the menu page after a jump');
   } finally {
-    await request.post('/api/admin/menu', { data: { itemId: 'thatte-idli', soldOut: false }, headers: H });
+    await request.post('/api/admin/menu', { data: { itemId: dish, soldOut: false }, headers: H });
   }
 });
 

@@ -19,7 +19,12 @@ export const viewport: Viewport = {
   themeColor: '#FBF7EF',
 };
 
-export const metadata = { title: 'benne 14 — Menu' };
+// Reached from the table card, not from a search: keep it out of search results.
+export const metadata = {
+  title: 'benne 14 — Menu',
+  description: 'The menu at benne 14, Authentic Bangalore Dosa. Order at the kiosk in the shop.',
+  robots: { index: false, follow: false },
+};
 
 const Logo = () => <img className="logo" src="/brand/benne14-logo.webp" alt="benne 14 — Authentic Bangalore Dosa" />;
 
@@ -75,7 +80,10 @@ export default async function MenuPage() {
           <span className="tag">House special</span>
           <div className="hb">
             <h1>{hero.name}</h1>
-            {hero.soldOut ? <span className="soldout">Sold out</span> : <span className="price">₹{hero.price}</span>}
+            <div className="amt">
+              <span className="price">₹{hero.price}</span>
+              {hero.soldOut && <span className="soldout">Sold out</span>}
+            </div>
           </div>
         </section>
       )}

@@ -36,14 +36,17 @@ html,body{width:111mm}
 .card{position:absolute;left:3mm;top:3mm;width:420px;height:592px;zoom:.944882}
 .logo{display:block;height:66px;margin:18px auto 0}
 h1{font-family:'Big Shoulders',sans-serif;font-weight:900;text-transform:uppercase;letter-spacing:.01em;line-height:.92;text-align:center}
-.slip{position:absolute;left:50%;background:#fff;border-radius:14px;box-shadow:0 2px 0 rgba(28,26,21,.08),0 10px 24px rgba(28,26,21,.13)}
+/* no soft shadow in print: PDF viewers and presses draw it as a grey box. A hairline holds the slip on cream. */
+.slip{position:absolute;left:50%;background:#fff;border-radius:14px}
+.m .slip{border:1.5px solid var(--line)}
 .slip:before,.slip:after{content:'';position:absolute;top:50%;width:18px;height:18px;border-radius:50%;margin-top:-9px}
 .slip:before{left:-9px}.slip:after{right:-9px}
 .slip svg{display:block}
 .cap{margin-top:10px;padding-top:9px;border-top:2px dashed var(--line);text-align:center;font-size:14px;line-height:17px;font-weight:700;color:var(--ink2);letter-spacing:.02em}
 .m h1{font-size:58px;margin-top:12px}
-.m .slip{top:174px;width:256px;margin-left:-128px;padding:16px 16px 12px}
-.m .slip svg{width:224px;height:224px}
+.m .slip{top:174px;width:259px;margin-left:-129.5px;padding:22px 22px 12px}
+.m .slip svg{width:212px;height:212px}
+.m .cap{margin-left:-12px;margin-right:-12px;white-space:nowrap}
 .m .slip:before,.m .slip:after{background:var(--bg)}
 /* the yellow band runs off the card's foot and sides into the bleed */
 .m .steps{position:absolute;left:-20px;right:-20px;bottom:-20px;height:126px;background:var(--benne);padding:14px 36px 0;display:flex;gap:8px}
@@ -76,8 +79,13 @@ const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>benne 
 
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'table-card.html'), html);
+let chromium;
 try {
-  const { chromium } = await import('@playwright/test');
+  ({ chromium } = await import('@playwright/test'));
+} catch {
+  console.log('wrote docs/print/table-card.html (no Playwright here: open it in Chrome and print to PDF)');
+}
+if (chromium) {
   // PW_CHROMIUM: a machine with its own preinstalled Chromium (CLAUDE.md, "Running things")
   const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined });
   const page = await browser.newPage();
@@ -86,6 +94,4 @@ try {
   await page.pdf({ path: join(out, 'table-card.pdf'), width: '111mm', height: '154mm', printBackground: true });
   await browser.close();
   console.log('wrote docs/print/table-card.html and table-card.pdf');
-} catch {
-  console.log('wrote docs/print/table-card.html (no Playwright here: open it in Chrome and print to PDF)');
 }
