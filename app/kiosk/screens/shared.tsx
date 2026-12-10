@@ -1,5 +1,6 @@
 'use client';
 // Pieces the kiosk screens share: the cart line type, timings, the dish photo and two icons.
+import { useEffect, useRef } from 'react';
 import { photoFor, placeholderFor, type MenuItem } from '@/lib/menu';
 import type { CartLine } from '@/lib/pricing';
 
@@ -102,4 +103,25 @@ export function StartOverIcon() {
       <path d="M4.6 11A8 8 0 1 1 6.3 17.7" />
     </svg>
   );
+}
+
+// A row of dishes that swipes sideways (more than three: the fourth is cut off at the edge). When it
+// comes up it slides a little and settles back, once, so it is plain the row moves. A touch stops it.
+export const SWIPE_FROM = 4;
+export function useNudge<T extends HTMLElement>(on: boolean) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!on || !el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const go = (left: number) => el.scrollTo({ left, behavior: 'smooth' });
+    const timers = [setTimeout(() => go(84), 700), setTimeout(() => go(0), 1500)];
+    const stop = () => timers.forEach(clearTimeout);
+    const acts = ['pointerdown', 'touchstart', 'wheel'];
+    for (const a of acts) el.addEventListener(a, stop, { passive: true });
+    return () => {
+      stop();
+      for (const a of acts) el.removeEventListener(a, stop);
+    };
+  }, [on]);
+  return ref;
 }

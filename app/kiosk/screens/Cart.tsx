@@ -9,7 +9,7 @@ import { itemById } from '@/lib/menu';
 import type { OrderType } from '@/lib/orders';
 import { itemTotal, packagingOf, type PricedLine, type priceOrder } from '@/lib/pricing';
 import { offerWords } from '@/lib/offer';
-import { suggestFor } from '@/lib/suggest';
+import { ROW, suggestFor, topUpFor } from '@/lib/suggest';
 import { BackChevron, BagIcon, Chevron, DineIcon, Photo, StartOverIcon, type Line } from './shared';
 import { Count, OfferTrail } from './OfferTrail';
 import { StampAsk, type KioskCard } from './StampAsk';
@@ -55,6 +55,7 @@ export function Cart(p: {
     p.lines.map((l) => l.itemId),
     catalog,
     p.popular,
+    ROW,
   );
   const soldOut = p.lines.filter((l) => itemById(l.itemId, catalog)?.soldOut);
   const trail = p.offer && p.from !== 'typed' ? p.offer : null;
@@ -65,9 +66,18 @@ export function Cart(p: {
   // While the order is short of the offer its card carries the suggestions, and a dish can go in more
   // than once. They are chosen when the card comes up and kept while the customer adds from it, so
   // the dishes don't shuffle under their finger; chosen afresh once the order falls short again.
+  // Dishes that reach the offer in one tap lead the row (lib/suggest.ts).
   const short = showTrail && !words!.won;
   const topUp = useMemo(
-    () => (short ? upsell : []),
+    () =>
+      short
+        ? topUpFor(
+            p.lines.map((l) => l.itemId),
+            catalog,
+            p.popular,
+            words!.short,
+          )
+        : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on purpose not on every change to the order or the menu: see above
     [short],
   );

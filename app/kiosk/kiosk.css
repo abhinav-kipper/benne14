@@ -948,6 +948,23 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
 }
+/* more than three: the row swipes sideways and runs to the screen's edge, the fourth dish cut off */
+.k-cart .strip.swipe {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  margin-right: -32px;
+  padding-right: 32px;
+}
+.k-cart .strip.swipe::-webkit-scrollbar,
+.ot-picks.swipe::-webkit-scrollbar {
+  display: none;
+}
+.k-cart .strip.swipe .mini {
+  flex: 0 0 258px;
+  scroll-snap-align: start;
+}
 .k-cart .mini {
   background: var(--s1);
   border: 1px solid var(--line);
@@ -2473,6 +2490,17 @@
 .ot-picks {
   display: flex;
   gap: 12px;
+}
+.ot-picks.swipe {
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  margin-right: -26px; /* to the card's own edge, where the fourth dish is cut off */
+  padding-right: 26px;
+}
+.ot-picks.swipe .ot-pick {
+  flex: 0 0 250px;
+  scroll-snap-align: start;
 }
 .ot-pick {
   flex: 1 1 0;

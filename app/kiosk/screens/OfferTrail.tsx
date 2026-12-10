@@ -7,7 +7,7 @@ import { GangHost } from '@/components/Gang';
 import type { DiscountRule } from '@/lib/discounts';
 import type { MenuItem } from '@/lib/menu';
 import { offerWords } from '@/lib/offer';
-import { Photo } from './shared';
+import { Photo, SWIPE_FROM, useNudge } from './shared';
 
 const calm = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -94,6 +94,8 @@ export function OfferTrail(p: {
   onAdd: (id: string) => void;
 }) {
   const w = offerWords(p.gross, p.offer);
+  const many = !w.won && p.picks.length >= SWIPE_FROM;
+  const row = useNudge<HTMLDivElement>(many);
   const walker = useRef<HTMLDivElement>(null);
   const coupon = useRef<HTMLDivElement>(null);
   const flying = useRef(false);
@@ -158,7 +160,7 @@ export function OfferTrail(p: {
       {!w.won && p.picks.length > 0 && (
         <div className="ot-gets">
           <h3 data-testid="offer-heading">Add one, or a few, to get there</h3>
-          <div className="ot-picks">
+          <div className={many ? 'ot-picks swipe' : 'ot-picks'} ref={row}>
             {p.picks.map((it) => (
               <button
                 className="ot-pick"
