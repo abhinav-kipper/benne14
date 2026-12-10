@@ -205,8 +205,21 @@ test('kiosk: the card says how much more, a tapped dish unlocks it, and the orde
   expect((await box(2)).x).toBeLessThan(edge - 40); // the third shows its photo…
   expect((await box(2)).x + (await box(2)).width).toBeGreaterThan(edge); // …and is cut off
   // the row moves by itself once when it comes up, then settles back where it was
-  await expect.poll(() => row.evaluate((el) => el.scrollLeft), { timeout: 3000 }).toBeGreaterThan(20);
-  await expect.poll(() => row.evaluate((el) => el.scrollLeft), { timeout: 4000 }).toBe(0);
+  const moved = await row.evaluate(
+    (el) =>
+      new Promise<{ far: number; end: number }>((done) => {
+        let far = 0;
+        const t0 = performance.now();
+        const look = () => {
+          far = Math.max(far, el.scrollLeft);
+          if (performance.now() - t0 < 2600) requestAnimationFrame(look);
+          else done({ far, end: el.scrollLeft });
+        };
+        look();
+      }),
+  );
+  expect(moved.far).toBeGreaterThan(20);
+  expect(moved.end).toBe(0);
   // swiped to its end, the last dish is whole and can be tapped
   await row.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
   await expect(picks.last()).toBeInViewport({ ratio: 1 });
