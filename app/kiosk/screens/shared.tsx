@@ -114,8 +114,15 @@ export function useNudge<T extends HTMLElement>(on: boolean) {
     const el = ref.current;
     if (!on || !el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const go = (left: number) => el.scrollTo({ left, behavior: 'smooth' });
-    const timers = [setTimeout(() => go(84), 700), setTimeout(() => go(0), 1500)];
-    const stop = () => timers.forEach(clearTimeout);
+    // The row snaps to a dish when a swipe ends, which would pull so small a move straight back: the
+    // snapping is off for the nudge and back on once it is over, or the moment the row is touched.
+    const snap = (on: boolean) => (el.style.scrollSnapType = on ? '' : 'none');
+    const timers = [
+      setTimeout(() => (snap(false), go(84)), 700),
+      setTimeout(() => go(0), 1500),
+      setTimeout(() => snap(true), 2400),
+    ];
+    const stop = () => (timers.forEach(clearTimeout), snap(true));
     const acts = ['pointerdown', 'touchstart', 'wheel'];
     for (const a of acts) el.addEventListener(a, stop, { passive: true });
     return () => {
