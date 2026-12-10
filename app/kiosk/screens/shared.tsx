@@ -105,7 +105,7 @@ export function StartOverIcon() {
   );
 }
 
-// A row of dishes that swipes sideways (more than three: the fourth is cut off at the edge). When it
+// A row of dishes that swipes sideways (more than three dishes: the third is cut off at the edge). When it
 // comes up it slides a little and settles back, once, so it is plain the row moves. A touch stops it.
 export const SWIPE_FROM = 4;
 export function useNudge<T extends HTMLElement>(on: boolean) {

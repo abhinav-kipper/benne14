@@ -52,7 +52,7 @@ export function topUpFor(
   return [...first, ...all.filter((i) => !first.includes(i))].slice(0, n);
 }
 
-// How many dishes a row of suggestions holds on the kiosk: three show, the rest are a swipe away.
+// How many dishes a row of suggestions holds on the kiosk: the first few show, the rest are a swipe away.
 export const ROW = 9;
 
 // Item ids by how many were sold, best first (paid orders; the caller picks the period).

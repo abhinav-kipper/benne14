@@ -192,7 +192,7 @@ test('kiosk: the card says how much more, a tapped dish unlocks it, and the orde
   await expect(page.getByTestId('discount-row')).toHaveCount(0);
   await expect(shownTotal(page)).toHaveText(`₹${total(DOSA)}`);
   // a row of dishes side by side: what the order is missing (a drink, a side…), as "Anything else?" would
-  // offer. Three show, the fourth is cut off at the card's edge, and the row swipes to the rest.
+  // offer. Two show whole, the third is cut off at the card's edge, and the row swipes to the rest.
   const picks = trail.locator('.ot-pick');
   await expect(picks).toHaveCount(9);
   const prices = (await picks.locator('small').allInnerTexts()).map((t) => Number(t.replace(/\D/g, '')));
@@ -201,9 +201,9 @@ test('kiosk: the card says how much more, a tapped dish unlocks it, and the orde
   expect(await row.evaluate((el) => el.scrollWidth > el.clientWidth + 100)).toBe(true);
   const edge = await row.evaluate((el) => el.getBoundingClientRect().right);
   const box = async (i: number) => (await picks.nth(i).boundingBox())!;
-  expect((await box(2)).x + (await box(2)).width).toBeLessThanOrEqual(edge + 1); // the third is whole
-  expect((await box(3)).x).toBeLessThan(edge); // the fourth peeks in…
-  expect((await box(3)).x + (await box(3)).width).toBeGreaterThan(edge); // …and is cut off
+  expect((await box(1)).x + (await box(1)).width).toBeLessThanOrEqual(edge + 1); // two are whole
+  expect((await box(2)).x).toBeLessThan(edge - 40); // the third shows its photo…
+  expect((await box(2)).x + (await box(2)).width).toBeGreaterThan(edge); // …and is cut off
   // the row moves by itself once when it comes up, then settles back where it was
   await expect.poll(() => row.evaluate((el) => el.scrollLeft), { timeout: 3000 }).toBeGreaterThan(20);
   await expect.poll(() => row.evaluate((el) => el.scrollLeft), { timeout: 4000 }).toBe(0);

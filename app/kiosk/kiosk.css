@@ -948,7 +948,7 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
 }
-/* more than three: the row swipes sideways and runs to the screen's edge, the fourth dish cut off */
+/* more than three: the row swipes sideways and runs to the screen's edge, the third dish cut off */
 .k-cart .strip.swipe {
   display: flex;
   overflow-x: auto;
@@ -2495,7 +2495,7 @@
   overflow-x: auto;
   scrollbar-width: none;
   scroll-snap-type: x proximity;
-  margin-right: -26px; /* to the card's own edge, where the fourth dish is cut off */
+  margin-right: -26px; /* to the card's own edge, where the third dish is cut off */
   padding-right: 26px;
 }
 .ot-picks.swipe .ot-pick {

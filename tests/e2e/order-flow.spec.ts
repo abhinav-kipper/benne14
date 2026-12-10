@@ -689,7 +689,7 @@ test('the cart suggests what the order is missing, not the same three dishes', a
       .locator('[data-testid^="suggest-"]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.replace('suggest-', '')));
   const forDosa = await offered();
-  expect(forDosa).toHaveLength(9); // three show, the rest are a swipe away
+  expect(forDosa).toHaveLength(9); // the first few show, the rest are a swipe away
   expect(forDosa).not.toContain('masala-dosa');
   const strip = page.locator('.k-cart .strip');
   expect(await strip.evaluate((el) => el.scrollWidth > el.clientWidth + 100)).toBe(true);
