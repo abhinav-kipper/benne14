@@ -13,6 +13,7 @@ app/kiosk  app/admin                 Kiosk.tsx / Admin.tsx hold state; one file 
 app/kitchen  app/board  app/r/[id]   kitchen display (Kitchen.tsx + Chit, Pass, Tray, History, hooks), TV board, phone bill
 app/menu  lib/menupage.ts            the menu on a customer's phone, from the table card's QR (scripts/table-card.mjs prints the card)
 lib/seen.ts  app/api/seen           how many phones open that menu each day (owner app → System → Table cards; migration 0028)
+lib/visit.ts  app/kiosk/visit.ts    the kiosk's diary of each visit, sent once when it ends; it must never affect ordering (docs/visits.md)
 lib/client/keep.ts                   what a shop screen must not forget (its identity, the kitchen's sound and staff PIN): storage plus a cookie copy
 app/api/...                          route handlers: the only code that touches the database
 components/                          Fit (scaled fixed-size designs), PinGate, Catalog (menu state via context), Recover (crash screen)

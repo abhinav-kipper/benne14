@@ -560,3 +560,70 @@ test('menu opens: one short word is taken, anything else is refused, and a flood
   for (let n = 0; n < 40; n++) if ((await seen({ what: 'menu' })).status() === 429) refused++;
   expect(refused).toBeGreaterThan(0);
 });
+
+// The kiosk's visit diaries (lib/visit.ts). Only the shop's kiosk may send one; what is not a visit
+// is dropped; and nothing sent here can reach an order.
+test('visit diaries: kiosk key needed, junk dropped without an error, and never a name kept', async ({
+  request,
+  playwright,
+  baseURL,
+}) => {
+  const good = (id: string, over: object = {}) => ({
+    id,
+    startedAt: new Date(Date.now() - 60_000).toISOString(),
+    secs: 40,
+    end: 'over',
+    orders: [],
+    total: 0,
+    items: 0,
+    steps: [{ t: 0, k: 'screen', v: 'menu' }],
+    ...over,
+  });
+  const stranger = await playwright.request.newContext({ baseURL, extraHTTPHeaders: {} });
+  expect((await stranger.post('/api/visit', { data: { visits: [good('api-visit-stranger')] } })).status()).toBe(401);
+  const forged = await stranger.post('/api/visit', {
+    data: { visits: [good('api-visit-forged')] },
+    headers: { 'x-kiosk-key': 'k1.e2etests0001.' + 'A'.repeat(32) },
+  });
+  expect(forged.status()).toBe(401);
+  await stranger.dispose();
+
+  for (const bad of [{}, { visits: 'all of them' }, { visits: { id: 'x' } }])
+    expect((await request.post('/api/visit', { data: bad })).status(), JSON.stringify(bad)).toBe(400);
+  const junk = await request.post('/api/visit', { data: 'not json', headers: { 'Content-Type': 'text/plain' } });
+  expect(junk.status()).toBeLessThan(500);
+
+  const tag = `api-visit-${Date.now()}`;
+  const r = await request.post('/api/visit', {
+    data: {
+      visits: [
+        good(`${tag}-a`, {
+          name: 'Zebediah',
+          phone: '9876543210',
+          steps: [
+            { t: 0, k: 'screen', v: 'menu' },
+            { t: 1, k: 'typed', v: 'Zebediah' },
+            { t: 2, k: 'add', v: '9876543210' },
+          ],
+        }),
+        null,
+        'a visit',
+        good('no'),
+        good(`${tag}-b`, { end: 'exploded' }),
+        good(`${tag}-c`, { orders: ['not-an-order', "x'; drop table orders; --"] }),
+      ],
+    },
+  });
+  expect(await r.json()).toEqual({ ok: true, kept: 2 });
+  const day = await (await request.get('/api/admin/visits', { headers: { 'x-staff-pin': '2468' } })).json();
+  const mine = (day.visits as { id: string }[]).filter((v) => v.id.startsWith(tag));
+  expect(mine.map((v) => v.id).sort()).toEqual([`${tag}-a`, `${tag}-c`]);
+  expect(JSON.stringify(mine)).not.toMatch(/Zebediah|9876543210|drop table/);
+  // the same visit again is the same visit
+  await request.post('/api/visit', { data: { visits: [good(`${tag}-a`)] } });
+  const again = await (await request.get('/api/admin/visits', { headers: { 'x-staff-pin': '2468' } })).json();
+  expect((again.visits as { id: string }[]).filter((v) => v.id === `${tag}-a`)).toHaveLength(1);
+  // far too many at once: the first few are taken, the rest dropped, no error
+  const flood = Array.from({ length: 300 }, (_, i) => good(`${tag}-flood-${i}`));
+  expect(await (await request.post('/api/visit', { data: { visits: flood } })).json()).toEqual({ ok: true, kept: 20 });
+});

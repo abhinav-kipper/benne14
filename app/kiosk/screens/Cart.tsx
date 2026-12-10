@@ -11,6 +11,7 @@ import { itemTotal, packagingOf, type PricedLine, type priceOrder } from '@/lib/
 import { offerWords } from '@/lib/offer';
 import { ROW, suggestFor, topUpFor } from '@/lib/suggest';
 import { BackChevron, BagIcon, Chevron, DineIcon, Photo, StartOverIcon, type Line } from './shared';
+import { note } from '../visit';
 import { Count, OfferTrail } from './OfferTrail';
 import { StampAsk, type KioskCard } from './StampAsk';
 import { Upsell } from './Upsell';
@@ -179,7 +180,10 @@ export function Cart(p: {
               return !!now && !now.soldOut;
             })}
             qtyOf={p.qtyOf}
-            onAdd={p.onAdd}
+            onAdd={(id) => {
+              note('add', 'offer');
+              p.onAdd(id);
+            }}
           />
         )}
         {/* a combo is the deal: say once why the offer or a typed code is not on this order */}
@@ -188,7 +192,16 @@ export function Cart(p: {
             Offers and codes don’t apply to an order with a combo deal.
           </div>
         )}
-        {(!trail || !showTrail || words!.won) && <Upsell items={upsell} hasDosa={hasDosa} onAdd={p.onAdd} />}
+        {(!trail || !showTrail || words!.won) && (
+          <Upsell
+            items={upsell}
+            hasDosa={hasDosa}
+            onAdd={(id) => {
+              note('add', 'more');
+              p.onAdd(id);
+            }}
+          />
+        )}
         <div className="bill">
           <div className="rows">
             <div className="row">

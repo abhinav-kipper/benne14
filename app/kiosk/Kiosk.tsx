@@ -21,6 +21,7 @@ import { hasReward, MIN_BILL, withReward } from '@/lib/loyalty';
 import type { Order, OrderType, PayMethod } from '@/lib/orders';
 import type { CartLine } from '@/lib/pricing';
 import { useIdleWatch } from './idle';
+import { note, useVisit } from './visit';
 import { sameChoices, stillOffered } from './lines';
 import { Cart } from './screens/Cart';
 import { Done } from './screens/Done';
@@ -182,6 +183,16 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
     asking || idle,
   );
   const count = priced?.itemCount ?? 0;
+  // The visit's diary (./visit.ts): it reads these and gives nothing back. Not kept in a test run.
+  useVisit({
+    screen,
+    idle,
+    off: !!asks.test,
+    orderId,
+    total: priced?.total ?? 0,
+    items: count,
+    reached: deal?.from === 'open',
+  });
   // The stamp card (only while the owner has it on): this number's card, and the free dish the
   // order will carry if the card has earned it. The server decides; this is what it will do.
   const stamp = useStampCard(asks.stamps, phone);
@@ -327,6 +338,7 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
             card={asks.card}
             onChoose={async (m: PayMethod) => {
               let o: Order;
+              note('method', m);
               // A test run: the staff PIN in place of a payment, then straight to the order number.
               const testPin = asks.test ? await testPay.ask() : null;
               setPlacing(true);
@@ -367,6 +379,7 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
                   reward: free ? true : undefined,
                 });
               } catch (e) {
+                if (e instanceof ApiError) note('fail', e.status);
                 // Something sold out meanwhile (the cart will show which), the stamp card moved on, or the
                 // open offer was switched on or off: ask again, so what is shown is what will be charged.
                 if (e instanceof ApiError && e.status === 409) {
@@ -447,7 +460,10 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
             onAdd={(l, drinks) => {
               if (sheet.editing)
                 setLines((cur) => cur.map((x) => (x.uid === sheet.editing ? { ...l, uid: x.uid } : x)));
-              else addLine(l);
+              else {
+                note('add', 'menu');
+                addLine(l);
+              }
               for (const [id, n] of Object.entries(drinks)) quickAdd(id, n);
               setSheet(null);
             }}

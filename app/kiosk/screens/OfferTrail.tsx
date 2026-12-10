@@ -8,6 +8,7 @@ import type { DiscountRule } from '@/lib/discounts';
 import type { MenuItem } from '@/lib/menu';
 import { offerWords } from '@/lib/offer';
 import { Photo, SWIPE_FROM, useNudge } from './shared';
+import { useRowNotes } from '../visit';
 
 const calm = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -96,6 +97,7 @@ export function OfferTrail(p: {
   const w = offerWords(p.gross, p.offer);
   const many = !w.won && p.picks.length >= SWIPE_FROM;
   const row = useNudge<HTMLDivElement>('offer', many);
+  useRowNotes(row, 'offer', !w.won && p.picks.length > 0);
   const walker = useRef<HTMLDivElement>(null);
   const coupon = useRef<HTMLDivElement>(null);
   const flying = useRef(false);

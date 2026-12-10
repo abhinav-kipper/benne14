@@ -2,7 +2,7 @@
 // Browser-side API calls and hooks for the kiosk, kitchen, board, phone bill and owner app.
 // Import from '@/lib/client'; the files beside this one are how it is organised inside.
 export { ApiError } from './http';
-export { api, newKey, type GatewayView } from './api';
+export { api, kioskHeader, newKey, type GatewayView } from './api';
 export {
   admin,
   type ClosingChange,
