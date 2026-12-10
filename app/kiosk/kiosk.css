@@ -948,6 +948,33 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
 }
+/* more than three: the row swipes sideways and runs to the screen's edges, the third dish cut off.
+   At rest the first dish sits where it always did; swiped, dishes pass under both edges alike. */
+.k-cart .strip.swipe {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  margin: 0 -32px;
+  padding: 0 32px;
+  scroll-padding-left: 32px;
+}
+.k-cart .strip.swipe::-webkit-scrollbar,
+.ot-picks.swipe::-webkit-scrollbar {
+  display: none;
+}
+.k-cart .strip.swipe .mini {
+  flex: 0 0 258px;
+  scroll-snap-align: start;
+}
+/* a name in a swiping row keeps to two lines, so one long name cannot make every card in the row taller */
+.k-cart .strip.swipe .mini b,
+.ot-picks.swipe .ot-pick b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 .k-cart .mini {
   background: var(--s1);
   border: 1px solid var(--line);
@@ -2473,6 +2500,19 @@
 .ot-picks {
   display: flex;
   gap: 12px;
+}
+.ot-picks.swipe {
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  margin: 0 -26px; /* to the card's own edges, where the third dish is cut off */
+  padding: 0 26px;
+  scroll-padding-left: 26px;
+}
+/* 266px: every name on the menu fits in two lines, so the cards and the yellow card keep their height */
+.ot-picks.swipe .ot-pick {
+  flex: 0 0 266px;
+  scroll-snap-align: start;
 }
 .ot-pick {
   flex: 1 1 0;

@@ -47,6 +47,26 @@ const toCart = async (page: Page) => {
   await page.getByTestId('add-to-order').click();
 };
 const shownTotal = (page: Page) => page.getByTestId('cart-total');
+// Watches the offer's row from before it exists: how far it moved by itself, and where it rests
+// once the nudge (app/kiosk/screens/shared.tsx) is over. Start it before opening the cart.
+const watchNudge = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { nudge: { far: number; end: number; done: boolean } };
+    w.nudge = { far: 0, end: -1, done: false };
+    let seen = 0;
+    const look = () => {
+      const el = document.querySelector('.ot-picks');
+      if (el && !seen) seen = performance.now();
+      if (el) w.nudge.far = Math.max(w.nudge.far, el.scrollLeft);
+      if (el && performance.now() - seen > 2800) w.nudge = { far: w.nudge.far, end: el.scrollLeft, done: true };
+      else requestAnimationFrame(look);
+    };
+    look();
+  });
+const nudged = async (page: Page) => {
+  await page.waitForFunction(() => (window as unknown as { nudge: { done: boolean } }).nudge.done);
+  return page.evaluate(() => (window as unknown as { nudge: { far: number; end: number } }).nudge);
+};
 const lastOrder = async (r: APIRequestContext) => (await (await r.get('/api/orders?view=today')).json())[0];
 
 test('no open offer: the cart is what it always was, before one is made and after it is taken away', async ({
@@ -181,6 +201,7 @@ test('kiosk: the card says how much more, a tapped dish unlocks it, and the orde
       .getByTestId('cartbar')
       .evaluate((el: HTMLElement) => [el.offsetHeight, el.scrollWidth <= el.clientWidth]),
   ).toEqual([100, true]);
+  await watchNudge(page);
   await page.getByTestId('cartbar').click();
   const trail = page.getByTestId('offer-trail');
   await expect(trail).toHaveAttribute('data-won', 'false');
@@ -191,11 +212,39 @@ test('kiosk: the card says how much more, a tapped dish unlocks it, and the orde
   await expect(page.locator('.k-cart .more')).toHaveCount(0); // the card stands where "Anything else?" was
   await expect(page.getByTestId('discount-row')).toHaveCount(0);
   await expect(shownTotal(page)).toHaveText(`₹${total(DOSA)}`);
-  // three dishes side by side: what the order is missing (a drink, a side…), as "Anything else?" would offer
+  // a row of dishes side by side: what the order is missing (a drink, a side…), as "Anything else?" would
+  // offer. Two show whole, the third is cut off at the card's edge, and the row swipes to the rest.
   const picks = trail.locator('.ot-pick');
-  await expect(picks).toHaveCount(3);
+  await expect(picks).toHaveCount(9);
   const prices = (await picks.locator('small').allInnerTexts()).map((t) => Number(t.replace(/\D/g, '')));
-  for (const p of prices) expect(p).toBeGreaterThanOrEqual(250 - DOSA); // (on this menu any one of them gets there)
+  for (const p of prices.slice(0, 3)) expect(p).toBeGreaterThanOrEqual(250 - DOSA); // the first three each get there
+  const row = trail.locator('.ot-picks');
+  await expect(row).toHaveClass(/\bswipe\b/);
+  // the row moves by itself once when it comes up, then settles back where it was
+  const moved = await nudged(page);
+  expect(moved.far).toBeGreaterThan(20);
+  expect(moved.end).toBe(0);
+  // at rest: two dishes whole, the third cut off at the card's edge
+  expect(await row.evaluate((el) => el.scrollWidth > el.clientWidth + 100)).toBe(true);
+  const edge = await row.evaluate((el) => el.getBoundingClientRect().right);
+  const box = async (i: number) => (await picks.nth(i).boundingBox())!;
+  expect((await box(1)).x + (await box(1)).width).toBeLessThanOrEqual(edge + 1); // two are whole
+  expect((await box(2)).x).toBeLessThan(edge - 40); // the third shows its photo…
+  expect((await box(2)).x + (await box(2)).width).toBeGreaterThan(edge); // …and is cut off
+  // every card in the row is the height it was with three, names and prices on the same lines
+  const shapes = await picks.evaluateAll((els) =>
+    els.map((e) => [e.getBoundingClientRect().height, e.querySelector('small')!.getBoundingClientRect().top]),
+  );
+  expect(new Set(shapes.map((s) => Math.round(s[0]))).size).toBe(1);
+  expect(Math.round(shapes[0][0])).toBeLessThanOrEqual(96);
+  const lines = await picks.evaluateAll((els) =>
+    els.map((e) => Math.round(e.querySelector('b')!.getBoundingClientRect().height / (19 * 1.15))),
+  );
+  expect(Math.max(...lines)).toBeLessThanOrEqual(2);
+  // swiped to its end, the last dish is whole and can be tapped
+  await row.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+  await expect(picks.last()).toBeInViewport({ ratio: 1 });
+  await row.evaluate((el) => el.scrollTo({ left: 0 }));
   const tops = await picks.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(new Set(tops).size).toBe(1);
   expect(await trail.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
@@ -257,6 +306,50 @@ test('kiosk: the card says how much more, a tapped dish unlocks it, and the orde
   await expect(page.getByTestId('bill-discount')).toContainText('Discount (OPEN30)');
   await expect(page.getByTestId('bill-discount')).toContainText('30.00');
   await expect(page.getByTestId('bill-total')).toContainText(`${pay}.00`);
+});
+
+test('the row keeps still for someone who asked for less motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await toCart(page);
+  await watchNudge(page);
+  await page.getByTestId('cartbar').click();
+  expect(await nudged(page)).toEqual({ far: 0, end: 0, done: true });
+});
+
+test('a dish tapped while the row is moving is the dish under the finger; the row moves once a visit', async ({
+  page,
+  request,
+}) => {
+  await saveCode(request, { ...OFFER, minOrder: 600, auto: true }); // far off: the card stays through the adds
+  await toCart(page);
+  await page.getByTestId('cartbar').click();
+  const row = page.locator('.ot-picks');
+  await expect.poll(() => row.evaluate((el) => el.scrollLeft), { intervals: [30] }).toBeGreaterThan(10);
+  // a finger lands on the row: it stops where it is, and stays there while the finger is down
+  await row.dispatchEvent('pointerdown');
+  const at = await row.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width * 0.55, y: r.top + r.height / 2, left: el.scrollLeft };
+  });
+  expect(at.left).toBeGreaterThan(0);
+  await page.waitForTimeout(250);
+  expect(await row.evaluate((el) => el.scrollLeft)).toBe(at.left);
+  const under = await page.evaluate(
+    ({ x, y }) => document.elementFromPoint(x, y)?.closest('.ot-pick')?.getAttribute('data-testid') ?? '',
+    at,
+  );
+  expect(under).toMatch(/^offer-pick-/);
+  // the tap adds that dish, not its neighbour, once; then the row goes back to its start
+  await page.mouse.click(at.x, at.y);
+  await expect(page.getByTestId(under.replace('offer-pick-', 'offer-has-'))).toHaveText('1');
+  await expect(page.getByTestId('cart-line')).toHaveCount(2);
+  await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBe(0);
+  // back to the menu and into the order again: the row has been seen, and keeps still
+  await page.locator('.k-cart .back').click();
+  await watchNudge(page);
+  await page.getByTestId('cartbar').click();
+  expect(await nudged(page)).toMatchObject({ far: 0, end: 0 });
+  await saveCode(request, { ...OFFER, auto: true });
 });
 
 test('an order that never reaches the minimum pays full price', async ({ page, request }) => {
@@ -445,7 +538,7 @@ test('a far-off offer: the same dishes stay put and go in more than once, the fi
   await expect(page.locator('.k-cart .more')).toHaveCount(0); // one row of suggestions, not two
   const ids = async () => picks.evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
   const before = await ids();
-  expect(before).toHaveLength(3);
+  expect(before).toHaveLength(9);
   const first = before[0]!.replace('offer-pick-', '');
   const price = Number((await picks.first().locator('small').innerText()).replace(/\D/g, ''));
   expect(DOSA + 2 * price).toBeLessThan(600); // two of it is still short, so the card stays
@@ -460,6 +553,24 @@ test('a far-off offer: the same dishes stay put and go in more than once, the fi
   expect(await ids()).toEqual(before);
   await expect(trail).toHaveAttribute('data-won', 'false');
   await expect(shownTotal(page)).toHaveText(`₹${total(DOSA + 2 * price)}`);
+  await saveCode(request, { ...OFFER, auto: true });
+});
+
+test('well short of the offer: a dish that gets there in one tap leads the row', async ({ page, request }) => {
+  await saveCode(request, { ...OFFER, minOrder: 400, auto: true });
+  await toCart(page);
+  await page.getByTestId('cartbar').click();
+  const trail = page.getByTestId('offer-trail');
+  const short = 400 - DOSA;
+  await expect(page.getByTestId('offer-amt')).toHaveText(`₹${short} more`);
+  const prices = (await trail.locator('.ot-pick small').allInnerTexts()).map((t) => Number(t.replace(/\D/g, '')));
+  expect(prices[0]).toBeGreaterThanOrEqual(short); // first: the one dish on this menu that does it alone
+  expect(prices.slice(1).some((p) => p < short)).toBe(true); // then the usual drink and side
+  await trail.locator('.ot-pick').first().click();
+  await expect(page.getByTestId('offer-cheer')).toBeVisible();
+  await page.getByTestId('offer-cheer-ok').click();
+  await expect(trail).toHaveAttribute('data-won', 'true');
+  await expect(shownTotal(page)).toHaveText(`₹${total(DOSA + prices[0] - 30)}`);
   await saveCode(request, { ...OFFER, auto: true });
 });
 

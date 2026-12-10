@@ -689,13 +689,22 @@ test('the cart suggests what the order is missing, not the same three dishes', a
       .locator('[data-testid^="suggest-"]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.replace('suggest-', '')));
   const forDosa = await offered();
-  expect(forDosa).toHaveLength(3);
+  expect(forDosa).toHaveLength(9); // the first few show, the rest are a swipe away
   expect(forDosa).not.toContain('masala-dosa');
+  const strip = page.locator('.k-cart .strip');
+  expect(await strip.evaluate((el) => el.scrollWidth > el.clientWidth + 100)).toBe(true);
+  expect(await page.locator('.k-cart .body').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   expect(forDosa.some((id) => ['filter-coffee', 'masala-tea'].includes(id))).toBe(true); // no drink yet: offer one
   // taking a suggestion removes it and brings the next one
   await page.getByTestId(`suggest-${forDosa[0]}`).click();
   await expect(page.getByTestId('cart-line')).toHaveCount(2);
   expect(await offered()).not.toContain(forDosa[0]);
+  // swiped along, then one taken: the row is back at its start, so the dishes that moved up are in plain view
+  const now = await offered();
+  await strip.evaluate((el) => el.scrollTo({ left: 500 }));
+  await page.getByTestId(`suggest-${now[3]}`).click();
+  await expect(page.getByTestId('cart-line')).toHaveCount(3);
+  await expect.poll(() => strip.evaluate((el) => el.scrollLeft)).toBe(0);
   await expect(page.locator('.k-cart .foot')).not.toContainText('UPI · Card');
   await expect(page.locator('.k-cart')).not.toContainText('→');
 

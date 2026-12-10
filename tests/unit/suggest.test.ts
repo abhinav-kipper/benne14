@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_CATALOG, mergeCatalog } from '@/lib/menu';
-import { bestSellers, suggestFor } from '@/lib/suggest';
+import { bestSellers, ROW, suggestFor, topUpFor } from '@/lib/suggest';
 
 const ids = (cart: string[], popular: string[] = [], cat = BASE_CATALOG) =>
   suggestFor(cart, cat, popular).map((i) => i.id);
@@ -96,5 +96,35 @@ describe('cart suggestions ("Anything else?")', () => {
     expect(suggestFor(['masala-dosa'], cat, [combo.id], 20).map((i) => i.id)).not.toContain(combo.id);
     // and an order of a combo alone is still offered the usual things
     expect(suggestFor([combo.id], cat, [], 3)).toHaveLength(3);
+  });
+});
+
+describe("the open offer's row", () => {
+  const price = (id: string) => BASE_CATALOG.items.find((i) => i.id === id)!.price;
+  const row = (short: number, n?: number) => topUpFor(['masala-dosa'], BASE_CATALOG, [], short, n).map((i) => i.id);
+  const usual = suggestFor(['masala-dosa'], BASE_CATALOG, [], BASE_CATALOG.items.length).map((i) => i.id);
+
+  it('a little short: the usual drink and side lead, since each of them gets there', () => {
+    expect(row(41).slice(0, 3)).toEqual(usual.slice(0, 3));
+  });
+
+  it('far short: up to three dishes that get there in one tap come first, then the usual order', () => {
+    const r = row(191);
+    const reach = usual.filter((id) => price(id) >= 191);
+    expect(reach.length).toBeGreaterThan(0); // (the menu has dishes at ₹191 or more)
+    const lead = reach.slice(0, 3);
+    expect(r).toEqual([...lead, ...usual.filter((id) => !lead.includes(id))].slice(0, ROW));
+    expect(usual.slice(0, 3)).not.toEqual(lead); // (so this order is not the usual one)
+    expect(new Set(r).size).toBe(r.length);
+    expect(r).not.toContain('masala-dosa');
+  });
+
+  it('nothing gets there alone: the usual order, untouched', () => {
+    expect(row(5000)).toEqual(usual.slice(0, ROW));
+  });
+
+  it('holds a row of nine, or as many as asked for', () => {
+    expect(row(41)).toHaveLength(Math.min(ROW, usual.length));
+    expect(row(41, 4)).toHaveLength(4);
   });
 });

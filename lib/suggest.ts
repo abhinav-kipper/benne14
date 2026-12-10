@@ -35,6 +35,26 @@ export function suggestFor(inCart: string[], catalog: Catalog, popular: string[]
   return out;
 }
 
+// The open offer's row (app/kiosk/screens/OfferTrail.tsx): the same dishes in the same order, except
+// that up to `lead` dishes which reach the offer in one tap (`short`: rupees still to add) come first.
+// An order ₹191 short is shown a dosa before a ₹49 tea; one ₹40 short sees the usual drink and side,
+// since those get there too.
+export function topUpFor(
+  inCart: string[],
+  catalog: Catalog,
+  popular: string[],
+  short: number,
+  n = ROW,
+  lead = 3,
+): MenuItem[] {
+  const all = suggestFor(inCart, catalog, popular, catalog.items.length);
+  const first = all.filter((i) => i.price >= short).slice(0, lead);
+  return [...first, ...all.filter((i) => !first.includes(i))].slice(0, n);
+}
+
+// How many dishes a row of suggestions holds on the kiosk: the first few show, the rest are a swipe away.
+export const ROW = 9;
+
 // Item ids by how many were sold, best first (paid orders; the caller picks the period).
 export function bestSellers(orders: { lines: { itemId: string; qty: number }[] }[]): string[] {
   const sold = new Map<string, number>();

@@ -281,6 +281,10 @@ test('owner app gestures: a sheet pulls down to close, and Back closes what is o
   await page.getByTestId('open-tech').tap();
   await page.getByTestId('tech').getByRole('button', { name: 'Back to System' }).tap();
   await expect(page.getByTestId('system')).toBeVisible();
+  // The page's own button steps the browser's history back a moment after the page closes
+  // (app/admin/back.ts). A Back pressed in that same instant, faster than any thumb, is folded into
+  // that step by the browser, so wait for the step to land before pressing it.
+  await page.waitForFunction(() => (history.state as { b14?: number } | null)?.b14 === 1);
   await page.goBack();
   await expect(page.getByTestId('today-takings')).toBeVisible();
   expect(new URL(page.url()).pathname).toBe('/admin');
