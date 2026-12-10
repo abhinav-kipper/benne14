@@ -122,7 +122,19 @@ export function useNudge<T extends HTMLElement>(on: boolean) {
       setTimeout(() => go(0), 1500),
       setTimeout(() => snap(true), 2400),
     ];
-    const stop = () => (timers.forEach(clearTimeout), snap(true));
+    // A touch ends it: what is left of the nudge is dropped and the row put back at its start, so a
+    // dish tapped while the row was out is not left half cut off on the left. (A swipe goes on from there.)
+    let out = false;
+    timers.push(
+      setTimeout(() => (out = true), 700),
+      setTimeout(() => (out = false), 2400),
+    );
+    const stop = () => {
+      timers.forEach(clearTimeout);
+      if (out) el.scrollTo({ left: 0 });
+      out = false;
+      snap(true);
+    };
     const acts = ['pointerdown', 'touchstart', 'wheel'];
     for (const a of acts) el.addEventListener(a, stop, { passive: true });
     return () => {
