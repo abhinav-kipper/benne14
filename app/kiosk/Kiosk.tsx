@@ -30,7 +30,7 @@ import { OfferCheer, useOfferCheer } from './screens/OfferCheer';
 import { ItemSheet } from './screens/ItemSheet';
 import { MenuScreen } from './screens/Menu';
 import { Pay } from './screens/Pay';
-import { type Line, type Screen } from './screens/shared';
+import { forgetNudges, type Line, type Screen } from './screens/shared';
 import { AtCounter } from './screens/AtCounter';
 import { useStampCard } from './screens/StampAsk';
 import { Upi } from './screens/Upi';
@@ -134,6 +134,7 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
   const testPay = useTestPin(); // a test run's pay step (TestRun.tsx)
   const closeTestPin = testPay.close;
   const reset = useCallback(() => {
+    forgetNudges(); // the next customer has not seen the rows move
     setScreen('home');
     setType(null);
     setLines([]);

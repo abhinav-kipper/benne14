@@ -95,7 +95,7 @@ export function OfferTrail(p: {
 }) {
   const w = offerWords(p.gross, p.offer);
   const many = !w.won && p.picks.length >= SWIPE_FROM;
-  const row = useNudge<HTMLDivElement>(many);
+  const row = useNudge<HTMLDivElement>('offer', many);
   const walker = useRef<HTMLDivElement>(null);
   const coupon = useRef<HTMLDivElement>(null);
   const flying = useRef(false);

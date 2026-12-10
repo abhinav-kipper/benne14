@@ -699,6 +699,12 @@ test('the cart suggests what the order is missing, not the same three dishes', a
   await page.getByTestId(`suggest-${forDosa[0]}`).click();
   await expect(page.getByTestId('cart-line')).toHaveCount(2);
   expect(await offered()).not.toContain(forDosa[0]);
+  // swiped along, then one taken: the row is back at its start, so the dishes that moved up are in plain view
+  const now = await offered();
+  await strip.evaluate((el) => el.scrollTo({ left: 500 }));
+  await page.getByTestId(`suggest-${now[3]}`).click();
+  await expect(page.getByTestId('cart-line')).toHaveCount(3);
+  await expect.poll(() => strip.evaluate((el) => el.scrollLeft)).toBe(0);
   await expect(page.locator('.k-cart .foot')).not.toContainText('UPI · Card');
   await expect(page.locator('.k-cart')).not.toContainText('→');
 

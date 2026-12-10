@@ -105,42 +105,61 @@ export function StartOverIcon() {
   );
 }
 
-// A row of dishes that swipes sideways (more than three dishes: the third is cut off at the edge). When it
-// comes up it slides a little and settles back, once, so it is plain the row moves. A touch stops it.
+// A row of dishes that swipes sideways (more than three dishes: the third is cut off at the edge). The
+// first time a customer sees it, it slides a little and settles back, so it is plain the row moves.
+// Once per row per visit (`forgetNudges` when the kiosk goes back to its start screen).
 export const SWIPE_FROM = 4;
-export function useNudge<T extends HTMLElement>(on: boolean) {
+const nudgedRows = new Set<string>();
+export const forgetNudges = () => nudgedRows.clear();
+export function useNudge<T extends HTMLElement>(row: string, on: boolean) {
   const ref = useRef<T>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!on || !el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!on || !el || nudgedRows.has(row) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    nudgedRows.add(row);
     const go = (left: number) => el.scrollTo({ left, behavior: 'smooth' });
     // The row snaps to a dish when a swipe ends, which would pull so small a move straight back: the
-    // snapping is off for the nudge and back on once it is over, or the moment the row is touched.
+    // snapping is off for the nudge and back on once it is over.
     const snap = (on: boolean) => (el.style.scrollSnapType = on ? '' : 'none');
+    let out = false; // the row is away from its start because of the nudge
     const timers = [
-      setTimeout(() => (snap(false), go(84)), 700),
+      setTimeout(() => ((out = true), snap(false), go(84)), 700),
       setTimeout(() => go(0), 1500),
-      setTimeout(() => snap(true), 2400),
+      setTimeout(() => ((out = false), snap(true)), 2400),
     ];
-    // A touch ends it: what is left of the nudge is dropped and the row put back at its start, so a
-    // dish tapped while the row was out is not left half cut off on the left. (A swipe goes on from there.)
-    let out = false;
-    timers.push(
-      setTimeout(() => (out = true), 700),
-      setTimeout(() => (out = false), 2400),
-    );
-    const stop = () => {
+    // A finger on the row stops it exactly where it is: the dish under the finger is the dish that
+    // is tapped (moving the row back at this moment would put its neighbour there instead).
+    let heldAt = -1;
+    const hold = () => {
       timers.forEach(clearTimeout);
-      if (out) el.scrollTo({ left: 0 });
-      out = false;
-      snap(true);
+      if (!out) return;
+      el.scrollTo({ left: el.scrollLeft });
+      heldAt = el.scrollLeft;
     };
-    const acts = ['pointerdown', 'touchstart', 'wheel'];
-    for (const a of acts) el.addEventListener(a, stop, { passive: true });
+    // A tap, once it has been read, lets the row go back to its start; a swipe carries on from where
+    // the row is. Either way the snapping comes back a moment after the finger lifts, not under it.
+    const tapped = () => {
+      if (out && Math.abs(el.scrollLeft - heldAt) < 3) go(0);
+    };
+    const lifted = () => {
+      if (!out) return;
+      timers.push(setTimeout(() => ((out = false), snap(true)), 700));
+    };
+    const heard: [string, () => void][] = [
+      ['pointerdown', hold],
+      ['touchstart', hold],
+      ['click', tapped],
+      ['pointerup', lifted],
+      ['pointercancel', lifted],
+      ['touchend', lifted],
+      ['wheel', lifted],
+    ];
+    for (const [name, f] of heard) el.addEventListener(name, f, { passive: true });
     return () => {
-      stop();
-      for (const a of acts) el.removeEventListener(a, stop);
+      timers.forEach(clearTimeout);
+      snap(true);
+      for (const [name, f] of heard) el.removeEventListener(name, f);
     };
-  }, [on]);
+  }, [on, row]);
   return ref;
 }

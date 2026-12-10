@@ -231,6 +231,16 @@ test('kiosk: the card says how much more, a tapped dish unlocks it, and the orde
   expect((await box(1)).x + (await box(1)).width).toBeLessThanOrEqual(edge + 1); // two are whole
   expect((await box(2)).x).toBeLessThan(edge - 40); // the third shows its photo…
   expect((await box(2)).x + (await box(2)).width).toBeGreaterThan(edge); // …and is cut off
+  // every card in the row is the height it was with three, names and prices on the same lines
+  const shapes = await picks.evaluateAll((els) =>
+    els.map((e) => [e.getBoundingClientRect().height, e.querySelector('small')!.getBoundingClientRect().top]),
+  );
+  expect(new Set(shapes.map((s) => Math.round(s[0]))).size).toBe(1);
+  expect(Math.round(shapes[0][0])).toBeLessThanOrEqual(96);
+  const lines = await picks.evaluateAll((els) =>
+    els.map((e) => Math.round(e.querySelector('b')!.getBoundingClientRect().height / (19 * 1.15))),
+  );
+  expect(Math.max(...lines)).toBeLessThanOrEqual(2);
   // swiped to its end, the last dish is whole and can be tapped
   await row.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
   await expect(picks.last()).toBeInViewport({ ratio: 1 });
@@ -298,23 +308,48 @@ test('kiosk: the card says how much more, a tapped dish unlocks it, and the orde
   await expect(page.getByTestId('bill-total')).toContainText(`${pay}.00`);
 });
 
-test('the row keeps still for someone who asked for less motion, and a tap during the nudge puts it back', async ({
-  page,
-}) => {
+test('the row keeps still for someone who asked for less motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await toCart(page);
   await watchNudge(page);
   await page.getByTestId('cartbar').click();
   expect(await nudged(page)).toEqual({ far: 0, end: 0, done: true });
-  // with motion: a dish tapped while the row is out is added, and the row is back at its start
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
+});
+
+test('a dish tapped while the row is moving is the dish under the finger; the row moves once a visit', async ({
+  page,
+  request,
+}) => {
+  await saveCode(request, { ...OFFER, minOrder: 600, auto: true }); // far off: the card stays through the adds
   await toCart(page);
   await page.getByTestId('cartbar').click();
   const row = page.locator('.ot-picks');
   await expect.poll(() => row.evaluate((el) => el.scrollLeft), { intervals: [30] }).toBeGreaterThan(10);
+  // a finger lands on the row: it stops where it is, and stays there while the finger is down
   await row.dispatchEvent('pointerdown');
-  await page.waitForTimeout(1200);
-  expect(await row.evaluate((el) => el.scrollLeft)).toBe(0);
+  const at = await row.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width * 0.55, y: r.top + r.height / 2, left: el.scrollLeft };
+  });
+  expect(at.left).toBeGreaterThan(0);
+  await page.waitForTimeout(250);
+  expect(await row.evaluate((el) => el.scrollLeft)).toBe(at.left);
+  const under = await page.evaluate(
+    ({ x, y }) => document.elementFromPoint(x, y)?.closest('.ot-pick')?.getAttribute('data-testid') ?? '',
+    at,
+  );
+  expect(under).toMatch(/^offer-pick-/);
+  // the tap adds that dish, not its neighbour, once; then the row goes back to its start
+  await page.mouse.click(at.x, at.y);
+  await expect(page.getByTestId(under.replace('offer-pick-', 'offer-has-'))).toHaveText('1');
+  await expect(page.getByTestId('cart-line')).toHaveCount(2);
+  await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBe(0);
+  // back to the menu and into the order again: the row has been seen, and keeps still
+  await page.locator('.k-cart .back').click();
+  await watchNudge(page);
+  await page.getByTestId('cartbar').click();
+  expect(await nudged(page)).toMatchObject({ far: 0, end: 0 });
+  await saveCode(request, { ...OFFER, auto: true });
 });
 
 test('an order that never reaches the minimum pays full price', async ({ page, request }) => {
