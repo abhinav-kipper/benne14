@@ -18,16 +18,18 @@ export async function GET(req: Request) {
     const day = /^\d{4}-\d{2}-\d{2}$/.test(asked) && !Number.isNaN(Date.parse(asked)) ? asked : istDay();
     const store = getStore();
     const until = dayStartIso(addDays(day, 1));
-    const visits = (await store.listVisits(dayStartIso(day))).filter((v) => v.startedAt < until);
-    // Was an order the kiosk gave up on paid after all? Ask the order itself (only for those visits).
-    const open = [...new Set(visits.filter((v) => v.end !== 'paid').flatMap((v) => v.orders))].slice(0, 200);
+    const visits = await store.listVisits(dayStartIso(day), until);
+    // Was each visit paid? The order itself says, not the kiosk: a QR left unpaid may have been paid
+    // a minute later. Asked a few at a time (a day is some dozens of orders).
+    const ids = [...new Set(visits.flatMap((v) => v.orders))];
     const paid = new Set<string>();
-    await Promise.all(
-      open.map(async (id) => {
-        const o = await store.getOrder(id).catch(() => null);
-        if (o && isPaid(o)) paid.add(id);
-      }),
-    );
+    for (let i = 0; i < ids.length; i += 20)
+      await Promise.all(
+        ids.slice(i, i + 20).map(async (id) => {
+          const o = await store.getOrder(id).catch(() => null);
+          if (o && isPaid(o)) paid.add(id);
+        }),
+      );
     return json({ day, road: road(visits, paid), visits });
   } catch (e) {
     return fail(e);

@@ -1217,6 +1217,11 @@ for (const [trouble, breakIt] of [
     }
     expect(await todayCount(page)).toBe(before + 2);
     expect(crashes).toEqual([]);
+    // rubbish left on the tablet costs only itself: the visits after it still reach the server
+    if (trouble.includes('rubbish'))
+      await expect
+        .poll(() => page.evaluate(() => localStorage.getItem('benne14.visits')), { timeout: 10_000 })
+        .toBeNull();
   });
 
 test('visits made while the diary could not be sent go with the next one, and none is sent twice over', async ({

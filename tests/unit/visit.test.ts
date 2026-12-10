@@ -5,8 +5,10 @@ import { road, screenTimes } from '@/lib/visitroad';
 const NOW = Date.parse('2026-12-10T14:00:00Z');
 const O1 = '11111111-1111-4111-8111-111111111111';
 const O2 = '22222222-2222-4222-8222-222222222222';
+const O3 = '33333333-3333-4333-8333-333333333333';
+const vid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const sent = (over: Record<string, unknown> = {}) => ({
-  id: 'visit-0001',
+  id: vid(1),
   startedAt: '2026-12-10T13:58:00Z',
   secs: 95,
   end: 'paid',
@@ -30,7 +32,7 @@ const visit = (over: Record<string, unknown> = {}) => cleanVisit(sent(over), NOW
 describe("a kiosk visit's diary", () => {
   it('is kept as sent when every part of it is on the list', () => {
     const v = visit();
-    expect(v).toMatchObject({ id: 'visit-0001', secs: 95, end: 'paid', reached: 'done', orders: [O1], total: 219 });
+    expect(v).toMatchObject({ id: vid(1), secs: 95, end: 'paid', reached: 'done', orders: [O1], total: 219 });
     expect(v.steps).toHaveLength(8);
     expect(v.startedAt).toBe('2026-12-10T13:58:00.000Z');
   });
@@ -73,6 +75,8 @@ describe("a kiosk visit's diary", () => {
       [],
       {},
       sent({ id: 'short' }),
+      sent({ id: 'Zebediah' }), // a word is not an id: only what the kiosk itself makes
+      sent({ id: '9876543210' }),
       sent({ id: 'has spaces in it' }),
       sent({ id: "x'; drop table orders; --" }),
       sent({ end: 'won' }),
@@ -116,9 +120,9 @@ describe("a day's visits, counted", () => {
     visit({ id, end: 'over', orders: [], total: 0, items: 0, secs: 30, steps, ...over });
   const day = [
     visit(), // paid in 80 s
-    left('visit-0002', [{ t: 0, k: 'screen', v: 'menu' }], { end: 'idle' }), // looked and left
+    left(vid(2), [{ t: 0, k: 'screen', v: 'menu' }], { end: 'idle' }), // looked and left
     left(
-      'visit-0003',
+      vid(3),
       [
         { t: 0, k: 'screen', v: 'menu' },
         { t: 5, k: 'add', v: 'menu' },
@@ -132,7 +136,7 @@ describe("a day's visits, counted", () => {
     ),
     // a QR, "Other ways to pay", a second QR, then walked off: and the second order was paid later
     left(
-      'visit-0004',
+      vid(4),
       [
         { t: 0, k: 'screen', v: 'menu' },
         { t: 4, k: 'add', v: 'menu' },
@@ -149,19 +153,26 @@ describe("a day's visits, counted", () => {
         { t: 34, k: 'qr', v: 900 },
         { t: 200, k: 'leave', v: 'quiet' },
       ],
-      { end: 'cancel', orders: [O1, O2], total: 219, items: 1, secs: 200 },
+      { end: 'cancel', orders: [O3, O2], total: 219, items: 1, secs: 200 },
     ),
-    left('visit-0005', [{ t: 0, k: 'screen', v: 'menu' }], { end: 'reload' }), // a new version came out
+    left(vid(5), [{ t: 0, k: 'screen', v: 'menu' }], { end: 'reload' }), // a new version came out
   ];
-  const r = road(day, new Set([O2]));
+  const r = road(day, new Set([O1, O2]));
 
   it('how far customers got, by the order’s own word on being paid', () => {
     expect(r.visits).toBe(4);
     expect(r.cutShort).toBe(1);
     expect(r.got).toEqual({ dish: 3, cart: 3, pay: 2, qr: 2, paid: 2 });
     expect(r.leftAt).toEqual({ menu: 1, cart: 1 });
-    expect(road(day, new Set()).got.paid).toBe(1);
-    expect(road(day, new Set()).leftAt).toEqual({ menu: 1, cart: 1, upi: 1 });
+    expect(road(day, new Set([O1])).got.paid).toBe(1);
+    expect(road(day, new Set([O1])).leftAt).toEqual({ menu: 1, cart: 1, upi: 1 });
+    // an order number shown for money that never came is not a paid visit
+    expect(road(day, new Set()).got.paid).toBe(0);
+    expect(road(day, new Set()).secsToPaid).toBeNull();
+    // …and with no order to ask, the kiosk's word stands
+    expect(road([visit({ orders: [] })], new Set()).got.paid).toBe(1);
+    // an old tablet's id (a time and a few letters) is an id too
+    expect(visit({ id: '1765375200000-k3j9x2a' }).id).toBe('1765375200000-k3j9x2a');
   });
 
   it('the payment screen: the wait for a QR, how it was left, second tries', () => {

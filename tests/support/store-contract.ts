@@ -682,12 +682,13 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
         ],
       };
       const two = { ...one, id: 'contract-visit-2', startedAt: at(5), end: 'idle' as const, orders: [], steps: [] };
-      await s.saveVisits([one, two]);
-      await s.saveVisits([{ ...one, secs: 81 }]); // sent again (the first answer was lost on the way)
-      await s.saveVisits([]);
+      expect(await s.saveVisits([one, two])).toBe(true);
+      expect(await s.saveVisits([{ ...one, secs: 81 }])).toBe(true); // sent again (the first answer was lost on the way)
+      expect(await s.saveVisits([])).toBe(true);
       const got = await s.listVisits(since);
       expect(got).toEqual([two, { ...one, secs: 81 }]); // newest first, and exactly what was saved
       expect(await s.listVisits(at(7))).toEqual([two]);
+      expect(await s.listVisits(since, at(7))).toEqual([{ ...one, secs: 81 }]); // …and before a time
       expect(await s.listVisits(new Date(Date.now() + 60_000).toISOString())).toEqual([]);
     });
 

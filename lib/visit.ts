@@ -59,8 +59,11 @@ export interface Visit {
 export const MAX_STEPS = 200;
 export const MAX_VISITS = 20; // in one message from a kiosk
 const MAX_SECS = 4 * 3600;
-const ID = /^[A-Za-z0-9_-]{8,40}$/;
 const ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// A visit's id is the one string of the kiosk's own making that is kept, so it must look like what
+// the kiosk makes (newKey in lib/client/api.ts: a uuid, or a time and a few letters on an old tablet)
+// and can never be a word someone typed.
+const ID = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\d{10,14}-[a-z0-9]{1,14})$/i;
 
 const whole = (v: unknown, max: number): number | null =>
   typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.min(max, Math.round(v)) : null;

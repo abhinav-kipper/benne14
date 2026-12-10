@@ -570,7 +570,7 @@ test('visit diaries: kiosk key needed, junk dropped without an error, and never 
 }) => {
   const good = (id: string, over: object = {}) => ({
     id,
-    startedAt: new Date(Date.now() - 60_000).toISOString(),
+    startedAt: new Date(Date.now() - 1000).toISOString(),
     secs: 40,
     end: 'over',
     orders: [],
@@ -580,9 +580,11 @@ test('visit diaries: kiosk key needed, junk dropped without an error, and never 
     ...over,
   });
   const stranger = await playwright.request.newContext({ baseURL, extraHTTPHeaders: {} });
-  expect((await stranger.post('/api/visit', { data: { visits: [good('api-visit-stranger')] } })).status()).toBe(401);
+  expect((await stranger.post('/api/visit', { data: { visits: [good('1765375200000-stranger')] } })).status()).toBe(
+    401,
+  );
   const forged = await stranger.post('/api/visit', {
-    data: { visits: [good('api-visit-forged')] },
+    data: { visits: [good('1765375200000-forged')] },
     headers: { 'x-kiosk-key': 'k1.e2etests0001.' + 'A'.repeat(32) },
   });
   expect(forged.status()).toBe(401);
@@ -593,7 +595,7 @@ test('visit diaries: kiosk key needed, junk dropped without an error, and never 
   const junk = await request.post('/api/visit', { data: 'not json', headers: { 'Content-Type': 'text/plain' } });
   expect(junk.status()).toBeLessThan(500);
 
-  const tag = `api-visit-${Date.now()}`;
+  const tag = `${Date.now()}`; // ids as an old tablet makes them: a time and a few letters
   const r = await request.post('/api/visit', {
     data: {
       visits: [
@@ -609,6 +611,8 @@ test('visit diaries: kiosk key needed, junk dropped without an error, and never 
         null,
         'a visit',
         good('no'),
+        good('Zebediah-9876543210'), // an id is only ever what the kiosk itself makes
+        good(`${tag}-c`, { secs: 1 }),
         good(`${tag}-b`, { end: 'exploded' }),
         good(`${tag}-c`, { orders: ['not-an-order', "x'; drop table orders; --"] }),
       ],
@@ -624,6 +628,6 @@ test('visit diaries: kiosk key needed, junk dropped without an error, and never 
   const again = await (await request.get('/api/admin/visits', { headers: { 'x-staff-pin': '2468' } })).json();
   expect((again.visits as { id: string }[]).filter((v) => v.id === `${tag}-a`)).toHaveLength(1);
   // far too many at once: the first few are taken, the rest dropped, no error
-  const flood = Array.from({ length: 300 }, (_, i) => good(`${tag}-flood-${i}`));
+  const flood = Array.from({ length: 300 }, (_, i) => good(`${tag}-f${i}`));
   expect(await (await request.post('/api/visit', { data: { visits: flood } })).json()).toEqual({ ok: true, kept: 20 });
 });

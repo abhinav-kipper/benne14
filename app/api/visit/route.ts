@@ -15,18 +15,21 @@ export async function POST(req: Request) {
   if (process.env.VERCEL_ENV === 'preview') return json({ ok: true, kept: 0 });
   try {
     if (!kioskOk(req)) return json({ ok: false }, 401);
-    if (limited(`visit:${req.headers.get('x-kiosk-key')}`, 120, 60_000)) return json({ ok: false }, 429);
+    if (limited(`visit:${req.headers.get('x-kiosk-key')}`, 60, 60_000)) return json({ ok: false }, 429);
     if (Number(req.headers.get('content-length') ?? 0) > 300_000) return json({ ok: false }, 413);
     const b = await readJson(req);
     if (!Array.isArray(b.visits)) return json({ ok: false }, 400);
-    const visits = b.visits
-      .slice(0, MAX_VISITS)
-      .map((v) => cleanVisit(v))
-      .filter((v): v is Visit => !!v);
+    const byId = new Map<string, Visit>(); // one of each: the same visit twice in a message is one visit
+    for (const sent of b.visits.slice(0, MAX_VISITS)) {
+      const v = cleanVisit(sent);
+      if (v) byId.set(v.id, v);
+    }
+    const visits = [...byId.values()];
     const store = getStore();
     // The owner's test run is practice, not custom.
     if (await store.testRunOn().catch(() => false)) return json({ ok: true, kept: 0 });
-    await store.saveVisits(visits);
+    // The database could not take them just now: say so, and the kiosk keeps them for its next try.
+    if (!(await store.saveVisits(visits))) return json({ ok: false }, 503);
     return json({ ok: true, kept: visits.length });
   } catch {
     return json({ ok: false });

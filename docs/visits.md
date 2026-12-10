@@ -23,8 +23,8 @@ Not recorded at all: the owner's test run, and Vercel previews (they share the s
 
 ## How it travels
 
-The kiosk writes the visit under way to its own storage (`benne14.visit`) and sends it once, when the visit ends: one request per customer. A visit that could not be sent waits in a short outbox (`benne14.visits`, 20 at most) and goes with the next one. A visit cut short by a reload is sent when the kiosk starts again, marked `reload`, and is not counted as a customer leaving. `POST /api/visit` needs the kiosk key. Sending the same visit twice keeps one. Visits older than 90 days are cleared.
+The kiosk writes the visit under way to its own storage (`benne14.visit`) and sends it once, when the visit ends: one request per customer. A visit that could not be sent waits in a short outbox (`benne14.visits`, 20 at most) and goes with the next one. The same goes for a moment when the database cannot take it: the server answers 503 and the kiosk keeps it. A visit cut short by a reload is sent when the kiosk starts again, marked `reload`, and is not counted as a customer leaving. `POST /api/visit` needs the kiosk key. Sending the same visit twice keeps one. Visits older than 90 days are cleared.
 
 ## Reading it
 
-`GET /api/admin/visits?day=2026-12-10` (owner PIN): the day's visits and `road`, the day's numbers from `lib/visitroad.ts`. Whether a visit was paid is read from its orders, so a customer who walked away from the QR and paid a minute later is a paid visit. The owner-app page that draws this is not built yet; it will be designed with the owner once real visits are in.
+`GET /api/admin/visits?day=2026-12-10` (owner PIN): the day's visits and `road`, the day's numbers from `lib/visitroad.ts`. Whether a visit was paid is read from its orders, so a customer who walked away from the QR and paid a minute later is a paid visit. The other way round too: an order number shown for money that never came is not one. The owner-app page that draws this is not built yet; it will be designed with the owner once real visits are in.

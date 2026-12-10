@@ -40,10 +40,12 @@ export function screenTimes(v: Visit): Partial<Record<VisitScreen, number>> {
 }
 
 // `paidOrders`: the ids, among these visits' orders, that were paid in the end. A customer who left
-// the QR and paid a minute later is a paid visit, whatever the kiosk thought when it cleared.
+// the QR and paid a minute later is a paid visit, whatever the kiosk thought when it cleared; and
+// one who was shown an order number for money that never came is not.
 export function road(all: Visit[], paidOrders: ReadonlySet<string>): Road {
   const visits = all.filter((v) => v.end !== 'reload');
-  const paid = (v: Visit) => v.end === 'paid' || v.orders.some((o) => paidOrders.has(o));
+  // (a visit that reached the order number with no order to ask is taken at the kiosk's word)
+  const paid = (v: Visit) => (v.orders.length ? v.orders.some((o) => paidOrders.has(o)) : v.end === 'paid');
   const has = (v: Visit, k: string, val?: string) =>
     v.steps.some((s) => s.k === k && (val === undefined || s.v === val));
   const saw = (v: Visit, s: VisitScreen) => has(v, 'screen', s);
@@ -58,7 +60,7 @@ export function road(all: Visit[], paidOrders: ReadonlySet<string>): Road {
       paid: visits.filter(paid).length,
     },
     leftAt: {},
-    secsToPaid: median(visits.filter((v) => v.end === 'paid').map((v) => lastAt(v, 'done') ?? v.secs)),
+    secsToPaid: median(visits.filter((v) => v.end === 'paid' && paid(v)).map((v) => lastAt(v, 'done') ?? v.secs)),
     screenSecs: {},
     qrMs: { median: null, slow: null, n: 0 },
     leaves: {},

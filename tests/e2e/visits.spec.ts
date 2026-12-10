@@ -20,6 +20,9 @@ const addTea = async (page: Page) => {
   await page.getByTestId('item-masala-tea').click();
   await page.getByTestId('add-to-order').click();
 };
+// The visit under way, as the kiosk holds it.
+const draft = (page: Page) =>
+  page.evaluate(() => JSON.parse(localStorage.getItem('benne14.visit')!) as { id: string; orders: string[] });
 // The visit that placed this order, once the server has it.
 async function visitOf(request: APIRequestContext, has: (v: Visit) => boolean): Promise<Visit> {
   let found: Visit | undefined;
@@ -55,9 +58,7 @@ test('a paid visit: every screen in turn, the wait for the QR, the order it plac
   await page.getByTestId('pay-upi').click();
   await page.getByTestId('simulate-paid').click();
   await expect(page.getByTestId('token')).toBeVisible();
-  const orderId = (await (await request.get('/api/orders?view=today')).json()).find(
-    (o: { name: string | null }) => o.name === 'Zebediah',
-  ).id as string;
+  const orderId = (await draft(page)).orders[0];
   await page.getByTestId('new-order').click();
   await expect(page.getByTestId('start')).toBeVisible();
 
@@ -104,13 +105,13 @@ test('a QR left for "Other ways to pay", then paid on a second: one visit, two o
   await page.getByTestId('pay-upi').click();
   await page.getByTestId('simulate-paid').click();
   await expect(page.getByTestId('token')).toBeVisible();
+  const placed = (await draft(page)).orders;
   await page.getByTestId('new-order').click();
 
-  const mine = (await (await request.get('/api/orders?view=today')).json()).filter(
-    (o: { name: string | null }) => o.name === 'Quillon',
-  ) as { id: string; status: string }[];
-  expect(mine.map((o) => o.status).sort()).toEqual(['cancelled', 'new']);
-  const paid = mine.find((o) => o.status === 'new')!;
+  expect(placed).toHaveLength(2);
+  const status = async (id: string) => (await (await request.get(`/api/orders/${id}`)).json()).status as string;
+  expect([await status(placed[0]), await status(placed[1])]).toEqual(['cancelled', 'new']);
+  const paid = { id: placed[1] };
   const v = await visitOf(request, (x) => x.orders.includes(paid.id));
   expect(v.orders).toHaveLength(2);
   expect(v.orders[1]).toBe(paid.id);
@@ -133,7 +134,7 @@ test('a customer who starts over, and one cut short by a reload: both are told a
   request,
 }) => {
   // the visit under way, by the id the kiosk gave it (other tests' kiosks are on this server too)
-  const underWay = () => page.evaluate(() => JSON.parse(localStorage.getItem('benne14.visit')!).id as string);
+  const underWay = async () => (await draft(page)).id;
   await open(page);
   await addTea(page);
   await page.getByTestId('cartbar').click();

@@ -98,10 +98,11 @@ export class MemorySystem {
   async saveVisits(visits: Visit[]) {
     for (const v of visits) this.visits.set(v.id, structuredClone(v));
     while (this.visits.size > MAX_VISITS_KEPT) this.visits.delete(this.visits.keys().next().value!);
+    return true;
   }
-  async listVisits(sinceIso: string) {
+  async listVisits(sinceIso: string, untilIso?: string) {
     return [...this.visits.values()]
-      .filter((v) => v.startedAt >= sinceIso)
+      .filter((v) => v.startedAt >= sinceIso && (!untilIso || v.startedAt < untilIso))
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
       .map((v) => structuredClone(v));
   }

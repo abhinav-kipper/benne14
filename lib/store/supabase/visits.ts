@@ -18,11 +18,12 @@ interface Row {
 }
 const COLS = 'id,started_at,secs,ended,reached,orders,total,items,steps';
 
-// A visit that cannot be saved is dropped (and before migration 0029 nothing is kept). The same
-// visit sent again replaces itself. Now and then the visits older than VISIT_DAYS are cleared.
-export async function saveVisits(db: Db, visits: Visit[]) {
+// Before migration 0029 nothing is kept (and that counts as done: there is nowhere to keep it). The
+// same visit sent again replaces itself. Now and then the visits older than VISIT_DAYS are cleared.
+// False: the database did not take them just now.
+export async function saveVisits(db: Db, visits: Visit[]): Promise<boolean> {
   try {
-    if (!visits.length) return;
+    if (!visits.length) return true;
     const rows: Row[] = visits.map((v) => ({
       id: v.id,
       started_at: v.startedAt,
@@ -35,26 +36,26 @@ export async function saveVisits(db: Db, visits: Visit[]) {
       steps: v.steps,
     }));
     const { error } = await db.from('kiosk_visits').upsert(rows, { onConflict: 'id' });
-    if (!error && Math.random() < 0.02)
+    if (missing(error)) return true;
+    if (error) return false;
+    if (Math.random() < 0.02)
       await db
         .from('kiosk_visits')
         .delete()
         .lt('started_at', new Date(Date.now() - VISIT_DAYS * 86_400_000).toISOString());
+    return true;
   } catch {
-    // the database did not answer: the visit is lost, and nothing else is
+    return false; // the database did not answer
   }
 }
 
-export async function listVisits(db: Db, sinceIso: string): Promise<Visit[]> {
+export async function listVisits(db: Db, sinceIso: string, untilIso?: string): Promise<Visit[]> {
   const out: Visit[] = [];
   // Supabase returns at most 1000 rows per request: page through.
   for (let from = 0; from < 20_000; from += 1000) {
-    const { data, error } = await db
-      .from('kiosk_visits')
-      .select(COLS)
-      .gte('started_at', sinceIso)
-      .order('started_at', { ascending: false })
-      .range(from, from + 999);
+    let q = db.from('kiosk_visits').select(COLS).gte('started_at', sinceIso);
+    if (untilIso) q = q.lt('started_at', untilIso);
+    const { data, error } = await q.order('started_at', { ascending: false }).range(from, from + 999);
     if (missing(error)) return [];
     if (error) throw new StoreError(error.message, 500);
     for (const r of data as Row[])

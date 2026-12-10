@@ -74,10 +74,19 @@ const finish = safe((end: VisitEnd) => {
   post(done);
 });
 
+// The outbox as it can be trusted: whatever else has got into that key is left out, so rubbish
+// there costs those entries and never the visits that come after.
+const waiting = (): Omit<Visit, 'reached'>[] => {
+  const kept = read<unknown>(OUTBOX, []);
+  return Array.isArray(kept)
+    ? kept.filter((v): v is Omit<Visit, 'reached'> => !!v && typeof v === 'object' && typeof v.id === 'string')
+    : [];
+};
+
 // Hand the server every visit it does not have yet. Kept in the outbox until it answers, so a
 // moment without Wi-Fi loses nothing; the outbox is short, so a long one loses only the oldest.
 const post = safe((add?: Omit<Visit, 'reached'>) => {
-  const box = [...read<Omit<Visit, 'reached'>[]>(OUTBOX, []), ...(add ? [add] : [])].slice(-MAX_VISITS);
+  const box = [...waiting(), ...(add ? [add] : [])].slice(-MAX_VISITS);
   if (!box.length) return;
   write(OUTBOX, box);
   const sent = new Set(box.map((v) => v.id));
@@ -93,9 +102,10 @@ const post = safe((add?: Omit<Visit, 'reached'>) => {
   }).then(
     safe((r: Response) => {
       // Heard and kept, or heard and refused as it stands (it would be refused again): either way
-      // these are done with. A kiosk that has lost its key (401) or a server in trouble: keep them.
+      // these are done with. A kiosk that has lost its key (401), a server in trouble, a database
+      // that did not take them (503): keep them for the next time.
       if (!r.ok && r.status !== 400 && r.status !== 413) return;
-      const left = read<Omit<Visit, 'reached'>[]>(OUTBOX, []).filter((v) => !sent.has(v.id));
+      const left = waiting().filter((v) => !sent.has(v.id));
       write(OUTBOX, left.length ? left : null);
     }),
     () => {},
@@ -170,13 +180,17 @@ export function useVisit(now: {
 // sideways (further than the row's own little nudge goes).
 export function useRowNotes(ref: { current: HTMLElement | null }, row: 'more' | 'offer', shown: boolean) {
   useEffect(() => {
-    const el = ref.current;
-    if (!shown || !el) return;
-    note('row', row);
-    const moved = safe(() => {
-      if (el.scrollLeft > 120) note('swipe', row);
-    });
-    el.addEventListener('scroll', moved, { passive: true });
-    return () => el.removeEventListener('scroll', moved);
+    try {
+      const el = ref.current;
+      if (!shown || !el) return;
+      note('row', row);
+      const moved = safe(() => {
+        if (el.scrollLeft > 120) note('swipe', row);
+      });
+      el.addEventListener('scroll', moved, { passive: true });
+      return () => el.removeEventListener('scroll', moved);
+    } catch {
+      return; // the row is not watched; it works as it always did
+    }
   }, [ref, row, shown]);
 }
