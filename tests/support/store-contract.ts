@@ -662,6 +662,36 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       expect(await s.listSeen(new Date(Date.now() + 60_000).toISOString())).toEqual([]); // only since then
     });
 
+    it('keeps kiosk visits: one row a visit, the same visit sent twice kept once', async () => {
+      const since = new Date(Date.now() - 3_600_000).toISOString();
+      expect(await s.listVisits(since)).toEqual([]);
+      const at = (minsAgo: number) => new Date(Date.now() - minsAgo * 60_000).toISOString();
+      const one = {
+        id: 'contract-visit-1',
+        startedAt: at(10),
+        secs: 80,
+        end: 'paid' as const,
+        reached: 'done' as const,
+        orders: ['11111111-1111-4111-8111-111111111111'],
+        total: 219,
+        items: 1,
+        steps: [
+          { t: 0, k: 'screen' as const, v: 'menu' },
+          { t: 46, k: 'qr' as const, v: 830 },
+          { t: 60, k: 'reached' as const },
+        ],
+      };
+      const two = { ...one, id: 'contract-visit-2', startedAt: at(5), end: 'idle' as const, orders: [], steps: [] };
+      expect(await s.saveVisits([one, two])).toBe(true);
+      expect(await s.saveVisits([{ ...one, secs: 81 }])).toBe(true); // sent again (the first answer was lost on the way)
+      expect(await s.saveVisits([])).toBe(true);
+      const got = await s.listVisits(since);
+      expect(got).toEqual([two, { ...one, secs: 81 }]); // newest first, and exactly what was saved
+      expect(await s.listVisits(at(7))).toEqual([two]);
+      expect(await s.listVisits(since, at(7))).toEqual([{ ...one, secs: 81 }]); // …and before a time
+      expect(await s.listVisits(new Date(Date.now() + 60_000).toISOString())).toEqual([]);
+    });
+
     it("keeps the phones that want alerts, the alerts themselves, and the app's own keys", async () => {
       expect(await s.listSubs()).toEqual([]);
       const phone = { endpoint: 'https://phone1.push.invalid/abc', p256dh: 'p'.repeat(40), auth: 'a'.repeat(20) };

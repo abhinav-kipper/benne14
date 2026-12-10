@@ -3,6 +3,7 @@
 import { FORGET_MS, type Alert, type Device, type DeviceKind, type ErrorEntry } from '../system';
 import type { Seen } from '../seen';
 import type { Timing } from '../tech';
+import type { Visit } from '../visit';
 import { StoreError } from './error';
 import type { PushSub } from './index';
 
@@ -13,6 +14,8 @@ export const MAX_ERRORS = 500;
 export const MAX_TIMINGS = 5000; // about a week of a busy counter
 export const MAX_SUBS = 20; // phones with notifications on
 export const MAX_SEEN = 20000; // menu opens kept: years of a busy shop's tables
+export const VISIT_DAYS = 90; // kiosk visits are kept this long
+export const MAX_VISITS_KEPT = 20000; // …and never more than this many
 // open alerts first (newest first), then the cleared ones (latest first)
 export const sortAlerts = (a: Alert[]) =>
   a.sort(
@@ -29,6 +32,7 @@ export class MemorySystem {
   private errors: ErrorEntry[] = [];
   private timings: Timing[] = [];
   private seen: { at: string; what: string }[] = [];
+  private visits = new Map<string, Visit>();
   protected get errorCount() {
     return this.errors.length;
   }
@@ -90,6 +94,17 @@ export class MemorySystem {
   }
   async listSeen(sinceIso: string) {
     return this.seen.filter((r) => r.at >= sinceIso);
+  }
+  async saveVisits(visits: Visit[]) {
+    for (const v of visits) this.visits.set(v.id, structuredClone(v));
+    while (this.visits.size > MAX_VISITS_KEPT) this.visits.delete(this.visits.keys().next().value!);
+    return true;
+  }
+  async listVisits(sinceIso: string, untilIso?: string) {
+    return [...this.visits.values()]
+      .filter((v) => v.startedAt >= sinceIso && (!untilIso || v.startedAt < untilIso))
+      .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+      .map((v) => structuredClone(v));
   }
   async listSubs() {
     return [...this.subs.values()];

@@ -540,6 +540,39 @@ describe('database (supabase/migrations)', () => {
     await db.exec('delete from page_opens');
   });
 
+  it('kiosk visits keep a diary and nothing about the customer, apart from orders, for the server alone (0029)', async () => {
+    await db.query(
+      'insert into kiosk_visits (id, started_at, secs, ended, reached, orders, total, items, steps) values (\'visit-0001\', now(), 80, \'paid\', \'done\', \'["an-order-that-does-not-exist"]\', 219, 1, \'[{"t":0,"k":"screen","v":"menu"}]\')',
+    );
+    const row = (over: string) =>
+      db.query(`insert into kiosk_visits (id, started_at, secs, ended, reached) values ${over}`);
+    for (const bad of [
+      "('short', now(), 1, 'paid', 'done')",
+      "('has spaces in it', now(), 1, 'paid', 'done')",
+      "('visit-0002', now(), -1, 'paid', 'done')",
+      "('visit-0003', now(), 1, 'Paid!', 'done')",
+      "('visit-0004', now(), 1, 'paid', 'a screen with a long name')",
+      "('visit-0001', now(), 1, 'paid', 'done')", // the same visit twice
+    ])
+      await expect(row(bad), bad).rejects.toThrow();
+    await expect(
+      db.query(
+        "insert into kiosk_visits (id, started_at, secs, ended, reached, steps) values ('visit-0005', now(), 1, 'paid', 'done', $1)",
+        [JSON.stringify(Array.from({ length: 4000 }, (_, i) => ({ t: i, k: 'screen', v: `menu${Math.random()}` })))],
+      ),
+    ).rejects.toThrow(); // a diary of absurd size
+    const got = await db.query<{ n: number; cols: string; fk: number }>(
+      "select (select count(*)::int from kiosk_visits) n, (select string_agg(column_name, ',' order by ordinal_position) from information_schema.columns where table_name = 'kiosk_visits') cols, (select count(*)::int from pg_constraint where contype = 'f' and (conrelid = 'public.kiosk_visits'::regclass or confrelid = 'public.kiosk_visits'::regclass)) fk",
+    );
+    // no name, no number; and no link to or from any other table, so an order can never wait on a visit
+    expect(got.rows[0]).toEqual({ n: 1, cols: 'id,started_at,secs,ended,reached,orders,total,items,steps,at', fk: 0 });
+    const can = await db.query<{ a: boolean; b: boolean; rls: boolean }>(
+      "select has_table_privilege('anon', 'public.kiosk_visits', 'select') a, has_table_privilege('authenticated', 'public.kiosk_visits', 'insert') b, (select relrowsecurity from pg_class where relname = 'kiosk_visits') rls",
+    );
+    expect(can.rows[0]).toEqual({ a: false, b: false, rls: true });
+    await db.exec('delete from kiosk_visits');
+  });
+
   it('migrations can run twice (safe to re-run in Supabase)', async () => {
     for (const f of readdirSync(dir)
       .filter((f) => f.endsWith('.sql'))

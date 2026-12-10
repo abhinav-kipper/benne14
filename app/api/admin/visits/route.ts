@@ -1,0 +1,37 @@
+import { adminDenied } from '@/lib/admin';
+import { addDays, isPaid, istDay } from '@/lib/orders';
+import { dayStartIso } from '@/lib/seen';
+import { fail, json } from '@/lib/server';
+import { getStore } from '@/lib/store';
+import { road } from '@/lib/visitroad';
+
+export const dynamic = 'force-dynamic';
+
+// One day of kiosk visits for the owner app: each visit's diary and the day's numbers
+// (lib/visit.ts, lib/visitroad.ts). ?day=2026-12-10, today when left out. No customer details are
+// in a visit: a time, screens, taps of a few known kinds and the order's value.
+export async function GET(req: Request) {
+  const denied = adminDenied(req);
+  if (denied) return denied;
+  try {
+    const asked = new URL(req.url).searchParams.get('day') ?? '';
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(asked) && !Number.isNaN(Date.parse(asked)) ? asked : istDay();
+    const store = getStore();
+    const until = dayStartIso(addDays(day, 1));
+    const visits = await store.listVisits(dayStartIso(day), until);
+    // Was each visit paid? The order itself says, not the kiosk: a QR left unpaid may have been paid
+    // a minute later. Asked a few at a time (a day is some dozens of orders).
+    const ids = [...new Set(visits.flatMap((v) => v.orders))];
+    const paid = new Set<string>();
+    for (let i = 0; i < ids.length; i += 20)
+      await Promise.all(
+        ids.slice(i, i + 20).map(async (id) => {
+          const o = await store.getOrder(id).catch(() => null);
+          if (o && isPaid(o)) paid.add(id);
+        }),
+      );
+    return json({ day, road: road(visits, paid), visits });
+  } catch (e) {
+    return fail(e);
+  }
+}

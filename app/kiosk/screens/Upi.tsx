@@ -8,6 +8,7 @@ import { api, useOrder, usePoll, type GatewayView } from '@/lib/client';
 import type { Order } from '@/lib/orders';
 import { Idle } from './Idle';
 import { BackChevron, PAY_GRACE_S, PAY_QUIET_MS } from './shared';
+import { note } from '../visit';
 
 export function Upi({
   order,
@@ -41,6 +42,11 @@ export function Upi({
       live = false;
     };
   }, [order.id]);
+  // For the visit's diary: how long the customer waited for something to pay.
+  const opened = useRef(Date.now());
+  useEffect(() => {
+    if (view && view.kind !== 'down') note('qr', Date.now() - opened.current);
+  }, [view]);
   const auto = view !== null && view.kind !== 'direct'; // the gateway tells us when it is paid
   // Ask the gateway every few seconds; when it says paid, the order changes and the effect below moves on.
   // Has a QR that can be paid been shown? Ours is at once; on the gateway's page only after the
@@ -97,16 +103,23 @@ export function Upi({
     then();
   };
   useEffect(() => {
-    if (left === 0 && view?.kind === 'direct') drop(onCancel);
+    if (left === 0 && view?.kind === 'direct') {
+      note('leave', 'timeout');
+      drop(onCancel);
+    }
   }, [left, view]); // eslint-disable-line react-hooks/exhaustive-deps
   // UPI isn't working: release this order and go back to the other ways to pay.
   useEffect(() => {
-    if (view?.kind === 'down') drop(onDown);
+    if (view?.kind === 'down') {
+      note('leave', 'down');
+      drop(onDown);
+    }
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   // Nobody answered "Still there?". If a QR was on screen it may yet be paid: leave the order waiting
   // (the kitchen screen keeps checking it) and just free the kiosk. If no QR ever appeared, nothing can
   // be paid, so the order is cancelled.
   const walkedAway = useCallback(() => {
+    note('leave', 'quiet');
     if (qrShown) onCancel();
     else drop(onCancel);
   }, [qrShown]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -124,7 +137,13 @@ export function Upi({
   return (
     <div className="screen k-upi" data-token={order.token}>
       <div className="bar">
-        <button className="back" onClick={() => drop(onOther)}>
+        <button
+          className="back"
+          onClick={() => {
+            note('leave', 'other');
+            drop(onOther);
+          }}
+        >
           <span>
             <BackChevron />
           </span>
@@ -248,7 +267,14 @@ export function Upi({
             Simulate payment
           </button>
         )}
-        <button onClick={() => drop(onCancel)}>Cancel order</button>
+        <button
+          onClick={() => {
+            note('leave', 'cancel');
+            drop(onCancel);
+          }}
+        >
+          Cancel order
+        </button>
       </div>
       {asking && (
         <Idle

@@ -10,6 +10,7 @@ import type { AdminEvent, GatewayPayment, Order, OrderEvent, OrderStatus, PlaceO
 import type { WaKind, WaRow, WaSettings, WaStatus } from '../whatsapp';
 import type { Alert, Device, DeviceKind, ErrorEntry } from '../system';
 import type { Seen } from '../seen';
+import type { Visit } from '../visit';
 import type { DbStats, Timing } from '../tech';
 import { MemoryStore, StoreError } from './memory';
 import { supabaseStore } from './supabase';
@@ -131,6 +132,13 @@ export interface Store {
   // and nothing is listed. noteSeen never throws: counting must never be what breaks a customer's page.
   noteSeen(what: Seen): Promise<void>;
   listSeen(sinceIso: string): Promise<{ at: string; what: string }[]>; // every open since then, any order
+  // Kiosk visits' diaries (lib/visit.ts, migration 0029). Before it is run nothing is kept and nothing
+  // is listed. saveVisits never throws, and a visit sent twice is kept once: watching how the kiosk is
+  // used must never be what fails anything. It answers false only when the database could not take
+  // them just now (the kiosk then keeps them for its next try).
+  saveVisits(visits: Visit[]): Promise<boolean>;
+  // every visit started from `sinceIso` on (and before `untilIso`, when given), newest first
+  listVisits(sinceIso: string, untilIso?: string): Promise<Visit[]>;
   // Alerts to the owner's phone (migration 0013). Before it is run: no phones, no alerts, no keys.
   listSubs(): Promise<PushSub[]>;
   saveSub(s: PushSub): Promise<void>;

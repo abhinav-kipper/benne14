@@ -14,7 +14,7 @@ export type GatewayView =
   { kind: 'direct' } | { kind: 'page'; url: string } | { kind: 'qr'; svg: string } | { kind: 'down' };
 
 const KIOSK_KEY = 'benne14.kioskKey';
-function kioskHeader(): Record<string, string> {
+export function kioskHeader(): Record<string, string> {
   try {
     const k = localStorage.getItem(KIOSK_KEY);
     return k ? { 'x-kiosk-key': k } : {};

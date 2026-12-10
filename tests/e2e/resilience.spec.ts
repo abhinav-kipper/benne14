@@ -1147,3 +1147,114 @@ test('kitchen: the PIN survives a wiped storage, and a PIN the server refuses is
   await page.reload();
   await expect(page.getByTestId('pin-gate')).toBeVisible();
 });
+
+// The kiosk's diary of each visit (app/kiosk/visit.ts) is for the owner to learn from. Whatever
+// happens to it, a customer must be able to order and pay exactly as before: nothing on the kiosk
+// waits for it, and nothing it does is shown.
+for (const [trouble, breakIt] of [
+  ['its address is unreachable', (page: Page) => page.route('**/api/visit', (r) => r.abort('internetdisconnected'))],
+  [
+    'the server fails on it',
+    (page: Page) => page.route('**/api/visit', (r) => r.fulfill({ status: 500, body: 'boom' })),
+  ],
+  ['its answer never comes', (page: Page) => page.route('**/api/visit', () => {})],
+  [
+    'the answer is not the shop’s at all',
+    (page: Page) =>
+      page.route('**/api/visit', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Verify</h1>' })),
+  ],
+  [
+    'the tablet’s storage refuses every write and read of it',
+    (page: Page) =>
+      page.addInitScript(() => {
+        const mine = (k: string) => k.startsWith('benne14.visit');
+        const { getItem, setItem, removeItem } = Storage.prototype;
+        Storage.prototype.setItem = function (k: string, v: string) {
+          if (mine(k)) throw new DOMException('full', 'QuotaExceededError');
+          return setItem.call(this, k, v);
+        };
+        Storage.prototype.getItem = function (k: string) {
+          if (mine(k)) throw new DOMException('no', 'SecurityError');
+          return getItem.call(this, k);
+        };
+        Storage.prototype.removeItem = function (k: string) {
+          if (mine(k)) throw new DOMException('no', 'SecurityError');
+          return removeItem.call(this, k);
+        };
+      }),
+  ],
+  [
+    'the diary left on the tablet is rubbish',
+    (page: Page) =>
+      page.addInitScript(() => {
+        localStorage.setItem('benne14.visit', '{"steps":"no","t0":"never"');
+        localStorage.setItem('benne14.visits', '[1,null,"x",{"id":7}]');
+      }),
+  ],
+] as const)
+  test(`the visit diary cannot get in a customer's way: ${trouble}`, async ({ page }) => {
+    const crashes: string[] = [];
+    page.on('pageerror', (e) => crashes.push(String(e)));
+    await breakIt(page);
+    const before = await todayCount(page);
+    // two customers, one after the other: the second proves the kiosk cleared itself properly
+    for (const who of [1, 2]) {
+      if (who === 1) await kioskTo(page);
+      else {
+        await page.getByTestId('start').click();
+        await page.getByTestId('item-masala-tea').click();
+        await page.getByTestId('add-to-order').click();
+        await page.getByTestId('cartbar').click();
+      }
+      await page.getByTestId('takeaway').click();
+      await page.getByTestId('continue-to-pay').click();
+      await page.getByTestId('pay-upi').click();
+      await page.getByTestId('simulate-paid').click();
+      await expect(page.getByTestId('token').locator('.num')).toHaveText(/^\d+$/);
+      await page.getByTestId('new-order').click();
+      await expect(page.getByTestId('start')).toBeVisible();
+      await expect(page.getByTestId('counter-please')).toHaveCount(0); // never "order at the counter"
+    }
+    expect(await todayCount(page)).toBe(before + 2);
+    expect(crashes).toEqual([]);
+    // rubbish left on the tablet costs only itself: the visits after it still reach the server
+    if (trouble.includes('rubbish'))
+      await expect
+        .poll(() => page.evaluate(() => localStorage.getItem('benne14.visits')), { timeout: 10_000 })
+        .toBeNull();
+  });
+
+test('visits made while the diary could not be sent go with the next one, and none is sent twice over', async ({
+  page,
+}) => {
+  const visit = async () => {
+    await page.getByTestId('start').click();
+    await page.getByTestId('item-masala-tea').click();
+    await page.getByTestId('add-to-order').click();
+    await page.getByTestId('cartbar').click();
+    const id = await page.evaluate(() => JSON.parse(localStorage.getItem('benne14.visit')!).id as string);
+    await page
+      .locator('.k-cart')
+      .getByRole('button', { name: /Start over/ })
+      .click();
+    await page.getByTestId('start-over-yes').click();
+    await expect(page.getByTestId('start')).toBeVisible();
+    return id;
+  };
+  const waiting = () =>
+    page.evaluate(() =>
+      (JSON.parse(localStorage.getItem('benne14.visits') ?? '[]') as { id: string }[]).map((v) => v.id),
+    );
+  await page.setViewportSize({ width: 800, height: 1280 });
+  await page.goto('/kiosk');
+  await page.route('**/api/visit', (r) => r.abort('internetdisconnected'));
+  const a = await visit();
+  const b = await visit();
+  await expect.poll(waiting).toEqual([a, b]);
+  await page.unroute('**/api/visit');
+  const c = await visit();
+  await expect.poll(waiting).toEqual([]);
+  const day = await (await page.request.get('/api/admin/visits', { headers: { 'x-staff-pin': PIN } })).json();
+  const got = (day.visits as { id: string }[]).map((v) => v.id).filter((id) => [a, b, c].includes(id));
+  expect(got.sort()).toEqual([a, b, c].sort());
+});

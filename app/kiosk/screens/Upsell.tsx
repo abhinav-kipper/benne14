@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import type { MenuItem } from '@/lib/menu';
 import { Photo, SWIPE_FROM, useNudge } from './shared';
+import { useRowNotes } from '../visit';
 
 export function Upsell({
   items,
@@ -15,6 +16,7 @@ export function Upsell({
 }) {
   const many = items.length >= SWIPE_FROM;
   const row = useNudge<HTMLDivElement>('more', many);
+  useRowNotes(row, 'more', items.length > 0);
   // When the row's dishes change (one was just added, so the next ones move up) it goes back to its
   // start: a row swiped half-way would otherwise show three different dishes under the same finger.
   const ids = items.map((i) => i.id).join(' ');
