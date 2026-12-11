@@ -8,6 +8,7 @@
 // copy holds its start screen back until the server has answered.
 import { useEffect, useState } from 'react';
 import { KEPT_MENU, useMenu } from '@/components/Catalog';
+import { reportError } from '@/lib/client';
 import type { Screen } from './screens/shared';
 
 // A menu that did not load is asked for again on the start screen: soon at first, then less often,
@@ -57,5 +58,12 @@ export function useKioskMenu(screen: Screen) {
   }, [known]);
   // `known`: the menu in hand is the owner's, and an order can begin. It never goes back to false, so
   // `noMenu` can only be true on the start screen, before any order.
-  return { catalog, known, noMenu: !known && waited, loadMenu: reload };
+  const noMenu = !known && waited;
+  // The kiosk still answers "I'm here, on the start screen" while it stands like this, so it says
+  // what is wrong itself: otherwise the owner app would show a healthy kiosk that is taking no orders.
+  useEffect(() => {
+    if (noMenu)
+      reportError('kiosk', new Error('customers are being sent to the counter until the menu loads'), 'no menu');
+  }, [noMenu]);
+  return { catalog, known, noMenu, loadMenu: reload };
 }

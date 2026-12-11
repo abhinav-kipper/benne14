@@ -63,7 +63,7 @@ export function useMenu(all = false, keepAs?: string) {
             try {
               localStorage.setItem(keepAs, JSON.stringify(o));
             } catch {
-              // full or refused: the next load starts from the menu in code, as it always did
+              // full or refused: the next load has no copy and waits for the server's answer
             }
           return true;
         })

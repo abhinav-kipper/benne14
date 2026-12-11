@@ -903,8 +903,8 @@ test('a kiosk that has just loaded shows the owner’s menu and photos, never th
     extras: { ...menu.extras, photos: Object.fromEntries(wall.map((i) => [i, shot])) },
   };
   // the shop's Wi-Fi on a slow evening: the menu's answer is held until the test lets it go
-  let let_go = () => {};
-  let held = new Promise<void>((r) => (let_go = r));
+  let letGo = () => {};
+  let held = new Promise<void>((r) => (letGo = r));
   await page.route('**/api/menu', async (r) => {
     await held;
     await r.fulfill({ json: owners });
@@ -928,7 +928,7 @@ test('a kiosk that has just loaded shows the owner’s menu and photos, never th
   await expect(page.locator('.k-home .mosaic img')).toHaveCount(0);
   await page.locator('.k-home .copy').click({ force: true }); // a tap anywhere does nothing yet
   await expect(page.locator('.k-home')).toBeVisible();
-  let_go();
+  letGo();
   await expect(start).toBeEnabled();
   await expect(start).toHaveText('Tap to order');
   await expect(page.locator('.k-home .mosaic img')).toHaveCount(9);
@@ -938,14 +938,15 @@ test('a kiosk that has just loaded shows the owner’s menu and photos, never th
     expect(src).toBe(shot);
 
   // the page loads again and the menu's answer is slow again: the kiosk starts from its copy
-  held = new Promise<void>((r) => (let_go = r));
+  held = new Promise<void>((r) => (letGo = r));
   await page.reload();
   await expect(start).toBeEnabled();
   await expect(page.locator('.k-home .mosaic img')).toHaveCount(9);
   expect(fromCode).toEqual([]); // the start screen never asked for a photo that lives in code
   await start.click();
   await expect(page.getByTestId('item-masala-dosa')).toContainText('₹777');
-  let_go();
+  letGo();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('dish photos are shown whole: the dish sheet, the house special and the coffee suggestion', async ({ page }) => {

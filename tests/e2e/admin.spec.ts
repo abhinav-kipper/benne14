@@ -296,6 +296,9 @@ test('the kiosk keeps working with the last menu if the menu can’t load', asyn
   await page.unroute('**/api/menu');
   await page.route('**/api/menu', (r) => r.abort('internetdisconnected'));
   await page.reload();
+  // (and it never turns customers away for want of a menu: it has one)
+  await page.waitForTimeout(9000);
+  await expect(page.getByTestId('counter-please')).toHaveCount(0);
   await page.getByTestId('start').click();
   await expect(page.getByTestId('item-plain-dosa')).toContainText('₹177');
 });

@@ -620,9 +620,12 @@ test('staff can restart any screen by holding the logo for five seconds', async 
 test('a screen that crashes says "One moment" and starts again by itself, but never loops', async ({ page }) => {
   await page.goto('/crash-test');
   await expect(page.getByTestId('crash-ok')).toBeVisible();
+  // a kiosk's kept copy of the menu may be what crashed it: a crash drops the copy
+  await page.evaluate(() => localStorage.setItem('benne14.menu', '{"items":{},"options":{}}'));
   await page.clock.install();
   await page.goto('/crash-test?boom=1');
   await expect(page.getByTestId('recover')).toContainText('One moment');
+  expect(await page.evaluate(() => localStorage.getItem('benne14.menu'))).toBeNull();
   await page.clock.runFor(4500); // it reloads itself…
   await expect(page.getByTestId('recover')).toContainText('One moment'); // …into the same crash
   await page.clock.runFor(4500);

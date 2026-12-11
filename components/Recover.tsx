@@ -30,7 +30,7 @@ export function Recover({ error }: { error: unknown }) {
     // The kiosk starts from a copy of the menu it kept (Catalog.tsx). If that copy is what crashed
     // the screen, starting from it again would crash it again: drop it, and the server's is read afresh.
     try {
-      localStorage.removeItem(KEPT_MENU);
+      if (source === 'kiosk') localStorage.removeItem(KEPT_MENU);
     } catch {
       // no storage: there was no copy
     }
