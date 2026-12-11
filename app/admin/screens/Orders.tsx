@@ -7,6 +7,7 @@ import { billShare, counts, isPaid, istDay, type Order, type OrderEvent } from '
 import { packagingOf } from '@/lib/pricing';
 import { Chevron, PAY, STATUS, Top, inr, inr2, time, type Ctx, openPicker } from './shared';
 import { Grab } from './Grab';
+import { Glide } from '../motion';
 
 export function Orders(p: Ctx & { refreshLive: () => void }) {
   const today = istDay();
@@ -66,6 +67,7 @@ export function Orders(p: Ctx & { refreshLive: () => void }) {
           </label>
         </Top>
         <div className="i-seg">
+          <Glide />
           <button className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>
             All
           </button>

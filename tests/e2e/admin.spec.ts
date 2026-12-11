@@ -2371,3 +2371,139 @@ test('the stamp card is held back: no switch in the owner app, the API refuses i
   await expect(page.getByTestId('set-stamps')).toHaveCount(0);
   await expect(page.getByText('Stamp card')).toHaveCount(0);
 });
+
+// Motion on the owner app (app/admin/motion.tsx): it may move the picture, never change what it says.
+// What the page should say is what the page itself was last sent for that period (other suites place
+// orders on this server while these run, so a figure fetched beforehand could be a moment old).
+type Sent = { takings: number; avgBill: number; dishes: { name: string; qty: number }[] };
+const reportsSent = (page: Page) => {
+  const got: { week?: Sent; day?: Sent } = {};
+  page.on('response', async (r) => {
+    if (!r.url().includes('/api/admin/report')) return;
+    try {
+      const j = await r.json();
+      got[j.from === j.to ? 'day' : 'week'] = j.current;
+    } catch {
+      // a request cut off by the next tap: nothing was shown from it
+    }
+  });
+  return got;
+};
+const settles = (page: Page, testid: string, want: () => string | undefined) =>
+  expect.poll(async () => (await page.getByTestId(testid).textContent()) === want(), { timeout: 10_000 }).toBe(true);
+const noMoves = (page: Page, sel: string) =>
+  expect.poll(() => page.locator(sel).evaluate((el) => el.getAnimations().length)).toBe(0);
+
+test('reports with motion: every figure ends on the server’s number, however fast the owner taps', async ({
+  page,
+  request,
+}) => {
+  await paidOrder(request, 'dine_in', 'masala-tea');
+  const got = reportsSent(page);
+  await owner(page);
+  await page.getByTestId('tab-reports').click();
+  await settles(page, 'report-takings', () => got.week && rupees(got.week.takings));
+  await expect(page.locator('.i-three b').first()).toHaveText(rupees(got.week!.avgBill));
+  await expect(page.locator('[data-testid=dishes] .dish .r b').first()).toHaveText(String(got.week!.dishes[0].qty));
+  // at rest the chosen button wears its own white back, as it always has, and the sliding tab is away
+  const week = page.getByTestId('range-week');
+  await expect(page.locator('.i-periods .i-glide')).not.toHaveClass(/ready/);
+  await expect(week).toHaveCSS('background-color', 'rgb(248, 244, 234)');
+
+  // seven taps with no pause between: the page ends on the last period asked for, nothing left greyed
+  for (let i = 0; i < 7; i++) await page.getByTestId(i % 2 ? 'range-week' : 'range-day').click();
+  await settles(page, 'report-takings', () => got.day && rupees(got.day.takings));
+  await expect(page.getByTestId('days')).toHaveCount(0);
+  await expect(page.locator('section.i-reports')).not.toHaveClass(/i-wait/);
+  await expect(page.getByTestId('period')).not.toContainText('–'); // one day, and the date says so
+  await expect(page.locator('.i-periods .i-glide')).not.toHaveClass(/ready/);
+  await expect(page.getByTestId('range-day')).toHaveCSS('background-color', 'rgb(248, 244, 234)');
+  await expect(week).not.toHaveCSS('background-color', 'rgb(248, 244, 234)');
+  await noMoves(page, '.i-in'); // the card is its own size again
+
+  // while the next period is on its way the last one is greyed and says it is loading, then lets go
+  let hold = 700;
+  await page.route('**/api/admin/report**', async (r) => {
+    await new Promise((f) => setTimeout(f, hold));
+    await r.fallback();
+  });
+  await week.click();
+  await expect(page.locator('section.i-reports')).toHaveClass(/i-wait/);
+  await expect(page.locator('.i-period small')).toHaveText('Loading…');
+  await settles(page, 'report-takings', () => got.week && rupees(got.week.takings));
+  await expect(page.locator('section.i-reports')).not.toHaveClass(/i-wait/);
+  await expect(page.locator('.i-period small')).toHaveText('Tap to pick a date');
+  await expect(page.getByTestId('days')).toBeVisible();
+  // the white tab really slides: part-way through it is out, and between the two buttons
+  hold = 0;
+  await page.getByTestId('range-month').click();
+  const mid = await page.evaluate(
+    () =>
+      new Promise<{ ready: boolean; x: number }>((done) =>
+        setTimeout(() => {
+          const g = document.querySelector('.i-periods .i-glide')!;
+          done({ ready: g.classList.contains('ready'), x: g.getBoundingClientRect().left });
+        }, 120),
+      ),
+  );
+  expect(mid.ready).toBe(true);
+  expect(mid.x).toBeGreaterThan((await week.boundingBox())!.x);
+  expect(mid.x).toBeLessThan((await page.getByTestId('range-month').boundingBox())!.x + 1);
+  await expect(page.locator('.i-periods .i-glide')).not.toHaveClass(/ready/);
+  await week.click();
+  await settles(page, 'report-takings', () => got.week && rupees(got.week.takings));
+  // a slow answer: the old figures are not kept past a second and a half
+  hold = 4000;
+  await page.getByTestId('range-day').click();
+  await expect(page.getByTestId('report-takings')).toHaveCount(0, { timeout: 3000 });
+  await settles(page, 'report-takings', () => got.day && rupees(got.day.takings));
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await week.click();
+  await settles(page, 'report-takings', () => got.week && rupees(got.week.takings));
+
+  // a section closed and opened again before it had finished closing is open, whole, and at rest
+  const pay = page.getByTestId('fold-pay');
+  await pay.click();
+  await pay.click();
+  await expect(pay).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('split')).toBeVisible();
+  await noMoves(page, '#fold-pay');
+  expect((await page.locator('#fold-pay').boundingBox())!.height).toBeGreaterThan(40);
+  await pay.click();
+  await expect(page.getByTestId('split')).toHaveCount(0);
+  await expect(page.locator('#fold-pay')).toBeHidden();
+
+  // the dishes sit inside their card after the card above them has changed height twice
+  const list = (await page.getByTestId('dishes').boundingBox())!;
+  const row = (await page.locator('[data-testid=dishes] .dish').first().boundingBox())!;
+  expect(Math.abs(row.y - list.y)).toBeLessThan(3);
+
+  // Money has a row of choices too: the choice is marked there as well
+  await page.getByTestId('tab-money').click();
+  await page.getByTestId('money-week').click();
+  await expect(page.getByTestId('money-week')).toHaveCSS('background-color', 'rgb(248, 244, 234)');
+  await expect(page.getByTestId('money-kept')).toContainText('₹');
+});
+
+test('a phone set to reduce motion gets the owner app with nothing moving and nothing kept waiting', async ({
+  page,
+}) => {
+  const got = reportsSent(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await owner(page);
+  await page.getByTestId('tab-reports').click();
+  await settles(page, 'report-takings', () => got.week && rupees(got.week.takings));
+  // a section is gone the moment it is closed, as it always was
+  await page.getByTestId('fold-pay').click();
+  expect(await page.getByTestId('split').count()).toBe(0);
+  // and the last period is not held on screen while the next one loads
+  await page.route('**/api/admin/report**', async (r) => {
+    await new Promise((f) => setTimeout(f, 600));
+    await r.fallback();
+  });
+  await page.getByTestId('range-day').click();
+  await expect(page.getByTestId('report-takings')).toHaveCount(0); // "Loading…", not last week's figures
+  await expect(page.locator('section.i-reports')).not.toHaveClass(/i-wait/);
+  await settles(page, 'report-takings', () => got.day && rupees(got.day.takings));
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+});

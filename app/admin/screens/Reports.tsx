@@ -6,6 +6,7 @@ import { useCatalog } from '@/components/Catalog';
 import { addDays, istDay } from '@/lib/orders';
 import { dishLine, hoursLine, notSelling, payLine, takingsLine } from '@/lib/reports';
 import { Fold } from './Fold';
+import { Glide, useCount, useEaseHeight, useFlip, useHeld } from '../motion';
 import {
   Days,
   DishRow,
@@ -50,7 +51,13 @@ export function Reports(p: Ctx) {
   const [anchor, setAnchor] = useState(today);
   const [custom, setCustom] = useState({ from: addDays(today, -29), to: today });
   const { from, to } = useMemo(() => rangeFor(kind, anchor, custom), [kind, anchor, custom]);
-  const { r, err } = useReport(p, from, to);
+  const { r: fresh, err } = useReport(p, from, to);
+  // While the next period loads, the last one stays on screen, greyed and untappable, so its figures
+  // can count across to the new ones. Its words stay those of the period it belongs to.
+  const { shown: r, waiting } = useHeld(fresh, !!err, 1500);
+  const [shownKind, setShownKind] = useState(kind);
+  if (fresh && fresh.from === from && fresh.to === to && shownKind !== kind) setShownKind(kind);
+  const wordsFor = waiting ? shownKind : kind;
   const [allDishes, setAllDishes] = useState(false);
   const catalog = useCatalog();
   const [dl, setDl] = useState<string | null>(null);
@@ -60,16 +67,16 @@ export function Reports(p: Ctx) {
   const quiet = s ? notSelling(s.dishes, catalog.items) : [];
   // what the arrows on the four numbers are measured against, in words
   const before =
-    kind === 'day'
+    wordsFor === 'day'
       ? 'the day before'
-      : kind === 'week'
+      : wordsFor === 'week'
         ? 'the week before'
-        : kind === 'month'
+        : wordsFor === 'month'
           ? 'the month before'
           : `the ${days} ${days === 1 ? 'day' : 'days'} before`;
   // the same stretch of time, as the sentence under the big figure calls it
   const span =
-    kind === 'day' || days === 1 ? 'on this day' : kind === 'month' ? 'in this month' : `in these ${days} days`;
+    wordsFor === 'day' || days === 1 ? 'on this day' : wordsFor === 'month' ? 'in this month' : `in these ${days} days`;
   const label =
     from === to
       ? dayLabel(from, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
@@ -89,10 +96,18 @@ export function Reports(p: Ctx) {
   );
   const line = s && takingsLine(s, y, span, before);
   const charted = days > 1 && days <= 31;
+  const big = useCount<HTMLDivElement>(s ? inr(s.takings) : '');
+  const avg = useCount<HTMLElement>(s ? inr(s.avgBill) : '');
+  const ateIn = s && s.orders > 0 ? `${Math.round((s.types.dine_in.orders / s.orders) * 100)}%` : '–';
+  const ate = useCount<HTMLElement>(ateIn);
+  const back = useCount<HTMLElement>(s ? inr(s.refunds.amount) : '');
+  const card = useEaseHeight<HTMLDivElement>();
+  const rows = useFlip<HTMLDivElement>();
   return (
-    <section className="ios i-reports">
+    <section className={`ios i-reports ${waiting ? 'i-wait' : ''}`} aria-busy={waiting || undefined}>
       <Top title="Reports" />
       <div className="i-seg i-periods">
+        <Glide />
         {(['day', 'week', 'month', 'custom'] as const).map((k) => (
           <button
             key={k}
@@ -133,7 +148,7 @@ export function Reports(p: Ctx) {
           {/* the date is a calendar too: the phone's own date picker lies over it, unseen */}
           <label className="ondate">
             <span data-testid="period">{label}</span>
-            <small>Tap to pick a date</small>
+            <small>{waiting ? 'Loading…' : 'Tap to pick a date'}</small>
             <input
               type="date"
               value={anchor}
@@ -150,12 +165,12 @@ export function Reports(p: Ctx) {
         </div>
       )}
       {err && <p className="i-foot i-bad">{err}</p>}
-      {!s && !err && <p className="i-foot">Loading…</p>}
+      {(!s || (waiting && kind === 'custom')) && !err && <p className="i-foot">Loading…</p>}
       {s && line && (
         <div className="i-card i-hero i-board">
-          <div className="i-in">
+          <div className="i-in" ref={card}>
             <div className="i-lbl">Takings</div>
-            <div className="i-big" data-testid="report-takings">
+            <div className="i-big" data-testid="report-takings" ref={big}>
               {inr(s.takings)}
             </div>
             <p className="i-line" data-testid="report-line">
@@ -184,13 +199,13 @@ export function Reports(p: Ctx) {
           {y && (
             <div className="i-three">
               <div>
-                <b>{inr(s.avgBill)}</b>average bill
+                <b ref={avg}>{inr(s.avgBill)}</b>average bill
               </div>
               <div>
-                <b>{s.orders > 0 ? `${Math.round((s.types.dine_in.orders / s.orders) * 100)}%` : '–'}</b>ate in
+                <b ref={ate}>{ateIn}</b>ate in
               </div>
               <div>
-                <b>{inr(s.refunds.amount)}</b>
+                <b ref={back}>{inr(s.refunds.amount)}</b>
                 refunded{s.refunds.count > 0 && ` · ${s.refunds.count} ${s.refunds.count === 1 ? 'order' : 'orders'}`}
               </div>
             </div>
@@ -208,7 +223,7 @@ export function Reports(p: Ctx) {
             {s.dishes.length === 0 ? (
               <div className="none">No orders in this period.</div>
             ) : (
-              <div className={`dishes i-dishes ${tied(s.dishes) ? 'tied' : ''}`} data-testid="dishes">
+              <div className={`dishes i-dishes ${tied(s.dishes) ? 'tied' : ''}`} data-testid="dishes" ref={rows}>
                 {(allDishes ? s.dishes : s.dishes.slice(0, 5)).map((d) => (
                   <DishRow key={d.itemId} d={d} max={s.dishes[0].qty} />
                 ))}

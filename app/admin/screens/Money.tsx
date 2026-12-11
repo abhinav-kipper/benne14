@@ -13,6 +13,7 @@ import { MoneyCosts } from './MoneyCosts';
 import { MoneyCount } from './MoneyCount';
 import { CountAsk, countDay, Intro, StoreRow } from './MoneyStock';
 import { Chevron, dayLabel, inr, Top, type Ctx } from './shared';
+import { Glide, useCount } from '../motion';
 
 const short = (d: string) => dayLabel(d, { day: 'numeric', month: 'short' });
 
@@ -72,11 +73,13 @@ export function Money(p: Ctx) {
     ['last', back > 1 ? monthName : 'Last month', { back: back > 1 ? back : 1 }],
   ];
   const isOn = (t: Period) => ('week' in t ? back === -1 : back > 0 ? t.back > 0 : t.back === 0);
+  const keptRef = useCount<HTMLDivElement>(s ? (s.kept < 0 ? `−${inr(-s.kept)}` : inr(s.kept)) : '…');
   return (
     <section className="ios i-money">
       <Top title="Money" />
       <Intro />
       <div className="i-seg i-periods" role="tablist">
+        <Glide />
         {tabs.map(([k, label, t]) => (
           <button
             key={k}
@@ -129,7 +132,7 @@ export function Money(p: Ctx) {
               </span>
             )}
           </div>
-          <div className={`i-big ${s && s.kept < 0 ? 'loss' : ''}`} data-testid="money-kept">
+          <div className={`i-big ${s && s.kept < 0 ? 'loss' : ''}`} data-testid="money-kept" ref={keptRef}>
             {s ? (s.kept < 0 ? `−${inr(-s.kept)}` : inr(s.kept)) : '…'}
           </div>
           {s && (

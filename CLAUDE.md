@@ -15,6 +15,7 @@ app/menu  lib/menupage.ts            the menu on a customer's phone, from the ta
 lib/seen.ts  app/api/seen           how many phones open that menu each day (owner app → System → Table cards; migration 0028)
 lib/visit.ts  app/kiosk/visit.ts    the kiosk's diary of each visit, sent once when it ends; it must never affect ordering (docs/visits.md)
 lib/visitroad.ts  visitview.ts      that diary counted and drawn: owner app → System → Kiosk (app/admin/screens/KioskPage.tsx, the one dark page)
+app/admin/motion.tsx  figure.ts     the owner app's motion: figures that count, the sliding tab, rows that change place, sections that fold. It only moves the picture (React draws what is true), on the browser's own animation engine, no library
 lib/client/keep.ts                   what a shop screen must not forget (its identity, the kitchen's sound and staff PIN): storage plus a cookie copy
 app/kiosk/menu.ts  lib/client/why.ts  when the kiosk reads the owner's menu and the copy it starts from; why a screen's page loaded, for the technical report
 app/api/...                          route handlers: the only code that touches the database

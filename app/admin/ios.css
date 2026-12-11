@@ -2863,3 +2863,128 @@
 .adm .sheet.i-sheet .grab {
   touch-action: none;
 }
+
+/* MOTION (app/admin/motion.tsx does what needs code; the rest is here). Nothing in this block changes
+   where anything ends up: every rule only says how a value React has set is reached. All of it is
+   off on a phone set to reduce motion. */
+.adm .ios .i-seg {
+  position: relative;
+}
+.adm .ios .i-seg button {
+  position: relative;
+  z-index: 1;
+}
+/* the white tab that slides to the chosen button: there only while it slides, the button's own back at rest */
+.adm .ios .i-seg .i-glide {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  width: 0;
+  border-radius: 8px;
+  background: #f8f4ea;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  visibility: hidden;
+  pointer-events: none;
+}
+.adm .ios .i-seg .i-glide.ready {
+  visibility: visible;
+}
+.adm .ios .i-seg:has(.i-glide.ready) button.on {
+  background: none;
+  box-shadow: none;
+}
+/* the last period, still on screen while the next one loads: plainly not current, and not tappable */
+.adm .ios.i-wait > :is(.i-hero, .sec, .i-h, .dl) {
+  opacity: 0.45;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .adm .ios.i-reports > :is(.i-hero, .sec, .i-h, .dl) {
+    transition: opacity 160ms ease-out;
+  }
+  /* bars rise when a chart comes on screen, one after the other, and stretch when its numbers change */
+  .adm .ios :is(.days, .hours) .bars i,
+  .adm .ios .i-box .mn-b {
+    transform-origin: bottom;
+    animation: i-rise 520ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    transition:
+      height 450ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      background-color 250ms ease;
+  }
+  .adm .ios :is(.days, .hours) .bars i b,
+  .adm .ios .i-box .mn-b small {
+    animation: i-show 240ms ease-out 320ms backwards;
+  }
+  /* a month's bars carry a label only when tapped: that one shows at once */
+  .adm .ios .bars.many i b {
+    animation-delay: 0ms;
+  }
+  .adm .ios .bars > :nth-child(2) i,
+  .adm .ios .mn-b:nth-child(2) {
+    animation-delay: 35ms;
+  }
+  .adm .ios .bars > :nth-child(3) i,
+  .adm .ios .mn-b:nth-child(3) {
+    animation-delay: 70ms;
+  }
+  .adm .ios .bars > :nth-child(4) i,
+  .adm .ios .mn-b:nth-child(4) {
+    animation-delay: 105ms;
+  }
+  .adm .ios .bars > :nth-child(5) i,
+  .adm .ios .mn-b:nth-child(5) {
+    animation-delay: 140ms;
+  }
+  .adm .ios .bars > :nth-child(6) i,
+  .adm .ios .mn-b:nth-child(6) {
+    animation-delay: 175ms;
+  }
+  .adm .ios .bars > :nth-child(7) i,
+  .adm .ios .mn-b:nth-child(7) {
+    animation-delay: 210ms;
+  }
+  .adm .ios .bars > :nth-child(n + 8) i,
+  .adm .ios .mn-b:nth-child(n + 8) {
+    animation-delay: 245ms;
+  }
+  /* a dish's bar fills from the left, and follows when its share changes */
+  .adm .ios .i-dishes .dish .meter i {
+    transform-origin: left;
+    animation: i-fill 600ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    transition: width 450ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  /* how people paid: drawn in from the left, and the parts slide when the split changes */
+  .adm .ios .split .track {
+    animation: i-wipe 600ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .adm .ios .split .track i {
+    transition: flex-grow 450ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .adm .ios .fold-b small {
+    animation: i-show 220ms ease-out backwards;
+  }
+}
+@keyframes i-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes i-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes i-show {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes i-wipe {
+  from {
+    clip-path: inset(0 100% 0 0 round 99px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 99px);
+  }
+}

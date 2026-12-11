@@ -681,6 +681,35 @@ test('owner app Money: no internet says so, keeps what was typed, and saves when
   await expect(page.getByTestId('money-sheet')).toHaveCount(0);
 });
 
+test('owner app Reports: a refresh that fails leaves the report and says so; a new period that fails shows no old figures', async ({
+  page,
+}) => {
+  await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), PIN);
+  await page.setViewportSize({ width: 390, height: 844 });
+  let down = false;
+  await page.route('**/api/admin/report*', (r) => (down ? r.abort() : r.fallback()));
+  await page.goto('/admin');
+  await page.getByTestId('tab-reports').click();
+  const takings = page.getByTestId('report-takings');
+  await expect(takings).toContainText('₹');
+  await page.waitForTimeout(1100); // the figure counts up when it appears: past the longest a count can run
+  const shown = await takings.textContent();
+  // the phone comes back before its Wi-Fi has: the page asks again and is refused
+  down = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.locator('.i-reports .i-bad')).toBeVisible();
+  await expect(takings).toHaveText(shown!); // the report it had is still there, and the page has not crashed
+  await expect(page.getByText('One moment')).toHaveCount(0);
+  // another period, still no internet: the error alone, never the last period's figures under the new date
+  await page.getByTestId('range-day').click();
+  await expect(page.locator('.i-reports .i-bad')).toBeVisible();
+  await expect(takings).toHaveCount(0);
+  down = false;
+  await page.getByTestId('range-week').click();
+  await expect(takings).toContainText('₹');
+  await expect(page.locator('.i-reports .i-bad')).toHaveCount(0);
+});
+
 test('owner app Money: a bill whose save fails keeps its rows, and the retry saves it once', async ({
   page,
   request,
