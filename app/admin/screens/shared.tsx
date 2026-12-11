@@ -8,7 +8,7 @@ import type { OrderStatus } from '@/lib/orders';
 import { billsNotListed, shortInr, type Headline, type Summary } from '@/lib/reports';
 
 export type Tab =
-  'today' | 'orders' | 'menu' | 'offers' | 'money' | 'reports' | 'history' | 'system' | 'tech' | 'closing';
+  'today' | 'orders' | 'menu' | 'offers' | 'money' | 'reports' | 'history' | 'system' | 'tech' | 'closing' | 'kiosk';
 export const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
 export const inr2 = (n: number) =>
   '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

@@ -17,6 +17,7 @@ export const NOT_THE_SCREENS = [
   'lib/menupage.ts',
   'lib/seen.ts',
   'lib/visitroad.ts', // a day of kiosk visits, counted: only the owner app's route reads it
+  'lib/visitview.ts', // …and what the owner app's Kiosk page draws from it
   'lib/notscreens.ts',
   'lib/opnames.ts', // names for the technical page's rows: only the owner app reads them
   'docs/',

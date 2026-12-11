@@ -4,6 +4,8 @@ import type { CodeStats } from '../codestats';
 import type { Customer, DiscountCode, KioskSettings } from '../discounts';
 import { type Alert, type Device, type ErrorEntry, type Problem } from '../system';
 import type { TechReport } from '../tech';
+import type { Visit } from '../visit';
+import type { Road } from '../visitroad';
 import type { CustomItem, Overrides } from '../menu';
 import type { Usual } from '../money-add';
 import type { MoneySummary, MonthlyCost, PaidWith, SpendItem, SpendKind, Tile, Trip, Unit } from '../money';
@@ -20,6 +22,13 @@ export interface Report {
   current: Summary;
   previous: { from: string; to: string; summary: Summary };
   weekAgo?: WeekAgo; // only for a single day
+}
+export interface VisitsDay {
+  day: string;
+  days: number;
+  road: Road;
+  visits: Visit[];
+  paid: string[];
 }
 export interface SystemReport {
   now: string;
@@ -133,6 +142,8 @@ export const admin = {
     pin: string,
     b: { shop: string } | { notShop: string } | { forget: string } | { forgetOthers: true },
   ) => call<{ ok: boolean }>('/api/admin/system', { method: 'POST', body: JSON.stringify(b), headers: pinHeader(pin) }),
+  // System → Kiosk: a day (or the last seven) of kiosk visits and their numbers (lib/visitroad.ts)
+  visits: (pin: string, days: 1 | 7) => call<VisitsDay>(`/api/admin/visits?days=${days}`, { headers: pinHeader(pin) }),
   tech: (pin: string) => call<TechReport>('/api/admin/tech', { headers: pinHeader(pin) }),
   // The test run (Technical detail): is one on, and start or stop it. Starting takes the staff PIN too.
   testRun: (pin: string) => call<TestRun>('/api/admin/testrun', { headers: pinHeader(pin) }),

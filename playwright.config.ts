@@ -41,7 +41,7 @@ export default defineConfig({
       use: { baseURL: 'http://localhost:3102' },
     },
     // Owner dashboard: changes prices and sold-out state, so it gets a server of its own.
-    { name: 'admin', testMatch: /\/(admin|money)\.spec\.ts$/, use: { baseURL: 'http://localhost:3103' } },
+    { name: 'admin', testMatch: /\/(admin|money|kiosk-page)\.spec\.ts$/, use: { baseURL: 'http://localhost:3103' } },
     // The closing checklist: a server of its own, so its "every order handed over" line sees no other
     // suite's orders and its costs line adds no purchase to the Money tests' sums.
     { name: 'closing', testMatch: 'closing.spec.ts', use: { baseURL: 'http://localhost:3111' } },

@@ -66,8 +66,15 @@ export function System({
   reload,
   back,
   openTech,
+  openKiosk,
   ...ctx
-}: Ctx & { sys: SystemReport | null; reload: () => Promise<unknown>; back: () => void; openTech: () => void }) {
+}: Ctx & {
+  sys: SystemReport | null;
+  reload: () => Promise<unknown>;
+  back: () => void;
+  openTech: () => void;
+  openKiosk: () => void;
+}) {
   const [open, setOpen] = useState<number | null>(null);
   const now = sys ? Date.parse(sys.now) : 0;
   return (
@@ -96,6 +103,13 @@ export function System({
           <Screens {...ctx} sys={sys} now={now} reload={reload} />
 
           <TableCards card={sys.card} now={now} />
+
+          <button className="techlink" onClick={openKiosk} data-testid="open-kiosk">
+            Kiosk: how customers use it
+            <span className="i-chev">
+              <Chevron />
+            </span>
+          </button>
 
           <Notify {...ctx} phones={sys.phones} />
 
