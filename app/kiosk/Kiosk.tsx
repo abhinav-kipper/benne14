@@ -71,7 +71,7 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
   const menuScroll = useRef<{ top: number; cat: string | null }>({ top: 0, cat: null });
 
   // The owner's menu, when it is read and whether it is here yet: ./menu.ts.
-  const { catalog, known, ready, loadMenu } = useKioskMenu(screen);
+  const { catalog, known, noMenu, loadMenu } = useKioskMenu(screen);
   const lines = useMemo(() => stillOffered(cartLines, catalog), [cartLines, catalog]);
   // What the cart asks for and the best sellers are read each time the kiosk shows the start screen,
   // i.e. for every new customer.
@@ -123,7 +123,8 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
   // Nor while an order is on its way to the server: a slow moment would otherwise flash "order at
   // the counter" between the customer's tap and their QR. That order answers for itself.
   const [placing, setPlacing] = useState(false);
-  const closed = !up && !placing && screen !== 'upi' && screen !== 'counter' && screen !== 'done';
+  // …and a tablet that has never had the owner's menu and cannot get it has nothing to sell from.
+  const closed = (!up || noMenu) && !placing && screen !== 'upi' && screen !== 'counter' && screen !== 'done';
 
   const testPay = useTestPin(); // a test run's pay step (TestRun.tsx)
   const closeTestPin = testPay.close;
@@ -254,7 +255,7 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
             <p>This screen will be back in a moment.</p>
           </div>
         )}
-        {screen === 'home' && <Home known={known} ready={ready} onStart={() => setScreen('menu')} />}
+        {screen === 'home' && <Home ready={known} onStart={() => setScreen('menu')} />}
         {screen === 'menu' && (
           <MenuScreen
             testMode={testMode}

@@ -10,6 +10,8 @@ const CatalogContext = createContext<Catalog>(BASE_CATALOG);
 export const CatalogProvider = CatalogContext.Provider;
 export const useCatalog = () => useContext(CatalogContext);
 
+export const KEPT_MENU = 'benne14.menu'; // where the kiosk keeps its copy (app/kiosk/menu.ts)
+
 // The owner's changes as a screen last had them, read back from what it kept (`raw`). Null when
 // there is no copy or it cannot be used: a copy is a convenience, and a bad one is simply not there.
 export function savedMenu(raw: string | null, all = false): Catalog | null {

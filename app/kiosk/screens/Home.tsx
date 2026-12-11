@@ -18,9 +18,10 @@ const MOSAIC = [
   'plain-dosa',
 ];
 
-// `known`: the menu in hand is the owner's, so its photos are the ones to show. Until then the wall
-// stays empty: the photos in code are not the shop's current ones. `ready`: an order can begin.
-export function Home({ known, ready, onStart }: { known: boolean; ready: boolean; onStart: () => void }) {
+// `ready`: the menu in hand is the owner's, so its photos are the ones to show and an order can
+// begin. Until then the wall stays empty (the photos in code are not the shop's current ones) and
+// the button waits.
+export function Home({ ready, onStart }: { ready: boolean; onStart: () => void }) {
   // Nine photos of what is on the menu now. The arrangement the owner approved comes first; a dish
   // taken off the menu gives its place to another dish with a photo (the owner's own included).
   const catalog = useCatalog();
@@ -35,7 +36,7 @@ export function Home({ known, ready, onStart }: { known: boolean; ready: boolean
         ? onMenu.get(spare.shift() ?? pool[n % pool.length])!
         : `/food/${id}.jpg`,
   );
-  const cols = known ? [shots.slice(0, 3), shots.slice(3, 6), shots.slice(6, 9)] : [[], [], []];
+  const cols = ready ? [shots.slice(0, 3), shots.slice(3, 6), shots.slice(6, 9)] : [[], [], []];
   return (
     <div className="screen k-home" onClick={ready ? onStart : undefined}>
       <div className="top">

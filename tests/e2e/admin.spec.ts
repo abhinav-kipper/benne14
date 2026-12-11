@@ -286,10 +286,18 @@ test('a request that never comes back does not leave the owner app on "Loading" 
 
 test('the kiosk keeps working with the last menu if the menu can’t load', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 1280 });
-  await page.route('**/api/menu', (r) => r.abort('internetdisconnected'));
+  // the menu as the owner has it, with a price no other test sets; the kiosk reads it once
+  const menu = await (await page.request.get('/api/menu')).json();
+  const owners = { ...menu, items: { ...menu.items, 'plain-dosa': { ...menu.items['plain-dosa'], price: 177 } } };
+  await page.route('**/api/menu', (r) => r.fulfill({ json: owners }));
   await page.goto('/kiosk');
+  await expect(page.getByTestId('start')).toBeEnabled();
+  // …then the menu stops loading and the page loads again: the kiosk sells from the copy it kept
+  await page.unroute('**/api/menu');
+  await page.route('**/api/menu', (r) => r.abort('internetdisconnected'));
+  await page.reload();
   await page.getByTestId('start').click();
-  await expect(page.getByTestId('item-masala-dosa')).toContainText('₹209');
+  await expect(page.getByTestId('item-plain-dosa')).toContainText('₹177');
 });
 
 // ---------- Offers: discount codes, phone numbers, the kiosk switches ----------

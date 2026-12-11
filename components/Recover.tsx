@@ -4,6 +4,7 @@
 // (three times in a minute) it stops reloading and asks for staff, so it can't loop forever.
 import { useEffect, useState } from 'react';
 import { reloadFor, reportError } from '@/lib/client';
+import { KEPT_MENU } from './Catalog';
 
 const KEY = 'benne14.crashes';
 const TRIES = 3;
@@ -26,6 +27,13 @@ export function Recover({ error }: { error: unknown }) {
               ? 'bill'
               : 'kiosk';
     reportError(source, error, 'screen crashed');
+    // The kiosk starts from a copy of the menu it kept (Catalog.tsx). If that copy is what crashed
+    // the screen, starting from it again would crash it again: drop it, and the server's is read afresh.
+    try {
+      localStorage.removeItem(KEPT_MENU);
+    } catch {
+      // no storage: there was no copy
+    }
     let recent: number[] = [];
     try {
       recent = (JSON.parse(sessionStorage.getItem(KEY) ?? '[]') as number[]).filter((t) => Date.now() - t < WINDOW_MS);

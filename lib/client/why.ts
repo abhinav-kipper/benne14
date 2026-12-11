@@ -37,7 +37,7 @@ export function saidWhy(raw: string | null, nav: string | undefined, discarded: 
     if (
       left &&
       typeof left.why === 'string' &&
-      left.why in WORDS &&
+      Object.hasOwn(WORDS, left.why) &&
       typeof left.at === 'number' &&
       now - left.at >= 0 &&
       now - left.at < FRESH_MS

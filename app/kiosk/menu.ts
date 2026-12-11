@@ -7,19 +7,21 @@
 // owner's changes on the tablet and starts from it (components/Catalog.tsx), and a tablet with no
 // copy holds its start screen back until the server has answered.
 import { useEffect, useState } from 'react';
-import { useMenu } from '@/components/Catalog';
+import { KEPT_MENU, useMenu } from '@/components/Catalog';
 import type { Screen } from './screens/shared';
 
-const KEPT = 'benne14.menu';
-const RETRY_MS = 5000; // a menu that did not load is asked for again this often, on the start screen
-const REFRESH_MS = 30_000; // …and a menu that did, this often, while a customer is choosing
-// A tablet with no copy whose menu will not load is not kept shut for it: after this long it takes
-// orders from the menu in code, as every kiosk did before there was a copy. The server prices each
-// order from the owner's menu either way, and refuses one the owner no longer offers.
-export const START_ANYWAY_MS = 8000;
+// A menu that did not load is asked for again on the start screen: soon at first, then less often,
+// so a kiosk standing through a long outage adds little to what the shop's one address is asking.
+const RETRY_MS = [5000, 10_000, 15_000];
+const REFRESH_MS = 30_000; // a menu that did load is read again this often while a customer is choosing
+// A tablet with no copy whose menu has not come after this long sends customers to the counter
+// (the same screen as when the Wi-Fi is down) and comes back by itself when the menu arrives. It
+// does not sell from the menu in code: that one lacks the owner's dishes and has older prices, so a
+// customer would choose from the wrong menu and be refused at the pay step (owner's call, 2026-12-11).
+export const NO_MENU_MS = 8000;
 
 export function useKioskMenu(screen: Screen) {
-  const { catalog, known, reload } = useMenu(false, KEPT);
+  const { catalog, known, reload } = useMenu(false, KEPT_MENU);
   // The owner's changes (prices, names, sold out) are picked up each time the kiosk shows the start
   // screen, i.e. for every new customer. If it can't load, the kiosk keeps the last menu it had and
   // asks again while it stands there, so one lost request does not cost it the menu until the next
@@ -27,10 +29,11 @@ export function useKioskMenu(screen: Screen) {
   useEffect(() => {
     if (screen !== 'home') return;
     let over = false;
+    let fails = 0;
     let t: ReturnType<typeof setTimeout> | undefined;
     const ask = () =>
       void reload().then((ok) => {
-        if (!ok && !over) t = setTimeout(ask, RETRY_MS);
+        if (!ok && !over) t = setTimeout(ask, RETRY_MS[Math.min(fails++, RETRY_MS.length - 1)]);
       });
     ask();
     return () => {
@@ -49,9 +52,10 @@ export function useKioskMenu(screen: Screen) {
   const [waited, setWaited] = useState(false);
   useEffect(() => {
     if (known) return;
-    const t = setTimeout(() => setWaited(true), START_ANYWAY_MS);
+    const t = setTimeout(() => setWaited(true), NO_MENU_MS);
     return () => clearTimeout(t);
   }, [known]);
-  // `known`: the menu showing is the owner's. `ready`: the kiosk may take an order.
-  return { catalog, known, ready: known || waited, loadMenu: reload };
+  // `known`: the menu in hand is the owner's, and an order can begin. It never goes back to false, so
+  // `noMenu` can only be true on the start screen, before any order.
+  return { catalog, known, noMenu: !known && waited, loadMenu: reload };
 }

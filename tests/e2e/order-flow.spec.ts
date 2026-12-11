@@ -942,10 +942,10 @@ test('a kiosk that has just loaded shows the owner’s menu and photos, never th
   await page.reload();
   await expect(start).toBeEnabled();
   await expect(page.locator('.k-home .mosaic img')).toHaveCount(9);
+  expect(fromCode).toEqual([]); // the start screen never asked for a photo that lives in code
   await start.click();
   await expect(page.getByTestId('item-masala-dosa')).toContainText('₹777');
   let_go();
-  expect(fromCode).toEqual([]);
 });
 
 test('dish photos are shown whole: the dish sheet, the house special and the coffee suggestion', async ({ page }) => {
@@ -986,7 +986,7 @@ test('dish photos are shown whole: the dish sheet, the house special and the cof
 test('start screen: the shop’s logo, the host saying hello, and the photo wall still moving', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 1280 });
   await page.goto('/kiosk');
-  await expect(page.getByTestId('start')).toBeVisible();
+  await expect(page.getByTestId('start')).toBeEnabled(); // the menu is in: the screen is as customers see it
   // the logo is the supplied picture, loaded, not text set in a font
   const logo = page.locator('.k-home .logo img');
   await expect(logo).toBeVisible();

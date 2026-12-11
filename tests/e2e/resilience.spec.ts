@@ -33,9 +33,35 @@ test('kiosk: a menu that did not load is asked for again while the kiosk stands 
   await page.goto('/kiosk');
   await expect(page.getByTestId('start')).toBeDisabled();
   // nobody touches it: the second ask, a few seconds on, brings the menu and the wall of photos
-  await expect(page.locator('.k-home .mosaic img')).toHaveCount(9, { timeout: 7500 });
+  await expect(page.locator('.k-home .mosaic img')).toHaveCount(9, { timeout: 10_000 });
   await expect(page.getByTestId('start')).toBeEnabled();
   expect(asked).toBeGreaterThan(1);
+});
+
+test('kiosk: a tablet that has never had the menu and cannot get it sends customers to the counter, then comes back', async ({
+  page,
+}) => {
+  let down = true;
+  const fromCode: string[] = [];
+  page.on('request', (r) => {
+    if (/\/food\/[\w-]+\.jpg/.test(r.url())) fromCode.push(r.url());
+  });
+  await page.route('**/api/menu', (r) => (down ? r.abort('internetdisconnected') : r.fallback()));
+  await page.setViewportSize({ width: 800, height: 1280 });
+  await page.goto('/kiosk');
+  // first it waits: no photos from the code, no order
+  await expect(page.getByTestId('start')).toBeDisabled();
+  await expect(page.getByTestId('counter-please')).toHaveCount(0);
+  // …and when the menu has not come, it says where to order; the menu in code is never sold from
+  await expect(page.getByTestId('counter-please')).toBeVisible({ timeout: 12_000 });
+  await expect(page.getByTestId('start')).toBeDisabled();
+  expect(fromCode).toEqual([]);
+  // the menu loads again: the kiosk is back by itself, nobody touched it
+  down = false;
+  await expect(page.getByTestId('counter-please')).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByTestId('start')).toBeEnabled();
+  await page.getByTestId('start').click();
+  await expect(page.getByTestId('item-masala-dosa')).toBeVisible();
 });
 
 test('TV board shows when it is offline and recovers by itself', async ({ page }) => {
