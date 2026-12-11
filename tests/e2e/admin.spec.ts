@@ -2371,3 +2371,88 @@ test('the stamp card is held back: no switch in the owner app, the API refuses i
   await expect(page.getByTestId('set-stamps')).toHaveCount(0);
   await expect(page.getByText('Stamp card')).toHaveCount(0);
 });
+
+// Motion on the owner app (app/admin/motion.tsx): it may move the picture, never change what it says.
+const weekAndDay = async (r: APIRequestContext) => {
+  const day = (n: number) => new Date(Date.now() + 5.5 * 3600_000 + n * 86_400_000).toISOString().slice(0, 10);
+  const get = async (from: string, to: string) =>
+    (await (await r.get(`/api/admin/report?from=${from}&to=${to}`, { headers: H })).json()).current as {
+      takings: number;
+      avgBill: number;
+      dishes: { name: string; qty: number }[];
+    };
+  return { week: await get(day(-6), day(0)), day: await get(day(0), day(0)) };
+};
+const sameLeft = async (page: Page, a: string, b: string) =>
+  expect
+    .poll(async () => {
+      const [x, y] = await Promise.all([page.locator(a).boundingBox(), page.locator(b).boundingBox()]);
+      return x && y ? Math.abs(x.x - y.x) : 99;
+    })
+    .toBeLessThan(3);
+
+test('reports with motion: every figure ends on the server’s number, however fast the owner taps', async ({
+  page,
+  request,
+}) => {
+  await paidOrder(request, 'dine_in', 'masala-tea');
+  const { week, day } = await weekAndDay(request);
+  await owner(page);
+  await page.getByTestId('tab-reports').click();
+  const takings = page.getByTestId('report-takings');
+  await expect(takings).toHaveText(rupees(week.takings));
+  await expect(page.locator('.i-three b').first()).toHaveText(rupees(week.avgBill));
+  await expect(page.locator('[data-testid=dishes] .dish .r b').first()).toHaveText(String(week.dishes[0].qty));
+  await sameLeft(page, '.i-periods .i-glide', '[data-testid=range-week]'); // the white tab sits on Week
+
+  // seven taps with no pause between: the page ends on the last period asked for, nothing left greyed
+  for (let i = 0; i < 7; i++) await page.getByTestId(i % 2 ? 'range-week' : 'range-day').click();
+  await expect(takings).toHaveText(rupees(day.takings));
+  await expect(page.getByTestId('days')).toHaveCount(0);
+  await expect(page.locator('section.i-reports')).not.toHaveClass(/i-wait/);
+  await sameLeft(page, '.i-periods .i-glide', '[data-testid=range-day]');
+  await expect(page.locator('.i-in').first()).not.toHaveAttribute('style', /height/); // the card is its own size again
+
+  await page.getByTestId('range-week').click();
+  await expect(takings).toHaveText(rupees(week.takings));
+  await expect(page.getByTestId('days')).toBeVisible();
+
+  // a section closed and opened again before it had finished closing is open, whole, and its own height
+  const pay = page.getByTestId('fold-pay');
+  await pay.click();
+  await pay.click();
+  await expect(pay).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('split')).toBeVisible();
+  await expect(page.locator('#fold-pay')).not.toHaveAttribute('style', /height|opacity/);
+  await pay.click();
+  await expect(page.getByTestId('split')).toHaveCount(0);
+  await expect(page.locator('#fold-pay')).toBeHidden();
+
+  // the other pages with a row of choices: the tab follows the choice there too
+  await page.getByTestId('tab-money').click();
+  await page.getByTestId('money-week').click();
+  await sameLeft(page, '.i-periods .i-glide', '[data-testid=money-week]');
+  await expect(page.getByTestId('money-kept')).toContainText('₹');
+});
+
+test('a phone set to reduce motion gets the owner app with nothing moving and nothing kept waiting', async ({
+  page,
+  request,
+}) => {
+  const { week, day } = await weekAndDay(request);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await owner(page);
+  await page.getByTestId('tab-reports').click();
+  await expect(page.getByTestId('report-takings')).toHaveText(rupees(week.takings));
+  // a section is gone the moment it is closed, as it always was
+  await page.getByTestId('fold-pay').click();
+  expect(await page.getByTestId('split').count()).toBe(0);
+  // and the last period is not held on screen while the next one loads
+  await page.route('**/api/admin/report**', async (r) => {
+    await new Promise((f) => setTimeout(f, 600));
+    await r.continue();
+  });
+  await page.getByTestId('range-day').click();
+  expect(await page.getByTestId('report-takings').count()).toBe(0);
+  await expect(page.getByTestId('report-takings')).toHaveText(rupees(day.takings));
+});

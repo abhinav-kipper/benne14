@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "2.118.0",
+    "motion": "15.0.2",
     "next": "15.5.28",
     "qrcode": "1.5.4",
     "react": "19.1.1",

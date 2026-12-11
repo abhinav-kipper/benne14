@@ -5,6 +5,7 @@ import { admin, ApiError, usePoll, type Report } from '@/lib/client';
 import { useCatalog } from '@/components/Catalog';
 import { itemById, photoFor, placeholderOf } from '@/lib/menu';
 import type { OrderStatus } from '@/lib/orders';
+import { useCount } from '../motion';
 import { billsNotListed, shortInr, type Headline, type Summary } from '@/lib/reports';
 
 export type Tab =
@@ -164,6 +165,7 @@ export const tied = (dishes: Summary['dishes']) => dishes.length > 1 && dishes[0
 
 export function DishRow({ d, max }: { d: Summary['dishes'][number]; max: number }) {
   const dish = itemById(d.itemId, useCatalog());
+  const qty = useCount<HTMLElement>(String(d.qty));
   const src = photoFor(dish) ?? photoFor({ id: d.itemId });
   return (
     <div className="dish">
@@ -180,7 +182,7 @@ export function DishRow({ d, max }: { d: Summary['dishes'][number]; max: number 
         </div>
       </div>
       <div className="r">
-        <b>{d.qty}</b>
+        <b ref={qty}>{String(d.qty)}</b>
         <small>sold</small>
       </div>
     </div>
@@ -247,9 +249,9 @@ export function Days({ s }: { s: Summary }) {
   return (
     <div data-testid="days">
       <div className={week ? 'bars' : 'bars many'}>
-        {s.days.map((d) => (
+        {s.days.map((d, i) => (
           <button
-            key={d.day}
+            key={i /* by place, not date: stepping a week keeps each bar and moves its height */}
             onClick={() => setPicked(picked === d.day ? null : d.day)}
             aria-pressed={picked === d.day}
             aria-label={`${dayLabel(d.day)}, ${inr(d.takings)}`}

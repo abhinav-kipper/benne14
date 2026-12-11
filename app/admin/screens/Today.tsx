@@ -21,6 +21,7 @@ import {
   type Ctx,
   type Tab,
 } from './shared';
+import { useCount, useFlip } from '../motion';
 
 export function Today(
   p: Ctx & { live: Order[]; refreshLive: () => void; go: (t: Tab) => void; sys: SystemReport | null },
@@ -62,6 +63,12 @@ export function Today(
   );
   const diff = s && y ? s.takings - y.takings : 0;
   const week = s && r?.weekAgo ? weekAgoLine(s.takings, r.weekAgo) : null;
+  // the figures count up when the page opens and across when an order lands
+  const big = useCount<HTMLDivElement>(s ? inr(s.takings) : '…');
+  const orders = useCount<HTMLElement>(String(s?.orders ?? '–'));
+  const avg = useCount<HTMLElement>(s ? inr(s.avgBill) : '–');
+  const refunds = useCount<HTMLElement>(s ? inr(s.refunds.amount) : '–');
+  const rows = useFlip<HTMLDivElement>();
   return (
     <section className="ios today">
       <Top title="Today">
@@ -78,7 +85,7 @@ export function Today(
               Live
             </span>
           </div>
-          <div className="i-big" data-testid="today-takings">
+          <div className="i-big" data-testid="today-takings" ref={big}>
             {s ? inr(s.takings) : '…'}
           </div>
           {s && y && (
@@ -98,13 +105,16 @@ export function Today(
         </div>
         <div className="i-three">
           <div>
-            <b data-testid="today-orders">{s?.orders ?? '–'}</b>orders
+            <b data-testid="today-orders" ref={orders}>
+              {String(s?.orders ?? '–')}
+            </b>
+            orders
           </div>
           <div>
-            <b>{s ? inr(s.avgBill) : '–'}</b>average bill
+            <b ref={avg}>{s ? inr(s.avgBill) : '–'}</b>average bill
           </div>
           <div>
-            <b>{s ? inr(s.refunds.amount) : '–'}</b>refunds
+            <b ref={refunds}>{s ? inr(s.refunds.amount) : '–'}</b>refunds
           </div>
         </div>
       </div>
@@ -193,7 +203,11 @@ export function Today(
         Selling today
         <button onClick={() => p.go('reports')}>All dishes</button>
       </h2>
-      <div className={`i-card i-list i-dishes ${s && tied(s.dishes) ? 'tied' : ''}`} data-testid="today-dishes">
+      <div
+        className={`i-card i-list i-dishes ${s && tied(s.dishes) ? 'tied' : ''}`}
+        data-testid="today-dishes"
+        ref={rows}
+      >
         {s && s.dishes.length === 0 && <div className="i-row i-none">No orders yet today.</div>}
         {s?.dishes.slice(0, 5).map((d) => (
           <DishRow key={d.itemId} d={d} max={s.dishes[0].qty} />
