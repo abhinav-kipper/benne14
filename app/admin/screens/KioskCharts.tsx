@@ -50,7 +50,7 @@ export function Funnel({ stops }: { stops: Stop[] }) {
   const bh = 30;
   const gap = 16;
   const top = Math.max(1, stops[0][1]);
-  const w = (n: number) => Math.max(bh, (bw * n) / top);
+  const w = (n: number) => (n > 0 ? Math.max(bh, (bw * n) / top) : 4); // nobody got here: a sliver, not a bar
   return (
     <svg
       className="k-funnel"
@@ -263,7 +263,7 @@ export function Strip({
   // in the list a line's length is the visit's (up to four minutes fills the row); in the sheet it fills it
   const fill = wide ? 100 : Math.min(100, Math.max(12, (100 * total) / 240));
   return (
-    <span className={`k-strip ${wide ? 'wide' : ''}`}>
+    <span className="k-strip">
       <span style={{ width: `${fill}%` }}>
         {parts.map((p, i) => (
           <i

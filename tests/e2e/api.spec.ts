@@ -563,6 +563,29 @@ test('menu opens: one short word is taken, anything else is refused, and a flood
 
 // The kiosk's visit diaries (lib/visit.ts). Only the shop's kiosk may send one; what is not a visit
 // is dropped; and nothing sent here can reach an order.
+test("the owner app's kiosk visits: owner only, and a made-up day or number of days is today, never an error", async ({
+  request,
+}) => {
+  const H = { 'x-staff-pin': '2468' }; // no owner PIN on this server: the staff PIN is the owner's
+  const noPin = await request.get('/api/admin/visits?days=7', { headers: { 'x-forwarded-for': '203.0.113.78' } });
+  expect(noPin.status()).toBe(401);
+  for (const q of [
+    'days=abc',
+    'days=-7',
+    'days=7000',
+    'day=rubbish',
+    "day=2026-12-10'%3B--&days=7",
+    'day=9999-99-99',
+  ]) {
+    const r = await request.get(`/api/admin/visits?${q}`, { headers: H });
+    expect(r.status(), q).toBe(200);
+    const d = await r.json();
+    expect([1, 7], q).toContain(d.days);
+    expect(d.day, q).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(Array.isArray(d.visits) && Array.isArray(d.paid), q).toBe(true);
+  }
+});
+
 test('visit diaries: kiosk key needed, junk dropped without an error, and never a name kept', async ({
   request,
   playwright,

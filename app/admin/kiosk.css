@@ -8,7 +8,7 @@ body:has(.adm > .kio) {
   background: #0f0d0a;
 }
 .adm > .kio,
-.adm .sheet.k-sheet {
+.adm .sheet.kio-sheet {
   --k-ink: #f3eee2;
   --k-ink2: #a69f8e;
   --k-ink3: #8c8676;
@@ -24,8 +24,9 @@ body:has(.adm > .kio) {
 }
 .adm > .kio {
   min-height: 100vh;
+  background-color: #0f0d0a; /* said here too: a browser without :has() must not draw this page on cream */
   padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px 24px;
-  background:
+  background-image:
     radial-gradient(120% 420px at 80% -60px, rgba(245, 197, 66, 0.16), transparent 60%),
     radial-gradient(90% 340px at -10% 260px, rgba(51, 140, 237, 0.1), transparent 60%);
 }
@@ -33,25 +34,25 @@ body:has(.adm > .kio) {
   --c: var(--k-menu);
 }
 .kio .order,
-.k-sheet .order {
+.kio-sheet .order {
   --c: var(--k-order);
 }
 .kio .pay,
-.k-sheet .pay {
+.kio-sheet .pay {
   --c: var(--k-pay);
 }
 .kio .qr,
-.k-sheet .qr {
+.kio-sheet .qr {
   --c: var(--k-qr);
 }
-.k-sheet .menu {
+.kio-sheet .menu {
   --c: var(--k-menu);
 }
 .kio .start {
   --c: #8c8676;
 }
 .kio .paid,
-.k-sheet .paid {
+.kio-sheet .paid {
   --c: var(--k-paid);
 }
 .kio header {
@@ -323,7 +324,10 @@ body:has(.adm > .kio) {
   line-height: 1.4;
   color: var(--k-ink2);
 }
-.kio .k-cap.pad {
+.kio .k-sleg + .k-cap {
+  margin-top: 12px;
+}
+.kio .k-cap.end {
   margin: 12px 4px 0;
 }
 .kio .k-split {
@@ -474,35 +478,35 @@ body:has(.adm > .kio) {
 .kio .k-vb > span.left {
   color: var(--k-left);
 }
-.k-strip {
+.adm .k-strip {
   display: flex;
   align-items: center;
   height: 10px;
 }
-.k-strip > span {
+.adm .k-strip > span {
   display: flex;
   gap: 2px;
   height: 10px;
   max-width: calc(100% - 16px);
 }
-.k-strip i {
+.adm .k-strip i {
   min-width: 4px;
   height: 10px;
   border-radius: 3px;
   background: var(--c);
 }
-.k-strip b {
+.adm .k-strip b {
   flex: none;
   width: 10px;
   height: 10px;
   margin-left: 4px;
   border-radius: 50%;
 }
-.k-strip b.paid {
+.adm .k-strip b.paid {
   background: var(--k-paid);
   box-shadow: 0 0 8px var(--k-paid);
 }
-.k-strip b.left {
+.adm .k-strip b.left {
   border: 2px solid var(--k-left);
 }
 .kio .k-more {
@@ -519,7 +523,7 @@ body:has(.adm > .kio) {
 .adm .scrim.k-scrim {
   background: rgba(0, 0, 0, 0.55);
 }
-.adm .sheet.k-sheet {
+.adm .sheet.kio-sheet {
   max-height: 88%;
   padding: 10px 20px 110px;
   border-top: 1px solid rgba(255, 255, 255, 0.16);
@@ -530,51 +534,51 @@ body:has(.adm > .kio) {
   box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.5);
   animation: i-sheet-up 380ms cubic-bezier(0.32, 0.72, 0, 1);
 }
-.adm .sheet.k-sheet .grab {
+.adm .sheet.kio-sheet .grab {
   width: 38px;
   height: 5px;
   margin: 0 auto 14px;
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.3);
 }
-.k-sheet .k-sh {
+.kio-sheet .k-sh {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: 14px;
 }
-.k-sheet .k-sh h3 {
+.kio-sheet .k-sh h3 {
   font-family: 'Big Shoulders', sans-serif;
   font-size: 30px;
   font-weight: 800;
   line-height: 1.1;
 }
-.k-sheet .k-sh p {
+.kio-sheet .k-sh p {
   font-size: 13px;
   color: var(--k-ink2);
 }
-.k-sheet .k-tag {
+.kio-sheet .k-tag {
   padding: 6px 12px;
   border-radius: 10px;
   font-size: 13px;
   font-weight: 700;
 }
-.k-sheet .k-tag.paid {
+.kio-sheet .k-tag.paid {
   background: var(--k-paid);
   color: #1a1608;
 }
-.k-sheet .k-tag.left {
+.kio-sheet .k-tag.left {
   border: 1.5px solid var(--k-left);
   color: var(--k-left);
 }
-.k-sheet .k-tl {
+.kio-sheet .k-tl {
   --c: var(--k-ink3);
   position: relative;
   margin-top: 18px;
   padding: 0;
   list-style: none;
 }
-.k-sheet .k-tl::before {
+.kio-sheet .k-tl::before {
   content: '';
   position: absolute;
   left: 76px;
@@ -583,23 +587,23 @@ body:has(.adm > .kio) {
   width: 2px;
   background: rgba(255, 255, 255, 0.1);
 }
-.k-sheet .k-tl li {
+.kio-sheet .k-tl li {
   display: flex;
   align-items: flex-start;
   gap: 14px;
   padding: 9px 0;
 }
-.k-sheet .k-tl li.bad {
+.kio-sheet .k-tl li.bad {
   --c: var(--k-left);
 }
-.k-sheet .k-tl time {
+.kio-sheet .k-tl time {
   flex: none;
   width: 58px;
   padding-top: 2px;
   font-size: 11.5px;
   color: var(--k-ink3);
 }
-.k-sheet .k-tl i {
+.kio-sheet .k-tl i {
   position: relative;
   z-index: 1;
   flex: none;
@@ -610,30 +614,30 @@ body:has(.adm > .kio) {
   background: var(--c);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 22%, #221e18);
 }
-.k-sheet .k-tl b {
+.kio-sheet .k-tl b {
   display: block;
   font-size: 14.5px;
   font-weight: 600;
 }
-.k-sheet .k-tl small {
+.kio-sheet .k-tl small {
   font-size: 12px;
   color: var(--k-ink2);
 }
-.k-sheet .k-tl li.bad b {
+.kio-sheet .k-tl li.bad b {
   color: var(--k-left);
 }
-.k-sheet .k-tl li.paid b {
+.kio-sheet .k-tl li.paid b {
   color: var(--k-paid);
 }
 @media (prefers-reduced-transparency: reduce) {
-  .adm .sheet.k-sheet {
+  .adm .sheet.kio-sheet {
     background: #221e18;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .adm .sheet.k-sheet {
+  .adm .sheet.kio-sheet {
     animation: none;
   }
 }

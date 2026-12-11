@@ -46,6 +46,7 @@ export function sayVisit(v: Visit, paid: boolean): string {
   if (v.end === 'reload') return 'Cut short: the kiosk reloaded';
   const last = [...v.steps].reverse().find((s) => s.k === 'screen')?.v as VisitScreen | undefined;
   if (v.items === 0 && (!last || last === 'menu')) return 'Looked and left';
+  if (last === 'done') return 'Order number shown, not paid' + (v.total > 0 ? ` · ${rupees(v.total)}` : '');
   return `Left at ${PLACE[last ?? 'menu']}` + (v.total > 0 ? ` · ${rupees(v.total)}` : '');
 }
 

@@ -202,6 +202,7 @@ export function KioskPage({ pin, onAuthError, back }: Ctx & { back: () => void }
                 ['qr', r.screenSecs.upi ?? r.screenSecs.counter ?? 0],
               ]}
             />
+            <p className="k-cap">The usual time on each screen, over the visits that saw it.</p>
           </section>
 
           {(r.rows.offer.shown > 0 || r.rows.more.shown > 0) && <h2>Suggestion rows</h2>}
@@ -240,7 +241,7 @@ export function KioskPage({ pin, onAuthError, back }: Ctx & { back: () => void }
             )}
           </section>
           {r.cutShort > 0 && (
-            <p className="k-cap pad">
+            <p className="k-cap end">
               {r.cutShort} more {r.cutShort === 1 ? 'visit was' : 'visits were'} cut short when the kiosk reloaded, and{' '}
               {r.cutShort === 1 ? 'is' : 'are'} not counted above.
             </p>

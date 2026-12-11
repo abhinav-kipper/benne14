@@ -104,7 +104,7 @@ export function System({
 
           <TableCards card={sys.card} now={now} />
 
-          <button className="techlink kiolink" onClick={openKiosk} data-testid="open-kiosk">
+          <button className="techlink" onClick={openKiosk} data-testid="open-kiosk">
             Kiosk: how customers use it
             <span className="i-chev">
               <Chevron />

@@ -90,7 +90,7 @@ describe('a kiosk visit, drawn', () => {
         false,
       ),
     ).toBe('Left at the order · ₹1,340');
-    expect(sayVisit(twoQrs, false)).toBe('Left at the order number · ₹219');
+    expect(sayVisit(twoQrs, false)).toBe('Order number shown, not paid · ₹219');
     expect(sayVisit(visit([], { end: 'reload' }), false)).toMatch(/reloaded/);
   });
 

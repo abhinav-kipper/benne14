@@ -21,7 +21,7 @@ export function VisitSheet({ v, paid, close }: { v: Visit; paid: boolean; close:
   return (
     <>
       <div className="scrim k-scrim" onClick={close} />
-      <div className="sheet k-sheet" data-testid="kio-sheet">
+      <div className="sheet kio-sheet" data-testid="kio-sheet">
         <Grab close={close} />
         <div className="k-sh">
           <div>
