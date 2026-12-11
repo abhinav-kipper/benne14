@@ -7,6 +7,7 @@ import { FOREIGN_KEY, net, timeLimit } from './http';
 import { keep, kept } from './keep';
 import { HEALED, serverAnswers } from './screen';
 import { usePoll } from './poll';
+import { takeWhy } from './why';
 
 const DEVICE_KEY = 'benne14.device';
 // Which of the shop's screens this device last showed, and where each lives: the plain address
@@ -89,9 +90,11 @@ function sendNote(kind: string, what: string, detail: string) {
 // and its storage between restarts, is its clock right, does it say a program is driving it, how big
 // is the screen, what does it know about its connection. Read once, a few seconds after the page loads.
 const SEEN_COOKIE = 'b14seen';
+let loadedBecause = 'not read'; // why this page loaded (why.ts), read once as the screen starts
 export function browserDetails(now = Date.now()): string {
   const lines: string[] = [];
   const say = (k: string, v: unknown) => lines.push(`${k}: ${String(v)}`);
+  say('this page load', loadedBecause);
   try {
     const nav = navigator as Navigator & {
       connection?: { effectiveType?: string; type?: string; downlink?: number; rtt?: number; saveData?: boolean };
@@ -170,6 +173,7 @@ export function useWatch(kind: 'kiosk' | 'kitchen' | 'board' | 'owner', screen =
   }, BEAT_MS);
   // once per page load: what this browser is
   useEffect(() => {
+    if (loadedBecause === 'not read') loadedBecause = takeWhy(); // (once, though a dev build runs effects twice)
     const t = setTimeout(() => sendNote(kind, 'browser', browserDetails()), DETAILS_AFTER_MS);
     // this load was the screen reloading itself to get past the host's check: say that it worked
     try {

@@ -253,6 +253,14 @@
 .k-home .start:active {
   transform: scale(0.985);
 }
+/* the page has just loaded and the menu is not here yet (app/kiosk/menu.ts) */
+.k-home .start:disabled {
+  opacity: 0.55;
+  box-shadow: none;
+}
+.k-home .start:disabled .arr {
+  animation: none;
+}
 .k-home .start b {
   display: block;
   font-family: var(--display);

@@ -2,7 +2,7 @@
 // The kiosk: holds the cart and which screen is showing; each screen lives in ./screens.
 import { PinGate } from '@/components/PinGate';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CatalogProvider, useMenu } from '@/components/Catalog';
+import { CatalogProvider } from '@/components/Catalog';
 import {
   api,
   ApiError,
@@ -21,6 +21,7 @@ import { hasReward, MIN_BILL, withReward } from '@/lib/loyalty';
 import type { Order, OrderType, PayMethod } from '@/lib/orders';
 import type { CartLine } from '@/lib/pricing';
 import { useIdleWatch } from './idle';
+import { useKioskMenu } from './menu';
 import { note, useVisit } from './visit';
 import { sameChoices, stillOffered } from './lines';
 import { Cart } from './screens/Cart';
@@ -69,13 +70,13 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
   const checkoutKey = useRef(newKey());
   const menuScroll = useRef<{ top: number; cat: string | null }>({ top: 0, cat: null });
 
-  // The owner's changes (prices, names, sold out) are picked up each time the kiosk shows the start
-  // screen, i.e. for every new customer. If it can't load, the kiosk keeps the last menu it had.
-  const { catalog, reload: loadMenu } = useMenu();
+  // The owner's menu, when it is read and whether it is here yet: ./menu.ts.
+  const { catalog, known, noMenu, loadMenu } = useKioskMenu(screen);
   const lines = useMemo(() => stillOffered(cartLines, catalog), [cartLines, catalog]);
+  // What the cart asks for and the best sellers are read each time the kiosk shows the start screen,
+  // i.e. for every new customer.
   useEffect(() => {
     if (screen !== 'home') return;
-    loadMenu();
     api
       .kiosk()
       .then((k) => {
@@ -87,15 +88,7 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
       .popular()
       .then((r) => setPopular(r.ids))
       .catch(() => {});
-  }, [screen, loadMenu]);
-  // …and every half minute while a customer is choosing, so a price or sold-out change made on the
-  // dashboard shows on the menu, the dish sheet and the cart's suggestions without waiting for the
-  // next customer. (The server prices the order from the same menu at checkout either way.)
-  useEffect(() => {
-    if (screen !== 'menu' && screen !== 'cart') return;
-    const t = setInterval(loadMenu, 30_000);
-    return () => clearInterval(t);
-  }, [screen, loadMenu]);
+  }, [screen]);
   // While a customer is paying, keep asking which ways to pay the owner takes: when someone at the
   // UPI screen wants to pay by card, the owner switches Card on and it shows within seconds, with
   // the order as the customer built it. A failed request keeps the last answer.
@@ -130,7 +123,8 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
   // Nor while an order is on its way to the server: a slow moment would otherwise flash "order at
   // the counter" between the customer's tap and their QR. That order answers for itself.
   const [placing, setPlacing] = useState(false);
-  const closed = !up && !placing && screen !== 'upi' && screen !== 'counter' && screen !== 'done';
+  // …and a tablet that has never had the owner's menu and cannot get it has nothing to sell from.
+  const closed = (!up || noMenu) && !placing && screen !== 'upi' && screen !== 'counter' && screen !== 'done';
 
   const testPay = useTestPin(); // a test run's pay step (TestRun.tsx)
   const closeTestPin = testPay.close;
@@ -261,7 +255,7 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
             <p>This screen will be back in a moment.</p>
           </div>
         )}
-        {screen === 'home' && <Home onStart={() => setScreen('menu')} />}
+        {screen === 'home' && <Home ready={known} onStart={() => setScreen('menu')} />}
         {screen === 'menu' && (
           <MenuScreen
             testMode={testMode}

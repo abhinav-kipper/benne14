@@ -26,6 +26,44 @@ test('kitchen shows when it is offline and recovers by itself', async ({ page })
   await expect(page.getByText('No internet, reconnecting')).toHaveCount(0, { timeout: 5000 });
 });
 
+test('kiosk: a menu that did not load is asked for again while the kiosk stands at its start', async ({ page }) => {
+  let asked = 0;
+  await page.route('**/api/menu', (r) => (asked++ < 1 ? r.abort('internetdisconnected') : r.fallback()));
+  await page.setViewportSize({ width: 800, height: 1280 });
+  await page.goto('/kiosk');
+  await expect(page.getByTestId('start')).toBeDisabled();
+  // nobody touches it: the second ask, a few seconds on, brings the menu and the wall of photos
+  await expect(page.locator('.k-home .mosaic img')).toHaveCount(9, { timeout: 10_000 });
+  await expect(page.getByTestId('start')).toBeEnabled();
+  expect(asked).toBeGreaterThan(1);
+});
+
+test('kiosk: a tablet that has never had the menu and cannot get it sends customers to the counter, then comes back', async ({
+  page,
+}) => {
+  let down = true;
+  const fromCode: string[] = [];
+  page.on('request', (r) => {
+    if (/\/food\/[\w-]+\.jpg/.test(r.url())) fromCode.push(r.url());
+  });
+  await page.route('**/api/menu', (r) => (down ? r.abort('internetdisconnected') : r.fallback()));
+  await page.setViewportSize({ width: 800, height: 1280 });
+  await page.goto('/kiosk');
+  // first it waits: no photos from the code, no order
+  await expect(page.getByTestId('start')).toBeDisabled();
+  await expect(page.getByTestId('counter-please')).toHaveCount(0);
+  // …and when the menu has not come, it says where to order; the menu in code is never sold from
+  await expect(page.getByTestId('counter-please')).toBeVisible({ timeout: 12_000 });
+  await expect(page.getByTestId('start')).toBeDisabled();
+  expect(fromCode).toEqual([]);
+  // the menu loads again: the kiosk is back by itself, nobody touched it
+  down = false;
+  await expect(page.getByTestId('counter-please')).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByTestId('start')).toBeEnabled();
+  await page.getByTestId('start').click();
+  await expect(page.getByTestId('item-masala-dosa')).toBeVisible();
+});
+
 test('TV board shows when it is offline and recovers by itself', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/board');
@@ -582,9 +620,12 @@ test('staff can restart any screen by holding the logo for five seconds', async 
 test('a screen that crashes says "One moment" and starts again by itself, but never loops', async ({ page }) => {
   await page.goto('/crash-test');
   await expect(page.getByTestId('crash-ok')).toBeVisible();
+  // a kiosk's kept copy of the menu may be what crashed it: a crash drops the copy
+  await page.evaluate(() => localStorage.setItem('benne14.menu', '{"items":{},"options":{}}'));
   await page.clock.install();
   await page.goto('/crash-test?boom=1');
   await expect(page.getByTestId('recover')).toContainText('One moment');
+  expect(await page.evaluate(() => localStorage.getItem('benne14.menu'))).toBeNull();
   await page.clock.runFor(4500); // it reloads itself…
   await expect(page.getByTestId('recover')).toContainText('One moment'); // …into the same crash
   await page.clock.runFor(4500);
