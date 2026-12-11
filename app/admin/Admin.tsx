@@ -9,6 +9,7 @@ import { Closing } from './screens/Closing';
 import { System } from './screens/System';
 import { Tech } from './screens/Tech';
 import { History } from './screens/History';
+import { KioskPage } from './screens/KioskPage';
 import { Menu } from './screens/Menu';
 import { Money } from './screens/Money';
 import { Offers } from './screens/Offers';
@@ -66,12 +67,17 @@ export default function Admin() {
     reload();
   }, [reload, tab]);
   // Android's Back on a page that opened from another goes to that page, not out of the app.
-  // Technical sits on top of System, so each has its own step: Back never has to add one.
-  const under = tab === 'system' || tab === 'tech' || tab === 'closing' ? 'today' : tab === 'history' ? 'menu' : null;
+  // Technical and Kiosk sit on top of System, so each has its own step: Back never has to add one.
+  const under =
+    tab === 'system' || tab === 'tech' || tab === 'kiosk' || tab === 'closing'
+      ? 'today'
+      : tab === 'history'
+        ? 'menu'
+        : null;
   useEffect(() => {
     if (under) return onBack(() => setTab(under));
   }, [under]);
-  const onTech = tab === 'tech';
+  const onTech = tab === 'tech' || tab === 'kiosk';
   useEffect(() => {
     if (onTech) return onBack(() => setTab('system'));
   }, [onTech]);
@@ -122,9 +128,17 @@ export default function Admin() {
           />
         )}
         {tab === 'system' && (
-          <System {...ctx} sys={sys} reload={loadSys} back={() => setTab('today')} openTech={() => setTab('tech')} />
+          <System
+            {...ctx}
+            sys={sys}
+            reload={loadSys}
+            back={() => setTab('today')}
+            openTech={() => setTab('tech')}
+            openKiosk={() => setTab('kiosk')}
+          />
         )}
         {tab === 'tech' && <Tech {...ctx} back={() => setTab('system')} />}
+        {tab === 'kiosk' && <KioskPage {...ctx} back={() => setTab('system')} />}
         {tab === 'closing' && <Closing {...ctx} back={() => setTab('today')} />}
         {tab === 'orders' && <Orders {...ctx} refreshLive={live.refresh} />}
         {tab === 'menu' && <Menu {...ctx} openHistory={() => setTab('history')} />}
@@ -140,7 +154,7 @@ export default function Admin() {
               className={
                 tab === t ||
                 (t === 'menu' && tab === 'history') ||
-                (t === 'today' && (tab === 'system' || tab === 'tech' || tab === 'closing'))
+                (t === 'today' && (tab === 'system' || tab === 'tech' || tab === 'kiosk' || tab === 'closing'))
                   ? 'on'
                   : ''
               }

@@ -4,6 +4,7 @@ import './admin.css';
 import './ios.css';
 import './closing.css';
 import './closing-sheets.css';
+import './kiosk.css';
 
 // Phone screens may be pinch-zoomed (the kiosk, kitchen and TV stay locked: see app/layout.tsx).
 export const viewport: Viewport = {
