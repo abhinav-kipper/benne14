@@ -4,8 +4,8 @@
 // what is shown.
 //
 // Boxes move on the browser's own animation engine (element.animate). It never writes a style onto
-// the element: when a move ends, is cut short, or the browser stops drawing, the element is simply
-// where React put it. (A library was tried first, Motion 15: stopped mid-move it wrote one more
+// an element React draws: when a move ends, is cut short, or the browser stops drawing, the element is
+// simply where React put it. (The sliding tab is this file's own element and is placed by it.) (A library was tried first, Motion 15: stopped mid-move it wrote one more
 // frame onto the element afterwards, which could leave a section at the wrong height.)
 // Nothing moves at all on a phone set to reduce motion.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -86,32 +86,38 @@ export function useCount<T extends HTMLElement>(text: string) {
 }
 
 // The white tab of a row of choices (.i-seg), sliding to whichever is chosen. Put <Glide /> first
-// inside the row. The tab is placed on the chosen button at once; the slide is only how it gets there.
+// inside the row. At rest the chosen button wears its own white back, exactly as it always has; the
+// tab exists only for the length of a slide (class `ready`), and hands back to the button when the
+// slide ends, is cut short, or has not ended after 0.7 seconds.
 export function Glide() {
   const ref = useRef<HTMLSpanElement>(null);
   const at = useRef<{ x: number; w: number } | null>(null);
+  const turn = useRef(0);
   const place = (slide: boolean) => {
     const el = ref.current;
     const row = el?.parentElement;
     if (!el || !row) return;
     const on = row.querySelector<HTMLElement>(':scope > button.on');
-    if (!on) {
-      el.classList.remove('ready'); // nothing chosen: no tab, and nothing for the buttons to defer to
-      at.current = null;
-      return;
-    }
-    const to = { x: on.offsetLeft, w: on.offsetWidth };
+    const to = on ? { x: on.offsetLeft, w: on.offsetWidth } : null;
     const was = at.current;
-    // where the tab is on screen now, mid-slide or not
-    const box = el.getBoundingClientRect();
-    const now = { x: box.left - row.getBoundingClientRect().left - row.clientLeft, w: box.width };
-    for (const a of el.getAnimations()) a.cancel();
+    at.current = to;
+    const mine = ++turn.current;
+    const rest = () => {
+      if (turn.current === mine) el.classList.remove('ready');
+    };
+    let now = was;
+    try {
+      const box = el.getBoundingClientRect(); // where the tab is on screen, if it is mid-slide
+      if (el.classList.contains('ready'))
+        now = { x: box.left - row.getBoundingClientRect().left - row.clientLeft, w: box.width };
+      for (const a of el.getAnimations()) a.cancel();
+    } catch {
+      // a browser without getAnimations: the slide starts from the last button instead
+    }
+    if (!to || !now || !slide || !was || (was.x === to.x && was.w === to.w) || still()) return rest();
     el.style.transform = `translateX(${to.x}px)`;
     el.style.width = `${to.w}px`;
-    el.classList.add('ready');
-    at.current = to;
-    if (!slide || !was || (was.x === to.x && was.w === to.w) || still()) return;
-    move(
+    const a = move(
       el,
       [
         { transform: `translateX(${now.x}px)`, width: `${now.w}px` },
@@ -119,13 +125,12 @@ export function Glide() {
       ],
       380,
     );
+    if (!a) return rest();
+    el.classList.add('ready');
+    a.onfinish = rest;
+    setTimeout(rest, 700);
   };
-  useLayoutEffect(() => place(true)); // after every draw: the choice, or a label's width, may have changed
-  useEffect(() => {
-    const again = () => place(false);
-    window.addEventListener('resize', again);
-    return () => window.removeEventListener('resize', again);
-  }, []);
+  useLayoutEffect(() => place(true)); // after every draw: the choice may have changed
   return <span className="i-glide" aria-hidden="true" ref={ref} />;
 }
 
@@ -138,7 +143,8 @@ export function useFlip<T extends HTMLElement>() {
     const root = ref.current;
     if (!root) return;
     const next = new Map<Element, number>();
-    for (const el of root.children) next.set(el, (el as HTMLElement).offsetTop);
+    // measured from the list's own top, so the list moving down the page is not taken for its rows moving
+    for (const el of root.children) next.set(el, (el as HTMLElement).offsetTop - root.offsetTop);
     if (!still())
       for (const [el, top] of next) {
         const old = tops.current.get(el);
@@ -176,7 +182,22 @@ export function useEaseHeight<T extends HTMLElement>() {
       450,
     );
   });
-  useEffect(() => () => going.current?.cancel(), []);
+  useEffect(() => {
+    const el = ref.current;
+    // a height change this hook did not see happen (a row opening inside, the phone turned) is not
+    // one to animate later: keep the last known height up to date
+    const ro =
+      el && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            if (going.current?.playState !== 'running') last.current = el.offsetHeight;
+          })
+        : null;
+    if (el) ro?.observe(el);
+    return () => {
+      ro?.disconnect();
+      going.current?.cancel();
+    };
+  }, []);
   return ref;
 }
 
@@ -208,7 +229,10 @@ export function useUnfold(open: boolean) {
         ],
         450,
       );
-      return;
+      // an opening that has not finished in 0.9 seconds is dropped: the section is then simply open
+      const a = going.current;
+      const t = setTimeout(() => a?.cancel(), 900);
+      return () => clearTimeout(t);
     }
     let live = true;
     const done = () => {

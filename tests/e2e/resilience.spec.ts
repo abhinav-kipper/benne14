@@ -692,6 +692,7 @@ test('owner app Reports: a refresh that fails leaves the report and says so; a n
   await page.getByTestId('tab-reports').click();
   const takings = page.getByTestId('report-takings');
   await expect(takings).toContainText('₹');
+  await page.waitForTimeout(1100); // the figure counts up when it appears: past the longest a count can run
   const shown = await takings.textContent();
   // the phone comes back before its Wi-Fi has: the page asks again and is refused
   down = true;

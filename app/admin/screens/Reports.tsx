@@ -54,7 +54,7 @@ export function Reports(p: Ctx) {
   const { r: fresh, err } = useReport(p, from, to);
   // While the next period loads, the last one stays on screen, greyed and untappable, so its figures
   // can count across to the new ones. Its words stay those of the period it belongs to.
-  const { shown: r, waiting } = useHeld(fresh, !!err);
+  const { shown: r, waiting } = useHeld(fresh, !!err, 1500);
   const [shownKind, setShownKind] = useState(kind);
   if (fresh && fresh.from === from && fresh.to === to && shownKind !== kind) setShownKind(kind);
   const wordsFor = waiting ? shownKind : kind;
@@ -148,7 +148,7 @@ export function Reports(p: Ctx) {
           {/* the date is a calendar too: the phone's own date picker lies over it, unseen */}
           <label className="ondate">
             <span data-testid="period">{label}</span>
-            <small>Tap to pick a date</small>
+            <small>{waiting ? 'Loading…' : 'Tap to pick a date'}</small>
             <input
               type="date"
               value={anchor}
@@ -165,7 +165,7 @@ export function Reports(p: Ctx) {
         </div>
       )}
       {err && <p className="i-foot i-bad">{err}</p>}
-      {!s && !err && <p className="i-foot">Loading…</p>}
+      {(!s || (waiting && kind === 'custom')) && !err && <p className="i-foot">Loading…</p>}
       {s && line && (
         <div className="i-card i-hero i-board">
           <div className="i-in" ref={card}>

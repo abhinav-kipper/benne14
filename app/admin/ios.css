@@ -2874,7 +2874,7 @@
   position: relative;
   z-index: 1;
 }
-/* the white tab that slides to the chosen button; until it is in place the button keeps its own */
+/* the white tab that slides to the chosen button: there only while it slides, the button's own back at rest */
 .adm .ios .i-seg .i-glide {
   position: absolute;
   top: 2px;
@@ -2915,6 +2915,10 @@
   .adm .ios :is(.days, .hours) .bars i b,
   .adm .ios .i-box .mn-b small {
     animation: i-show 240ms ease-out 320ms backwards;
+  }
+  /* a month's bars carry a label only when tapped: that one shows at once */
+  .adm .ios .bars.many i b {
+    animation-delay: 0ms;
   }
   .adm .ios .bars > :nth-child(2) i,
   .adm .ios .mn-b:nth-child(2) {
