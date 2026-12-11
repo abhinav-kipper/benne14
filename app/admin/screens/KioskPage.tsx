@@ -4,7 +4,7 @@
 // time on each screen, whether the suggestion rows add dishes, and every visit as one coloured
 // line that opens into its steps. The one dark page in the owner app (owner's call, 2026-12-11):
 // its look is app/admin/kiosk.css. The numbers come from /api/admin/visits.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePoll } from '@/lib/client';
 import { admin, type VisitsDay } from '@/lib/client/admin';
 import type { Visit } from '@/lib/visit';
@@ -21,18 +21,27 @@ export function KioskPage({ pin, onAuthError, back }: Ctx & { back: () => void }
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<Visit | null>(null);
   const [all, setAll] = useState(false);
+  // Two reads can be out at once (today's, then seven days' a tap later): only the last one asked
+  // for is put on screen, so an older answer that comes back late never replaces it.
+  const asked = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++asked.current;
     try {
       const r = await admin.visits(pin, days);
+      if (mine !== asked.current) return;
       setGot(r);
       setFailed(false);
     } catch (e) {
       onAuthError(e);
-      setFailed(true);
+      if (mine === asked.current) setFailed(true);
       return false;
     }
   }, [pin, days, onAuthError]);
-  usePoll(load, 60_000);
+  const refresh = usePoll(load, 60_000);
+  // Today ↔ 7 days: read at once, not at the next minute
+  useEffect(() => {
+    refresh();
+  }, [days, refresh]);
   // the page's colour in the phone's own bar, while this page is open
   useEffect(() => {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
