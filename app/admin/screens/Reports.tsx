@@ -56,7 +56,7 @@ export function Reports(p: Ctx) {
   // can count across to the new ones. Its words stay those of the period it belongs to.
   const { shown: r, waiting } = useHeld(fresh, !!err);
   const [shownKind, setShownKind] = useState(kind);
-  if (fresh && shownKind !== kind) setShownKind(kind);
+  if (fresh && fresh.from === from && fresh.to === to && shownKind !== kind) setShownKind(kind);
   const wordsFor = waiting ? shownKind : kind;
   const [allDishes, setAllDishes] = useState(false);
   const catalog = useCatalog();

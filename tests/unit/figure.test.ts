@@ -37,5 +37,8 @@ describe('a figure read from the words on the page', () => {
     expect(countFrom('…', to)).toBe(0);
     expect(countFrom('78%', to)).toBe(0);
     expect(countFrom('−₹500', to)).toBe(0); // a loss turning into a gain starts again from nothing
+    // a count cut short carries on from where it was, but never into a figure of another kind
+    expect(countFrom('₹43,580', to, 20000)).toBe(20000);
+    expect(countFrom('−₹500', to, 300)).toBe(0);
   });
 });

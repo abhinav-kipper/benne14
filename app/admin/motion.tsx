@@ -1,52 +1,41 @@
 'use client';
-// Motion for the owner app (the library is Motion, motion.dev). One rule keeps it from ever changing
-// what a page says: React draws what is true, and the code here only moves the picture towards it.
-// Nothing below holds data or decides what is shown. Each piece does nothing at all on a phone set to
-// reduce motion, and if the library throws, the page is already showing the right thing.
-import { animate } from 'motion';
+// Motion for the owner app. One rule keeps it from ever changing what a page says: React draws what
+// is true, and the code here only moves the picture towards it. Nothing below holds data or decides
+// what is shown.
+//
+// Boxes move on the browser's own animation engine (element.animate). It never writes a style onto
+// the element: when a move ends, is cut short, or the browser stops drawing, the element is simply
+// where React put it. (A library was tried first, Motion 15: stopped mid-move it wrote one more
+// frame onto the element afterwards, which could leave a section at the wrong height.)
+// Nothing moves at all on a phone set to reduce motion.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { countFrom, figureAt, readFigure } from './figure';
 
 export const still = (): boolean =>
   typeof window === 'undefined' || !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const SPRING = { type: 'spring' as const, bounce: 0, duration: 0.5 };
-const EASE: [number, number, number, number] = [0.2, 0.7, 0.2, 1];
-type Going = { stop: () => void; then: (f: () => void) => unknown };
-function run(f: () => Going): Going | null {
+const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'; // quick away, gentle arrival, no overshoot
+function move(el: Element, frames: Keyframe[], ms: number, fill: FillMode = 'none'): Animation | null {
   try {
-    return f();
+    return el.animate(frames, { duration: ms, easing: EASE, fill });
   } catch {
     return null;
   }
 }
-
-// However a move ends, `done` runs once: when it finishes, or after `ms` if the browser never got
-// round to it (a frozen tab, a webview that stopped drawing). A page is never left part-way.
-function settle(going: Going | null, ms: number, done: () => void): () => void {
-  let over = false;
-  const once = () => {
-    if (over) return;
-    over = true;
-    clearTimeout(t);
-    done();
-  };
-  const t = setTimeout(() => {
-    going?.stop();
-    once();
-  }, ms);
-  if (going) going.then(once);
-  else once();
-  return () => {
-    over = true;
-    clearTimeout(t);
-    going?.stop();
-  };
+// A height as CSS wants it (without padding and borders, unless the box counts them) from one measured
+// on screen (with them).
+function cssHeight(el: HTMLElement, onScreen: number): string {
+  const c = getComputedStyle(el);
+  if (c.boxSizing === 'border-box') return `${onScreen}px`;
+  const extra = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'] as const;
+  return `${Math.max(0, onScreen - extra.reduce((a, k) => a + (parseFloat(c[k]) || 0), 0))}px`;
 }
+const CLIP = { overflow: 'hidden', clipPath: 'inset(0)' }; // nothing spills out of a box while it changes size
 
 // A figure that counts to its new value instead of jumping: from nothing when it first appears, from
 // the old figure when it changes. Give it the words React draws; put the ref on the element that
-// holds only those words. React still writes the real words first; this then plays the frames between.
+// holds only those words. React writes the real words first; this plays the frames between, and a
+// timer puts the real words back within a second even if the browser has stopped drawing.
 export function useCount<T extends HTMLElement>(text: string) {
   const ref = useRef<T>(null);
   const was = useRef<string | null>(null);
@@ -55,88 +44,87 @@ export function useCount<T extends HTMLElement>(text: string) {
     const el = ref.current;
     const node = el?.firstChild;
     const from = was.current;
+    const mid = at.current;
     was.current = text;
+    at.current = null;
     if (!el || !node || node.nodeType !== 3 || el.childNodes.length !== 1) return;
     if (node.nodeValue !== text) node.nodeValue = text; // a count cut short never leaves its last frame behind
     const to = readFigure(text);
-    if (!to || still()) return void (at.current = null);
-    const start = at.current ?? countFrom(from, to);
-    if (start === to.n) return void (at.current = null);
+    if (!to || still()) return;
+    const start = countFrom(from, to, mid);
+    if (start === to.n) return;
     let live = true;
-    node.nodeValue = figureAt(to, start);
-    const going = run(() =>
-      animate(start, to.n, {
-        duration: 0.6,
-        ease: EASE,
-        onUpdate: (v) => {
-          if (!live) return;
-          at.current = v;
-          node.nodeValue = figureAt(to, v);
-        },
-        onComplete: () => {
-          if (!live) return;
-          at.current = null;
-          node.nodeValue = text;
-        },
-      }),
-    );
-    // the real words are back on screen within a second whatever happens to the frames
-    const t = setTimeout(() => {
+    let frame = 0;
+    const t0 = performance.now();
+    const end = () => {
       if (!live) return;
-      going?.stop();
+      live = false;
+      cancelAnimationFrame(frame);
+      clearTimeout(t);
       at.current = null;
       node.nodeValue = text;
-    }, 1000);
-    if (!going) node.nodeValue = text;
+    };
+    const step = (now: number) => {
+      if (!live) return;
+      const k = Math.min(1, (now - t0) / 600);
+      if (k >= 1) return end();
+      const v = start + (to.n - start) * (1 - Math.pow(1 - k, 3));
+      at.current = v;
+      node.nodeValue = figureAt(to, v);
+      frame = requestAnimationFrame(step);
+    };
+    node.nodeValue = figureAt(to, start);
+    frame = requestAnimationFrame(step);
+    const t = setTimeout(end, 1000);
     return () => {
       live = false;
+      cancelAnimationFrame(frame);
       clearTimeout(t);
-      going?.stop();
     };
   }, [text]);
   return ref;
 }
 
 // The white tab of a row of choices (.i-seg), sliding to whichever is chosen. Put <Glide /> first
-// inside the row. Until it has found its place the chosen button keeps its own white back, as before.
+// inside the row. The tab is placed on the chosen button at once; the slide is only how it gets there.
 export function Glide() {
   const ref = useRef<HTMLSpanElement>(null);
-  const placed = useRef(false);
-  const check = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const at = useRef<{ x: number; w: number } | null>(null);
   const place = (slide: boolean) => {
     const el = ref.current;
-    const on = el?.parentElement?.querySelector<HTMLElement>(':scope > button.on');
-    if (!el) return;
-    const ok =
-      !!on &&
-      !!run(() =>
-        animate(
-          el,
-          { x: on.offsetLeft, width: on.offsetWidth },
-          slide && placed.current && !still() ? { ...SPRING, duration: 0.4 } : { duration: 0 },
-        ),
-      );
-    el.classList.toggle('ready', ok);
-    placed.current = ok;
-    // a tab that did not arrive must not mark the wrong choice: hand the mark back to the button itself
-    clearTimeout(check.current);
-    if (ok)
-      check.current = setTimeout(() => {
-        const now = ref.current?.parentElement?.querySelector<HTMLElement>(':scope > button.on');
-        const there = now && Math.abs(now.getBoundingClientRect().left - el.getBoundingClientRect().left) < 3;
-        if (there) return;
-        el.classList.remove('ready');
-        placed.current = false;
-      }, 900);
+    const row = el?.parentElement;
+    if (!el || !row) return;
+    const on = row.querySelector<HTMLElement>(':scope > button.on');
+    if (!on) {
+      el.classList.remove('ready'); // nothing chosen: no tab, and nothing for the buttons to defer to
+      at.current = null;
+      return;
+    }
+    const to = { x: on.offsetLeft, w: on.offsetWidth };
+    const was = at.current;
+    // where the tab is on screen now, mid-slide or not
+    const box = el.getBoundingClientRect();
+    const now = { x: box.left - row.getBoundingClientRect().left - row.clientLeft, w: box.width };
+    for (const a of el.getAnimations()) a.cancel();
+    el.style.transform = `translateX(${to.x}px)`;
+    el.style.width = `${to.w}px`;
+    el.classList.add('ready');
+    at.current = to;
+    if (!slide || !was || (was.x === to.x && was.w === to.w) || still()) return;
+    move(
+      el,
+      [
+        { transform: `translateX(${now.x}px)`, width: `${now.w}px` },
+        { transform: `translateX(${to.x}px)`, width: `${to.w}px` },
+      ],
+      380,
+    );
   };
   useLayoutEffect(() => place(true)); // after every draw: the choice, or a label's width, may have changed
   useEffect(() => {
     const again = () => place(false);
     window.addEventListener('resize', again);
-    return () => {
-      window.removeEventListener('resize', again);
-      clearTimeout(check.current);
-    };
+    return () => window.removeEventListener('resize', again);
   }, []);
   return <span className="i-glide" aria-hidden="true" ref={ref} />;
 }
@@ -155,8 +143,7 @@ export function useFlip<T extends HTMLElement>() {
       for (const [el, top] of next) {
         const old = tops.current.get(el);
         if (old === undefined || Math.abs(old - top) < 2) continue;
-        const going = run(() => animate(el, { y: [old - top, 0] }, { ...SPRING, duration: 0.55 }));
-        settle(going, 900, () => ((el as HTMLElement).style.transform = ''));
+        move(el, [{ transform: `translateY(${old - top}px)` }, { transform: 'translateY(0)' }], 550);
       }
     tops.current = next;
   });
@@ -168,73 +155,93 @@ export function useFlip<T extends HTMLElement>() {
 export function useEaseHeight<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const last = useRef<number | null>(null);
-  const going = useRef<Going | null>(null);
+  const going = useRef<Animation | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const moving = going.current?.playState === 'running';
     const seen = el.offsetHeight; // what is on screen now, mid-move or not
-    const moving = going.current;
-    moving?.stop();
+    going.current?.cancel();
     going.current = null;
-    el.style.height = el.style.overflow = '';
     const h = el.offsetHeight; // what the content asks for
     const from = moving ? seen : last.current;
     last.current = h;
     if (from === null || Math.abs(from - h) < 2 || still()) return;
-    el.style.overflow = 'hidden';
-    const g = run(() => animate(el, { height: [from, h] }, { ...SPRING, duration: 0.45 }));
-    going.current = g;
-    settle(g, 900, () => {
-      if (going.current !== g) return;
-      going.current = null;
-      el.style.height = el.style.overflow = '';
-    });
+    going.current = move(
+      el,
+      [
+        { height: cssHeight(el, from), ...CLIP },
+        { height: cssHeight(el, h), ...CLIP },
+      ],
+      450,
+    );
   });
-  useEffect(() => () => going.current?.stop(), []);
+  useEffect(() => () => going.current?.cancel(), []);
   return ref;
 }
 
 // A section that opens and closes (Fold): `open` is the truth and changes at once; `drawn` says
-// whether its content is still on the page, which on closing lasts until it has finished shrinking.
-// Call `before()` in the tap, ahead of the change, so the closing box keeps the padding it had.
+// whether its content is still on the page, which on closing lasts until it has finished shrinking
+// (or 0.9 seconds, whichever comes first). Call `before()` in the tap, ahead of the change, so the
+// closing box keeps the padding it had.
 export function useUnfold(open: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   const [kept, setKept] = useState(open);
   const first = useRef(true);
-  const pad = useRef('');
+  const pad = useRef('0px');
+  const going = useRef<Animation | null>(null);
   useLayoutEffect(() => {
-    const el = ref.current;
     if (first.current) return void (first.current = false);
+    const el = ref.current;
+    const moving = going.current?.playState === 'running';
+    const seen = el ? el.offsetHeight : 0; // mid-move or not
+    going.current?.cancel();
+    going.current = null;
     if (!el || still()) return setKept(open);
-    const clear = () => (el.style.height = el.style.overflow = el.style.opacity = el.style.paddingBottom = '');
-    let live = true;
-    let stop: () => void;
     if (open) {
-      const from = parseFloat(el.style.height) || 0; // reopened while still closing: carry on from there
-      clear();
       setKept(true);
-      const h = el.offsetHeight;
-      el.style.overflow = 'hidden';
-      const going = run(() =>
-        animate(el, { height: [from, h], opacity: [from ? 0.5 : 0, 1] }, { ...SPRING, duration: 0.45 }),
+      going.current = move(
+        el,
+        [
+          { height: cssHeight(el, moving ? seen : 0), opacity: moving ? 0.5 : 0, ...CLIP },
+          { height: cssHeight(el, el.offsetHeight), opacity: 1, ...CLIP },
+        ],
+        450,
       );
-      stop = settle(going, 900, () => live && clear());
-    } else {
-      const from = el.offsetHeight;
-      el.style.overflow = 'hidden';
-      el.style.paddingBottom = pad.current;
-      const going = run(() => animate(el, { height: [from, 0], opacity: 0 }, { ...SPRING, duration: 0.4 }));
-      stop = settle(going, 900, () => {
-        if (!live) return;
-        clear();
-        setKept(false);
-      });
+      return;
     }
+    let live = true;
+    const done = () => {
+      if (!live) return;
+      live = false;
+      clearTimeout(t);
+      setKept(false);
+    };
+    // it holds its last frame (nothing) until React has taken the content off the page: see below
+    const a = move(
+      el,
+      [
+        { height: cssHeight(el, seen), paddingBottom: pad.current, ...CLIP },
+        { height: '0px', paddingBottom: '0px', opacity: 0, ...CLIP },
+      ],
+      400,
+      'forwards',
+    );
+    going.current = a;
+    if (a) a.onfinish = done;
+    const t = setTimeout(done, 900);
+    if (!a) done();
     return () => {
       live = false;
-      stop();
+      clearTimeout(t);
     };
   }, [open]);
+  useLayoutEffect(() => {
+    if (open || kept) return;
+    going.current?.cancel(); // closed and off the page: the held last frame has done its job
+    going.current = null;
+  }, [open, kept]);
+  useEffect(() => () => going.current?.cancel(), []);
   const before = () => {
     if (ref.current) pad.current = getComputedStyle(ref.current).paddingBottom;
   };
@@ -246,13 +253,14 @@ export function useUnfold(open: boolean) {
 // without an answer, or on any error, it lets go and the page says it is loading, as it always did.
 export function useHeld<T>(now: T | null, drop: boolean, ms = 2500): { shown: T | null; waiting: boolean } {
   const [last, setLast] = useState<T | null>(null);
-  if (now && last !== now) setLast(now);
-  if (drop && last) setLast(null);
+  // one rule at a time: with an error nothing is kept, otherwise the newest answer is
+  const want = drop ? null : (now ?? last);
+  if (want !== last) setLast(want);
   useEffect(() => {
     if (now) return;
     const t = setTimeout(() => setLast(null), ms);
     return () => clearTimeout(t);
   }, [now, ms]);
-  const shown = now ?? (still() ? null : last);
+  const shown = now ?? (still() ? null : want);
   return { shown, waiting: !now && !!shown };
 }

@@ -2453,6 +2453,7 @@ test('a phone set to reduce motion gets the owner app with nothing moving and no
     await r.continue();
   });
   await page.getByTestId('range-day').click();
-  expect(await page.getByTestId('report-takings').count()).toBe(0);
+  await expect(page.getByTestId('report-takings')).toHaveCount(0); // "Loading…", not last week's figures
+  await expect(page.locator('section.i-reports')).not.toHaveClass(/i-wait/);
   await expect(page.getByTestId('report-takings')).toHaveText(rupees(day.takings));
 });

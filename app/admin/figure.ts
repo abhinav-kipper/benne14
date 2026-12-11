@@ -21,9 +21,9 @@ export function figureAt(f: Figure, v: number): string {
   return f.pre + s + f.post;
 }
 
-// Where a count starts: from the figure it replaces when the two are the same kind of thing
-// (same sign and unit), otherwise from nothing.
-export function countFrom(was: string | null, to: Figure): number {
+// Where a count starts: from the figure it replaces (or from where a count of that figure was cut
+// short, `mid`) when the two are the same kind of thing (same sign and unit), otherwise from nothing.
+export function countFrom(was: string | null, to: Figure, mid: number | null = null): number {
   const a = was === null ? null : readFigure(was);
-  return a && a.pre === to.pre && a.post === to.post ? a.n : 0;
+  return a && a.pre === to.pre && a.post === to.post ? (mid ?? a.n) : 0;
 }
