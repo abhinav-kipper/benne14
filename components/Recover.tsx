@@ -3,7 +3,7 @@
 // then it reloads itself. Nobody in the shop has a keyboard to press refresh. If it keeps failing
 // (three times in a minute) it stops reloading and asks for staff, so it can't loop forever.
 import { useEffect, useState } from 'react';
-import { reportError } from '@/lib/client';
+import { reloadFor, reportError } from '@/lib/client';
 
 const KEY = 'benne14.crashes';
 const TRIES = 3;
@@ -38,7 +38,7 @@ export function Recover({ error }: { error: unknown }) {
       setStuck(true);
       return;
     }
-    const t = setTimeout(() => window.location.reload(), RELOAD_AFTER_MS);
+    const t = setTimeout(() => reloadFor('crash'), RELOAD_AFTER_MS);
     return () => clearTimeout(t);
   }, [error]);
   return (
@@ -49,7 +49,7 @@ export function Recover({ error }: { error: unknown }) {
       <h1>{stuck ? 'This screen needs a hand' : 'One moment'}</h1>
       <p>{stuck ? 'Please tell the staff at the counter.' : 'This screen is starting again.'}</p>
       {stuck && (
-        <button onClick={() => window.location.reload()} data-testid="recover-reload">
+        <button onClick={() => reloadFor('crash-tap')} data-testid="recover-reload">
           Start again
         </button>
       )}

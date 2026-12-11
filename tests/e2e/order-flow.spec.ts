@@ -883,6 +883,71 @@ test('menu: scrolling down lights every section in turn, the short ones at the e
   expect(seen).toEqual(all);
 });
 
+test('a kiosk that has just loaded shows the owner’s menu and photos, never the ones in code', async ({ page }) => {
+  const shot = 'https://photos.test/dish-photos/own.svg';
+  const menu = await (await page.request.get('/api/menu')).json();
+  const wall = [
+    'masala-dosa',
+    'medu-vada',
+    'thatte-idli',
+    'mallige-idli',
+    'ghee-podi-benne-dosa',
+    'masala-tea',
+    'plain-benne-dosa',
+    'ghee-podi-thatte-idli',
+    'plain-dosa',
+  ];
+  const owners = {
+    ...menu,
+    items: { ...menu.items, 'masala-dosa': { ...menu.items['masala-dosa'], price: 777 } },
+    extras: { ...menu.extras, photos: Object.fromEntries(wall.map((i) => [i, shot])) },
+  };
+  // the shop's Wi-Fi on a slow evening: the menu's answer is held until the test lets it go
+  let let_go = () => {};
+  let held = new Promise<void>((r) => (let_go = r));
+  await page.route('**/api/menu', async (r) => {
+    await held;
+    await r.fulfill({ json: owners });
+  });
+  await page.route(shot, (r) =>
+    r.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900"><rect width="900" height="900" fill="#2a6"/></svg>',
+    }),
+  );
+  const fromCode: string[] = [];
+  page.on('request', (r) => {
+    if (/\/food\/[\w-]+\.jpg/.test(r.url())) fromCode.push(r.url());
+  });
+  await page.setViewportSize({ width: 800, height: 1280 });
+  await page.goto('/kiosk');
+  // a tablet with no copy of the menu: no photos yet, and no order can begin
+  const start = page.getByTestId('start');
+  await expect(start).toBeDisabled();
+  await expect(start).toHaveText('One moment');
+  await expect(page.locator('.k-home .mosaic img')).toHaveCount(0);
+  await page.locator('.k-home .copy').click({ force: true }); // a tap anywhere does nothing yet
+  await expect(page.locator('.k-home')).toBeVisible();
+  let_go();
+  await expect(start).toBeEnabled();
+  await expect(start).toHaveText('Tap to order');
+  await expect(page.locator('.k-home .mosaic img')).toHaveCount(9);
+  for (const src of await page
+    .locator('.k-home .mosaic img')
+    .evaluateAll((a) => a.map((i) => (i as HTMLImageElement).src)))
+    expect(src).toBe(shot);
+
+  // the page loads again and the menu's answer is slow again: the kiosk starts from its copy
+  held = new Promise<void>((r) => (let_go = r));
+  await page.reload();
+  await expect(start).toBeEnabled();
+  await expect(page.locator('.k-home .mosaic img')).toHaveCount(9);
+  await start.click();
+  await expect(page.getByTestId('item-masala-dosa')).toContainText('₹777');
+  let_go();
+  expect(fromCode).toEqual([]);
+});
+
 test('dish photos are shown whole: the dish sheet, the house special and the coffee suggestion', async ({ page }) => {
   // every dish gets the same 3:2 picture, the shape the shop's photos are shot in
   const shot = 'https://photos.test/dish-photos/dish.svg';

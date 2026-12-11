@@ -26,6 +26,18 @@ test('kitchen shows when it is offline and recovers by itself', async ({ page })
   await expect(page.getByText('No internet, reconnecting')).toHaveCount(0, { timeout: 5000 });
 });
 
+test('kiosk: a menu that did not load is asked for again while the kiosk stands at its start', async ({ page }) => {
+  let asked = 0;
+  await page.route('**/api/menu', (r) => (asked++ < 1 ? r.abort('internetdisconnected') : r.fallback()));
+  await page.setViewportSize({ width: 800, height: 1280 });
+  await page.goto('/kiosk');
+  await expect(page.getByTestId('start')).toBeDisabled();
+  // nobody touches it: the second ask, a few seconds on, brings the menu and the wall of photos
+  await expect(page.locator('.k-home .mosaic img')).toHaveCount(9, { timeout: 7500 });
+  await expect(page.getByTestId('start')).toBeEnabled();
+  expect(asked).toBeGreaterThan(1);
+});
+
 test('TV board shows when it is offline and recovers by itself', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/board');

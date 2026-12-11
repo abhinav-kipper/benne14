@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BUILD_ID, SCREENS_ID } from '../version';
 import { call, endStreak, mitigated, net, timeLimit } from './http';
 import { usePoll } from './poll';
+import { reloadFor } from './why';
 
 // After a deploy, open screens are still running the old code. This asks the server once a minute
 // which build it runs and reloads the page when it differs, but only while `safe` is true (the
@@ -83,7 +84,7 @@ export function useAutoReload(safe = true, wait: Wait = [0, 0], wary = false) {
       } catch {
         return;
       }
-      window.location.reload();
+      reloadFor('version');
     });
   }, [wary]);
   useEffect(() => {
@@ -195,7 +196,7 @@ export function useNightlyReload(safe = true, fromMinute = 0, wary = false) {
         } catch {
           return;
         }
-        window.location.reload();
+        reloadFor('nightly');
       });
     }, 60_000);
     return () => clearInterval(t);
@@ -237,7 +238,7 @@ async function heal() {
     const past = (JSON.parse(sessionStorage.getItem(HEALED) ?? '[]') as number[]).filter((x) => typeof x === 'number');
     if (!healDue(net, past, Date.now())) return;
     sessionStorage.setItem(HEALED, JSON.stringify([...past, Date.now()].slice(-HEAL_MAX)));
-    window.location.reload();
+    reloadFor('check');
   } catch {
     endStreak(); // no answer: the connection is down, and a reload now would lose the screen
   } finally {
@@ -273,7 +274,7 @@ export function useHoldToReload() {
   return {
     onPointerDown: () => {
       stop();
-      t.current = setTimeout(() => window.location.reload(), HOLD_RELOAD_MS);
+      t.current = setTimeout(() => reloadFor('held'), HOLD_RELOAD_MS);
     },
     onPointerUp: stop,
     onPointerLeave: stop,
