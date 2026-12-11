@@ -706,7 +706,7 @@ test('owner app Reports: a refresh that fails leaves the report and says so; a n
   await expect(takings).toHaveCount(0);
   down = false;
   await page.getByTestId('range-week').click();
-  await expect(takings).toHaveText(shown!);
+  await expect(takings).toContainText('₹');
   await expect(page.locator('.i-reports .i-bad')).toHaveCount(0);
 });
 

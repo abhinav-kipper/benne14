@@ -2434,6 +2434,24 @@ test('reports with motion: every figure ends on the server’s number, however f
   await expect(page.locator('section.i-reports')).not.toHaveClass(/i-wait/);
   await expect(page.locator('.i-period small')).toHaveText('Tap to pick a date');
   await expect(page.getByTestId('days')).toBeVisible();
+  // the white tab really slides: part-way through it is out, and between the two buttons
+  hold = 0;
+  await page.getByTestId('range-month').click();
+  const mid = await page.evaluate(
+    () =>
+      new Promise<{ ready: boolean; x: number }>((done) =>
+        setTimeout(() => {
+          const g = document.querySelector('.i-periods .i-glide')!;
+          done({ ready: g.classList.contains('ready'), x: g.getBoundingClientRect().left });
+        }, 120),
+      ),
+  );
+  expect(mid.ready).toBe(true);
+  expect(mid.x).toBeGreaterThan((await week.boundingBox())!.x);
+  expect(mid.x).toBeLessThan((await page.getByTestId('range-month').boundingBox())!.x + 1);
+  await expect(page.locator('.i-periods .i-glide')).not.toHaveClass(/ready/);
+  await week.click();
+  await settles(page, 'report-takings', () => got.week && rupees(got.week.takings));
   // a slow answer: the old figures are not kept past a second and a half
   hold = 4000;
   await page.getByTestId('range-day').click();

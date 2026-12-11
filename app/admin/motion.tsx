@@ -100,6 +100,8 @@ export function Glide() {
     const on = row.querySelector<HTMLElement>(':scope > button.on');
     const to = on ? { x: on.offsetLeft, w: on.offsetWidth } : null;
     const was = at.current;
+    // drawn again with the same choice while its slide is still running: leave the slide to finish
+    if (to && was && was.x === to.x && was.w === to.w && el.classList.contains('ready')) return;
     at.current = to;
     const mine = ++turn.current;
     const rest = () => {
@@ -162,8 +164,29 @@ export function useEaseHeight<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const last = useRef<number | null>(null);
   const going = useRef<Animation | null>(null);
+  const watched = useRef<{ el: T; ro: ResizeObserver | null } | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
+    if (el !== (watched.current?.el ?? null)) {
+      // the box has come onto the page, gone, or been drawn afresh: what the old one measured is not its height
+      watched.current?.ro?.disconnect();
+      going.current?.cancel();
+      going.current = null;
+      last.current = null;
+      watched.current = null;
+      if (el) {
+        // a height change this hook did not see happen (a row opening inside, the phone turned) is
+        // not one to animate later: keep the last known height up to date
+        const ro =
+          typeof ResizeObserver === 'undefined'
+            ? null
+            : new ResizeObserver(() => {
+                if (going.current?.playState !== 'running') last.current = el.offsetHeight;
+              });
+        ro?.observe(el);
+        watched.current = { el, ro };
+      }
+    }
     if (!el) return;
     const moving = going.current?.playState === 'running';
     const seen = el.offsetHeight; // what is on screen now, mid-move or not
@@ -182,22 +205,13 @@ export function useEaseHeight<T extends HTMLElement>() {
       450,
     );
   });
-  useEffect(() => {
-    const el = ref.current;
-    // a height change this hook did not see happen (a row opening inside, the phone turned) is not
-    // one to animate later: keep the last known height up to date
-    const ro =
-      el && typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() => {
-            if (going.current?.playState !== 'running') last.current = el.offsetHeight;
-          })
-        : null;
-    if (el) ro?.observe(el);
-    return () => {
-      ro?.disconnect();
+  useEffect(
+    () => () => {
+      watched.current?.ro?.disconnect();
       going.current?.cancel();
-    };
-  }, []);
+    },
+    [],
+  );
   return ref;
 }
 
