@@ -61,7 +61,9 @@ test('lunch rush: 150 orders in a burst, every one numbered once, while three sc
   request,
 }) => {
   test.setTimeout(180_000);
-  const before = ((await (await request.get('/api/orders?view=today')).json()) as unknown[]).length;
+  const before = (
+    (await (await request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json()) as unknown[]
+  ).length;
 
   // the kitchen, the TV and the owner's phone asking all through the rush
   let rushing = true;
@@ -118,7 +120,9 @@ test('lunch rush: 150 orders in a burst, every one numbered once, while three sc
   rushing = false;
   await Promise.all(screens);
 
-  const live = (await (await request.get('/api/orders')).json()) as { status: string }[];
+  const live = (await (await request.get('/api/orders', { headers: { 'x-staff-pin': '2468' } })).json()) as {
+    status: string;
+  }[];
   expect(live.filter((o) => o.status === 'cooking').length).toBe(N);
 
   const orderMs = placed.map((p) => p.ms);

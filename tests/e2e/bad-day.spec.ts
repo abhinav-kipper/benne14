@@ -210,9 +210,9 @@ test('a bad day: flaky Wi-Fi, the host’s check, a release, the payment provide
   });
 
   // ---- the count at closing time ----
-  const mine = ((await (await request.get('/api/orders?view=today')).json()) as O[]).filter(
-    (o) => o.customerName === NAME,
-  );
+  const mine = (
+    (await (await request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json()) as O[]
+  ).filter((o) => o.customerName === NAME);
   expect(served).toHaveLength(7);
   expect(mine).toHaveLength(8); // the seven served and the one the provider turned away
   const paid = mine.filter((o) => o.status !== 'cancelled');

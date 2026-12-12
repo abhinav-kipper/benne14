@@ -92,7 +92,7 @@ test('checkout is idempotent: retries and racing double-taps make one order', as
   const results = await Promise.all(Array.from({ length: 8 }, () => request.post('/api/orders', { data: body })));
   const ids = new Set(await Promise.all(results.map(async (r) => (await r.json()).id)));
   expect(ids.size).toBe(1);
-  const today = await (await request.get('/api/orders?view=today')).json();
+  const today = await (await request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json();
   expect(today.filter((o: { customerName: string }) => o.customerName === 'Asha')).toHaveLength(1);
 });
 

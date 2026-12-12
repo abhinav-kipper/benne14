@@ -377,10 +377,13 @@ test('fifth visit on the kiosk: the free dish shows at ₹0.00 and the total doe
   await page.getByTestId('continue-to-pay').click();
   await expect(page.getByTestId('pay-free')).toContainText('free');
   // the kiosk promised a free dish this number has not earned: nothing is placed, and it says so
-  const before = (await (await request.get('/api/orders?view=today')).json()).length;
+  const before = (await (await request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json())
+    .length;
   await page.getByTestId('pay-cash').click();
   await expect(page.locator('.k-pay')).toContainText('The free dish can’t be added right now');
-  expect((await (await request.get('/api/orders?view=today')).json()).length).toBe(before);
+  expect(
+    (await (await request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json()).length,
+  ).toBe(before);
   // straight to the API, the same
   const r = await place(request, { phone, reward: true });
   expect(r.status()).toBe(409);

@@ -57,9 +57,12 @@ test('TV board shows up to twelve orders being made, and counts the rest', async
   // Past twelve the last tile counts the rest. Other tests share this board, so the numbers are
   // worked out from what is really being made right now.
   const making = async () =>
-    ((await (await request.get('/api/orders')).json()) as { status: string; given?: number[] }[]).filter(
-      (o) => (o.status === 'new' || o.status === 'cooking') && !(o.given ?? []).some((g) => g > 0),
-    ).length;
+    (
+      (await (await request.get('/api/orders', { headers: { 'x-staff-pin': '2468' } })).json()) as {
+        status: string;
+        given?: number[];
+      }[]
+    ).filter((o) => (o.status === 'new' || o.status === 'cooking') && !(o.given ?? []).some((g) => g > 0)).length;
   for (let i = 0; i < 12 && (await making()) < 14; i++) orders.push(await paidOrder(request, 'new'));
   await expect
     .poll(

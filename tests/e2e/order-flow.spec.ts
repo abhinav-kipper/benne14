@@ -274,7 +274,7 @@ test("UPI: customer taps I've paid, the owner confirms on the soundbox", async (
   await expect(kiosk.locator('.paid.due')).toContainText('Checking your UPI payment');
   await expect(kitchen.getByTestId(`chit-${token}`)).toHaveCount(0);
   await expect(kitchen.getByRole('button', { name: 'Paid' })).toHaveCount(0);
-  const live = await (await kiosk.request.get('/api/orders')).json();
+  const live = await (await kiosk.request.get('/api/orders', { headers: { 'x-staff-pin': '2468' } })).json();
   await ownerPaid(kiosk.request, live.find((o: { token: string }) => o.token === token).id); // the owner checks the soundbox
   await expect(kitchen.getByTestId(`chit-${token}`)).toBeVisible({ timeout: 5000 });
   await expect(kiosk.locator('.paid:not(.due)')).toContainText('Payment received', { timeout: 6000 });
@@ -303,7 +303,9 @@ test('UPI: cancelling at the kiosk drops the open order; the kitchen never saw i
   await staff(kitchen);
   await kitchen.goto('/kitchen');
   const open = async () =>
-    (await (await kiosk.request.get('/api/orders')).json()).some((o: { token: string }) => o.token === token);
+    (await (await kiosk.request.get('/api/orders', { headers: { 'x-staff-pin': '2468' } })).json()).some(
+      (o: { token: string }) => o.token === token,
+    );
   await expect.poll(open).toBe(true);
   await expect(kitchen.getByTestId('pass')).toBeVisible();
   await kitchen.waitForResponse((r) => r.url().endsWith('/api/orders') && r.ok()); // its list of orders has arrived

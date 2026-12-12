@@ -67,7 +67,8 @@ const nudged = async (page: Page) => {
   await page.waitForFunction(() => (window as unknown as { nudge: { done: boolean } }).nudge.done);
   return page.evaluate(() => (window as unknown as { nudge: { far: number; end: number } }).nudge);
 };
-const lastOrder = async (r: APIRequestContext) => (await (await r.get('/api/orders?view=today')).json())[0];
+const lastOrder = async (r: APIRequestContext) =>
+  (await (await r.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json())[0];
 
 test('no open offer: the cart is what it always was, before one is made and after it is taken away', async ({
   page,

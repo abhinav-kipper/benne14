@@ -1,9 +1,11 @@
 // Small helpers for API route handlers.
 import 'server-only';
+import { createHash } from 'node:crypto';
 import { after, NextResponse } from 'next/server';
 import { OrderError } from './pricing';
 import { checkKioskKey, makeKioskKey } from './kioskkey';
 import { FailureLimiter } from './ratelimit';
+import { pushToAll } from './push';
 import { getStore } from './store';
 import { StoreError } from './store/memory';
 import { clip } from './system';
@@ -107,6 +109,8 @@ export function limited(key: string, max: number, ms: number): boolean {
 export const staffPin = () => (process.env.STAFF_PIN ?? (process.env.NODE_ENV === 'production' ? '' : '1414')).trim();
 export const ownerPin = () => (process.env.OWNER_PIN ?? '').trim();
 const sent = (req: Request) => req.headers.get('x-staff-pin')?.trim() ?? '';
+// Did the request carry a PIN at all? (One without is refused, but is nobody's wrong guess.)
+export const pinSent = (req: Request) => !!sent(req);
 export function staffOk(req: Request): boolean {
   const pin = sent(req);
   return !!pin && ((!!staffPin() && pin === staffPin()) || (!!ownerPin() && pin === ownerPin()));
@@ -122,11 +126,62 @@ function ownerOk(req: Request): boolean {
 const pinFailures = new FailureLimiter(30, 10 * 60_000);
 export const clientKey = (req: Request) =>
   req.headers.get('x-forwarded-for')?.split(',')[0].trim() || req.headers.get('x-real-ip') || 'local';
+// The memory above is one server copy's, and the host runs several and restarts them, so the count
+// is also kept in the database (migration 0030): each wrong PIN is written there after the answer
+// has gone out, and what the database then says (30 from this address in ten minutes, on any copy)
+// locks the address here too. Only wrong PINs touch the database: a right one costs nothing extra.
+// Twenty wrong PINs in ten minutes from anywhere is somebody guessing: the owner's phone is told.
+const PIN_WINDOW_MS = 10 * 60_000;
+const GUESSING = 20;
+const lockedByDb = new Map<string, number>(); // address → locked until
+let toldAt = 0;
+const scramble = (key: string) => createHash('sha256').update(`pin|${key}`).digest('hex').slice(0, 16);
+function noteWrongPin(key: string) {
+  const save = async () => {
+    try {
+      const store = getStore();
+      const now = Date.now();
+      const { mine, all } = await store.pinFail(scramble(key), new Date(now - PIN_WINDOW_MS).toISOString());
+      if (mine >= pinFailures.max) {
+        if (lockedByDb.size > 5000) lockedByDb.clear(); // bound memory
+        lockedByDb.set(key, now + PIN_WINDOW_MS);
+      }
+      if (all >= GUESSING && now - toldAt > PIN_WINDOW_MS) {
+        toldAt = now;
+        await store.logError({
+          source: 'server',
+          message: PIN_GUESSING,
+          detail: `${all} wrong PINs in ten minutes, ${mine} of them from one address`,
+          build: BUILD_ID,
+          device: null,
+        });
+        await pushToAll(store, {
+          title: 'Someone is guessing the PIN',
+          body: `${all} wrong PINs in the last ten minutes. If this is not your staff, change the staff PIN.`,
+          tag: 'pin-guessing',
+        });
+      }
+    } catch {
+      // the database's count is the second line: this copy's own memory has already counted it
+    }
+  };
+  try {
+    after(save);
+  } catch {
+    void save(); // outside a request (tests): just don't wait for it
+  }
+}
+export const PIN_GUESSING = 'Someone is guessing the PIN';
 function pinCheck(req: Request, ok: (r: Request) => boolean, failures = pinFailures): 'ok' | 'bad' | 'locked' {
   const key = clientKey(req);
-  if (failures.locked(key)) return 'locked';
+  const locked = failures.locked(key) || (failures === pinFailures && (lockedByDb.get(key) ?? 0) > Date.now());
+  // A locked address still lets through a device the PIN was typed on before, when it sends the right
+  // PIN (knownDevice, below): the kitchen's tablet shares the shop's Wi-Fi address with every
+  // customer's phone, and a stranger's guessing must not blank the kitchen.
+  if (locked) return failures === pinFailures && knownDevice(req) && ok(req) ? 'ok' : 'locked';
   if (ok(req)) return 'ok';
   failures.fail(key);
+  if (failures === pinFailures) noteWrongPin(key);
   return 'bad';
 }
 // The staff PIN typed at the kiosk's pay step during a test run. Its wrong tries are counted apart:
@@ -143,6 +198,13 @@ export const isOwner = (req: Request) => ownerOk(req);
 const keyExtra = () => process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
 export const kioskOk = (req: Request) => checkKioskKey(req.headers.get('x-kiosk-key'), staffPin(), keyExtra());
 export const newKioskKey = () => makeKioskKey(staffPin(), keyExtra());
+// A device a PIN was typed on, and accepted, gets a key of the same kind (POST /api/staff) and sends
+// it with its PIN. It opens nothing by itself: it only keeps that device working while its address is
+// locked for wrong PINs. Changing the staff PIN makes every such key worthless, like the kiosk's.
+function knownDevice(req: Request) {
+  return checkKioskKey(req.headers.get('x-staff-key'), staffPin(), `staff|${keyExtra()}`);
+}
+export const newStaffKey = () => makeKioskKey(staffPin(), `staff|${keyExtra()}`);
 export const staffDenied = (r: 'bad' | 'locked') =>
   r === 'locked'
     ? json({ error: 'Too many wrong PINs. Wait 10 minutes and try again.' }, 429)

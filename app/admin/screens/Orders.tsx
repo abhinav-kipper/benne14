@@ -13,7 +13,7 @@ export function Orders(p: Ctx & { refreshLive: () => void }) {
   const today = istDay();
   const [day, setDay] = useState(today); // an earlier day: to find an order someone comes back about
   const past = day !== today;
-  const live = useTodayOrders(true, 5000) ?? [];
+  const live = useTodayOrders(true, 5000, p.pin) ?? [];
   const [old, setOld] = useState<{ day: string; orders: Order[] | null; err?: string }>({ day: '', orders: null });
   useEffect(() => {
     if (!past) return;

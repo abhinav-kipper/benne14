@@ -253,6 +253,28 @@ export async function noteSeen(db: Db, what: Seen) {
       .lt('id', (data as { id: number }).id - MAX_SEEN);
 }
 
+// A wrong PIN, kept and counted (migration 0030). Before the migration: nothing kept, both counts 0.
+export async function pinFail(db: Db, who: string, sinceIso: string): Promise<{ mine: number; all: number }> {
+  const { data, error } = await db.from('pin_failures').insert({ who }).select('id').maybeSingle();
+  if (missing(error)) return { mine: 0, all: 0 };
+  if (error) throw new StoreError(error.message, 500);
+  const id = (data as { id: number } | null)?.id ?? 0;
+  if (id && id % 200 === 0)
+    await db
+      .from('pin_failures')
+      .delete()
+      .lt('id', id - 5000);
+  const count = async (mine: boolean) => {
+    let q = db.from('pin_failures').select('id', { count: 'exact', head: true }).gte('at', sinceIso);
+    if (mine) q = q.eq('who', who);
+    const r = await q;
+    if (r.error) throw new StoreError(r.error.message, 500);
+    return r.count ?? 0;
+  };
+  const [mine, all] = await Promise.all([count(true), count(false)]);
+  return { mine, all };
+}
+
 export async function listSeen(db: Db, sinceIso: string): Promise<{ at: string; what: string }[]> {
   const out: { at: string; what: string }[] = [];
   // Supabase returns at most 1000 rows per request: page through (a week of a busy shop is a few hundred).

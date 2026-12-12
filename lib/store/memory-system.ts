@@ -32,6 +32,7 @@ export class MemorySystem {
   private errors: ErrorEntry[] = [];
   private timings: Timing[] = [];
   private seen: { at: string; what: string }[] = [];
+  private pinFails: { at: string; who: string }[] = [];
   private visits = new Map<string, Visit>();
   protected get errorCount() {
     return this.errors.length;
@@ -91,6 +92,12 @@ export class MemorySystem {
   async noteSeen(what: Seen) {
     this.seen.unshift({ at: new Date().toISOString(), what });
     this.seen.length = Math.min(this.seen.length, MAX_SEEN);
+  }
+  async pinFail(who: string, sinceIso: string) {
+    this.pinFails.unshift({ at: new Date().toISOString(), who });
+    this.pinFails.length = Math.min(this.pinFails.length, 5000);
+    const recent = this.pinFails.filter((r) => r.at >= sinceIso);
+    return { mine: recent.filter((r) => r.who === who).length, all: recent.length };
   }
   async listSeen(sinceIso: string) {
     return this.seen.filter((r) => r.at >= sinceIso);

@@ -239,7 +239,9 @@ async function byKey(request: APIRequestContext, n: number): Promise<Bill> {
 }
 
 test('placing an order twice never made a second one', async ({ request }) => {
-  const today = (await (await request.get('/api/orders?view=today')).json()) as Bill[];
+  const today = (await (
+    await request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })
+  ).json()) as Bill[];
   expect(today).toHaveLength(40);
   expect(today.map((o) => +o.token).sort((a, b) => a - b)).toEqual(PLAN.map((p) => p.n));
 });

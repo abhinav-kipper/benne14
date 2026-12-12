@@ -131,6 +131,10 @@ export interface Store {
   // Menus opened from the table card (lib/seen.ts, migration 0028). Before it is run nothing is kept
   // and nothing is listed. noteSeen never throws: counting must never be what breaks a customer's page.
   noteSeen(what: Seen): Promise<void>;
+  // A wrong PIN (migration 0030): keeps it under `who` (a scramble of the address, 16 hex) and says
+  // how many wrong PINs came since `sinceIso`, from that address and from anywhere. Before the
+  // migration is run nothing is kept and both counts are 0 (the server's own memory still counts).
+  pinFail(who: string, sinceIso: string): Promise<{ mine: number; all: number }>;
   listSeen(sinceIso: string): Promise<{ at: string; what: string }[]>; // every open since then, any order
   // Kiosk visits' diaries (lib/visit.ts, migration 0029). Before it is run nothing is kept and nothing
   // is listed. saveVisits never throws, and a visit sent twice is kept once: watching how the kiosk is

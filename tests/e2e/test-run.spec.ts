@@ -21,14 +21,19 @@ const type = async (page: Page, pad: string, pin: string) => {
   for (const d of pin) await page.getByTestId(pad).getByRole('button', { name: d, exact: true }).click();
 };
 const today = async (page: Page) =>
-  (await (await page.request.get('/api/orders?view=today')).json()) as { id: string; token: string; test?: boolean }[];
+  (await (await page.request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json()) as {
+    id: string;
+    token: string;
+    test?: boolean;
+  }[];
 
 test('a test run: PIN to start, test orders through kiosk, kitchen and TV, and nothing in the day’s orders', async ({
   browser,
   request,
 }) => {
   test.setTimeout(120_000);
-  const before = (await (await request.get('/api/orders?view=today')).json()).length as number;
+  const before = (await (await request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json())
+    .length as number;
 
   // Off: the kiosk is as it always is, and a test checkout is refused.
   const kiosk = await browser.newPage({ viewport: { width: 800, height: 1280 } });
@@ -103,7 +108,11 @@ test('a test run: PIN to start, test orders through kiosk, kitchen and TV, and n
   await expect(tv.locator('[data-testid="board-hero"]:not(.part)')).toContainText('T1', { timeout: TV_WAIT });
 
   // The phone bill says what it is, with no invoice number.
-  const live = (await (await request.get('/api/orders')).json()) as { id: string; token: string; test?: boolean }[];
+  const live = (await (await request.get('/api/orders', { headers: { 'x-staff-pin': '2468' } })).json()) as {
+    id: string;
+    token: string;
+    test?: boolean;
+  }[];
   const t1 = live.find((o) => o.token === 'T1')!;
   expect(t1.test).toBe(true);
   const bill = await browser.newPage({ viewport: { width: 400, height: 800 } });
@@ -144,9 +153,11 @@ test('a test run: PIN to start, test orders through kiosk, kitchen and TV, and n
   await owner.getByTestId('testrun-stop').click();
   await expect(owner.getByTestId('testrun-start')).toBeVisible();
   expect((await (await request.get('/api/kiosk')).json()).test).toBe(false);
-  expect(((await (await request.get('/api/orders')).json()) as { token: string }[]).some((o) => o.token === 'T1')).toBe(
-    true,
-  );
+  expect(
+    (
+      (await (await request.get('/api/orders', { headers: { 'x-staff-pin': '2468' } })).json()) as { token: string }[]
+    ).some((o) => o.token === 'T1'),
+  ).toBe(true);
   const again = await browser.newPage({ viewport: { width: 800, height: 1280 } });
   await again.goto('/kiosk');
   await expect(again.getByTestId('start')).toBeVisible();

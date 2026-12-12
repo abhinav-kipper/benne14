@@ -42,7 +42,12 @@ export default function Admin() {
       setPin(null);
     }
   }, []);
-  const live = useLiveOrders(5000);
+  const pinRefused = useCallback(() => {
+    localStorage.removeItem(PIN_KEY);
+    setNote('The PIN was changed. Enter the new PIN.');
+    setPin(null);
+  }, []);
+  const live = useLiveOrders(5000, 5000, pin, pinRefused); // the full list needs the PIN
   useWatch('owner', tab);
   // The shop's screens and anything that needs a look, for the line on Today and the System page.
   const [sys, setSys] = useState<SystemReport | null>(null);

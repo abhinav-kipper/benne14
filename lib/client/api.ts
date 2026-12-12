@@ -6,6 +6,7 @@ import type { CartLine } from '../pricing';
 import type { Overrides } from '../menu';
 import type { Order, OrderStatus, OrderType, PayMethod } from '../orders';
 import { ApiError, call, callList, callOrder, callPayCheck } from './http';
+import { keep, kept } from './keep';
 
 // direct: the shop's own QR, staff confirm (only when no gateway is set up). page: the gateway's
 // payment page in a frame. qr: a QR drawn from the gateway's UPI link; those two confirm by
@@ -21,6 +22,51 @@ export function kioskHeader(): Record<string, string> {
   } catch {
     return {};
   }
+}
+
+// May this device be offered the kiosk's set-up pad? A stranger's phone that opens /kiosk is told
+// there is nothing there. The pad is for: the set-up address (/kiosk?setup), a device that was set up
+// as the kiosk before (its key, or the mark kept below with a cookie copy, so a tablet whose storage
+// was emptied or whose PIN was changed is asked again as it always was), and the kiosk installed as
+// an app. Hiding the pad is tidiness, not the lock: the lock is the PIN and its wrong-try limit.
+const WAS_KIOSK = 'benne14.wasKiosk';
+const WAS_KIOSK_COOKIE = 'b14wk';
+export function markKiosk() {
+  keep(WAS_KIOSK, WAS_KIOSK_COOKIE, '1');
+}
+export function mayBeKiosk(): boolean {
+  try {
+    if (new URLSearchParams(location.search).has('setup')) return true;
+    if (matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) return true;
+  } catch {
+    // an old browser without one of these: the checks below still run
+  }
+  try {
+    return !!kept(WAS_KIOSK, WAS_KIOSK_COOKIE).value || !!localStorage.getItem(KIOSK_KEY);
+  } catch {
+    return true; // storage cannot be read at all: never hide the pad from what may be the shop's tablet
+  }
+}
+
+// What a screen that holds the staff PIN sends with it: the PIN, and the key this device was given
+// when the PIN was last typed or checked here (kept like the PIN, with a cookie copy). The key keeps
+// the kitchen working while the shop's address is locked out for somebody's wrong PINs.
+const STAFF_KEY = 'benne14.staffKey';
+const STAFF_KEY_COOKIE = 'b14sk';
+let staffKey: string | null | undefined; // read once: the kitchen sends it every second and a half
+export function staffHeaders(pin: string): Record<string, string> {
+  if (staffKey === undefined) {
+    try {
+      staffKey = kept(STAFF_KEY, STAFF_KEY_COOKIE).value;
+    } catch {
+      staffKey = null; // no storage: the PIN goes alone
+    }
+  }
+  return staffKey ? { 'x-staff-pin': pin, 'x-staff-key': staffKey } : { 'x-staff-pin': pin };
+}
+function keepStaffKey(k: string) {
+  staffKey = k;
+  keep(STAFF_KEY, STAFF_KEY_COOKIE, k);
 }
 
 // An order's stamp card must look like one: an answer of any other shape is a failed request, and
@@ -77,6 +123,7 @@ export const api = {
     } catch {
       // no storage: the tablet will ask again after a reload
     }
+    markKiosk();
   },
   // The stamp card: a number's card for the kiosk's cart, and an order's card for the phone bill
   // (which may also give a number for today's order that has none).
@@ -100,17 +147,34 @@ export const api = {
       body: JSON.stringify({ code, lines }),
     }),
   order: (id: string) => callOrder<Order>(`/api/orders/${id}`),
-  live: () => callList<Order>('/api/orders'),
-  today: () => callList<Order>('/api/orders?view=today'),
+  // The full lists are for the kitchen and the owner app: they need the PIN (the owner's works too).
+  live: (pin: string) => callList<Order>('/api/orders', { headers: staffHeaders(pin) }),
+  today: (pin: string) => callList<Order>('/api/orders?view=today', { headers: staffHeaders(pin) }),
+  // The TV's list: open, and only what the wall shows (lib/wall.ts). Its ids are stand-ins.
+  wall: () => callList<Order>('/api/orders?view=board'),
   collected: () => callList<{ id: string; token: string; auto?: boolean }>('/api/orders?view=collected'),
   menu: () => call<Overrides>('/api/menu'),
-  checkPin: (pin: string, who: 'staff' | 'owner' = 'staff') =>
-    call<{ ok: true }>(`/api/staff${who === 'owner' ? '?for=owner' : ''}`, {
+  checkPin: async (pin: string, who: 'staff' | 'owner' = 'staff') => {
+    const r = await call<{ ok: true; key?: string }>(`/api/staff${who === 'owner' ? '?for=owner' : ''}`, {
       method: 'POST',
-      headers: { 'x-staff-pin': pin },
-    }),
+      headers: staffHeaders(pin),
+    });
+    if (typeof r.key === 'string') keepStaffKey(r.key);
+    return r;
+  },
+  // A screen that kept its PIN from before these keys existed (or whose key was lost) asks for one
+  // quietly. A failure changes nothing: the PIN works without it.
+  knowDevice: async (pin: string) => {
+    if (staffHeaders(pin)['x-staff-key']) return;
+    await api.checkPin(pin).catch(() => {});
+  },
+  // Only the kiosk that placed the order cancels it or says "I've paid": its key goes along.
   claim: (id: string, action: 'paid' | 'cancel') =>
-    callOrder<Order>(`/api/orders/${id}/claim`, { method: 'POST', body: JSON.stringify({ action }) }),
+    callOrder<Order>(`/api/orders/${id}/claim`, {
+      method: 'POST',
+      body: JSON.stringify({ action }),
+      headers: kioskHeader(),
+    }),
   mockPay: (id: string) => callOrder<Order>(`/api/orders/${id}/pay`, { method: 'POST' }),
   // The payment gateway, for the kiosk's UPI screen: how to show this order's payment, and "is it paid yet?"
   gatewayStart: (id: string) =>
@@ -118,6 +182,7 @@ export const api = {
     call<GatewayView>(`/api/orders/${id}/gateway`, {
       method: 'POST',
       body: JSON.stringify({ action: 'start' }),
+      headers: kioskHeader(),
       timeoutMs: 16_000,
     }),
   gatewayCheck: (id: string) =>
@@ -126,6 +191,7 @@ export const api = {
       {
         method: 'POST',
         body: JSON.stringify({ action: 'check' }),
+        headers: kioskHeader(),
       },
     ),
   // `from` = the status this screen shows; the server refuses (409) if another screen changed it first.
@@ -134,13 +200,13 @@ export const api = {
     callOrder<Order>(`/api/orders/${id}/given`, {
       method: 'POST',
       body: JSON.stringify({ line, count, from }),
-      headers: { 'x-staff-pin': pin },
+      headers: staffHeaders(pin),
     }),
   setStatus: (id: string, to: OrderStatus, pin: string, from?: OrderStatus) =>
     callOrder<Order>(`/api/orders/${id}/status`, {
       method: 'POST',
       body: JSON.stringify({ to, from }),
-      headers: { 'x-staff-pin': pin },
+      headers: staffHeaders(pin),
     }),
 };
 
