@@ -1832,7 +1832,13 @@ test('only a tablet staff have set up can place orders; setting one up takes the
   // a brand-new tablet: the kiosk asks staff for the PIN once, then customers can order
   const ctx = await browser.newContext({ viewport: { width: 800, height: 1280 }, extraHTTPHeaders: {} });
   const kiosk = await ctx.newPage();
+  // a phone that was never the kiosk (a customer who changed the menu's address) is offered nothing
   await kiosk.goto('/kiosk');
+  await expect(kiosk.getByTestId('kiosk-nothing')).toContainText('Page not found');
+  await expect(kiosk.getByTestId('kiosk-setup')).toHaveCount(0);
+  await expect(kiosk.getByTestId('pin-gate')).toHaveCount(0);
+  // staff open the set-up address
+  await kiosk.goto('/kiosk?setup');
   const setup = kiosk.getByTestId('kiosk-setup');
   await expect(setup).toContainText('Set up this kiosk');
   for (const d of STAFF_PIN) await setup.getByRole('button', { name: d, exact: true }).click();
@@ -1842,10 +1848,17 @@ test('only a tablet staff have set up can place orders; setting one up takes the
   await kiosk.getByTestId('add-to-order').click();
   await kiosk.getByTestId('cartbar').click();
   await expect(kiosk.getByTestId('cart-line')).toHaveCount(1);
-  // it stays set up after a reload
-  await kiosk.reload();
+  // it stays set up after a reload, at the plain kiosk address too
+  await kiosk.goto('/kiosk');
   await expect(kiosk.getByTestId('start')).toBeVisible();
   await expect(kiosk.getByTestId('kiosk-setup')).toHaveCount(0);
+  await expect(kiosk.getByTestId('kiosk-nothing')).toHaveCount(0);
+  // its key is lost or refused (storage emptied, or the staff PIN changed): it is the shop's tablet
+  // still, so it is asked for the PIN again and never told there is nothing here
+  await kiosk.evaluate(() => localStorage.removeItem('benne14.kioskKey'));
+  await kiosk.reload();
+  await expect(kiosk.getByTestId('kiosk-setup')).toContainText('Set up this kiosk');
+  await expect(kiosk.getByTestId('kiosk-nothing')).toHaveCount(0);
   await ctx.close();
 });
 

@@ -362,7 +362,8 @@ for (const [path, name, quietMax, quietMin] of [
     let collected = 0;
     const times: string[] = []; // when it asked, for the message if a count is off
     const order = { id: '00000000-0000-4000-8000-000000000001', token: '901', status: 'new', lines: [], given: [] };
-    await page.route('**/api/orders', async (route) => {
+    // the TV asks for the wall's list, the kitchen for the full one
+    await page.route(path === '/board' ? '**/api/orders?view=board' : '**/api/orders', async (route) => {
       asked++;
       times.push(`${Date.now() % 100_000}${open ? '+' : ''}`);
       await route.fulfill({ json: open ? [order] : [] });

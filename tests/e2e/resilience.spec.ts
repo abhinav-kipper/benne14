@@ -70,7 +70,7 @@ test('TV board shows when it is offline and recovers by itself', async ({ page }
   await page.goto('/board');
   // one or two missed answers, as on a Wi-Fi that drops for a moment, show nothing
   let dropped = 0;
-  await page.route('**/api/orders', (r) => (dropped++ < 2 ? r.abort('internetdisconnected') : r.fallback()));
+  await page.route('**/api/orders?view=board', (r) => (dropped++ < 2 ? r.abort('internetdisconnected') : r.fallback()));
   let shown = 0;
   for (let i = 0; i < 60 && dropped <= 2; i++) {
     shown += await page.getByText('reconnecting').count();
@@ -80,13 +80,13 @@ test('TV board shows when it is offline and recovers by itself', async ({ page }
   await page.waitForTimeout(1000);
   shown += await page.getByText('reconnecting').count();
   expect(shown).toBe(0); // and the sign was never on screen
-  await page.unroute('**/api/orders');
+  await page.unroute('**/api/orders?view=board');
   // really gone: the sign shows after a few seconds, and leaves with the first answer
-  await page.route('**/api/orders', (r) => r.abort('internetdisconnected'));
+  await page.route('**/api/orders?view=board', (r) => r.abort('internetdisconnected'));
   await page.waitForTimeout(3000);
   await expect(page.getByText('reconnecting')).toHaveCount(0); // not yet
   await expect(page.getByText('reconnecting')).toBeVisible({ timeout: 12_000 });
-  await page.unroute('**/api/orders');
+  await page.unroute('**/api/orders?view=board');
   await expect(page.getByText('reconnecting')).toHaveCount(0, { timeout: 5000 });
 });
 
@@ -1214,8 +1214,9 @@ test('kitchen: the PIN survives a wiped storage, and a PIN the server refuses is
   ).json();
   await page.request.post(`/api/orders/${o.id}/status`, { data: { to: 'new' }, headers: { 'x-staff-pin': PIN } });
   await page.goto('/kitchen');
-  await page.getByTestId(`go-${o.token}`).click(); // the first tap is where the server says no
+  // the kitchen's list of orders needs the PIN, so the server says no at once, before any tap
   await expect(page.getByTestId('pin-gate')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId(`go-${o.token}`)).toHaveCount(0); // and no order was shown on a refused PIN
   await expect(page.getByTestId('pin-gate')).toContainText('The PIN was changed');
   expect(await page.evaluate(() => document.cookie)).not.toContain('b14staff');
   expect(await page.evaluate(() => localStorage.getItem('benne14.staffPin'))).toBeNull();

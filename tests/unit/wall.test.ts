@@ -18,7 +18,7 @@ const order: Order = {
       qty: 2,
       unitPrice: 219,
       lineTotal: 438,
-      mods: [{ id: 'extra-butter', label: 'Extra butter', price: 20 }] as Order['lines'][number]['mods'],
+      mods: [{ id: 'extra-butter', label: 'Extra butter', price: 20 }] as unknown as Order['lines'][number]['mods'],
       notes: [{ id: 'less-spicy', label: 'Less spicy' }],
     },
     { itemId: 'filter-coffee', name: 'Filter Coffee', qty: 1, unitPrice: 49, lineTotal: 49, mods: [], notes: [] },
