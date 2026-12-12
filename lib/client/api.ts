@@ -27,8 +27,8 @@ export function kioskHeader(): Record<string, string> {
 // May this device be offered the kiosk's set-up pad? A stranger's phone that opens /kiosk is told
 // there is nothing there. The pad is for: the set-up address (/kiosk?setup), a device that was set up
 // as the kiosk before (its key, or the mark kept below with a cookie copy, so a tablet whose storage
-// was emptied or whose PIN was changed is asked again as it always was), and the kiosk installed as
-// an app. Hiding the pad is tidiness, not the lock: the lock is the PIN and its wrong-try limit.
+// was emptied or whose PIN was changed is asked again as it always was), the kiosk installed as an
+// app, and any screen as large as a tablet (so the shop's own tablet is never left at a dead end). Hiding the pad is tidiness, not the lock: the lock is the PIN and its wrong-try limit.
 const WAS_KIOSK = 'benne14.wasKiosk';
 const WAS_KIOSK_COOKIE = 'b14wk';
 export function markKiosk() {
@@ -38,6 +38,9 @@ export function mayBeKiosk(): boolean {
   try {
     if (new URLSearchParams(location.search).has('setup')) return true;
     if (matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) return true;
+    // A screen the size of a tablet may be the shop's own, wiped clean: staff must find the PIN pad
+    // they know there, with nothing to read or remember. A customer's phone is narrower than this.
+    if (Math.min(screen.width, screen.height) >= 600) return true;
   } catch {
     // an old browser without one of these: the checks below still run
   }
@@ -162,11 +165,15 @@ export const api = {
     if (typeof r.key === 'string') keepStaffKey(r.key);
     return r;
   },
-  // A screen that kept its PIN from before these keys existed (or whose key was lost) asks for one
-  // quietly. A failure changes nothing: the PIN works without it.
-  knowDevice: async (pin: string) => {
-    if (staffHeaders(pin)['x-staff-key']) return;
-    await api.checkPin(pin).catch(() => {});
+  // A screen that holds a PIN asks for its key each time it loads (one request): a tablet from
+  // before these keys existed gets one, and a key made worthless meanwhile is replaced. False when
+  // it could not be had just now; the PIN works without it, and the screen asks again later.
+  knowDevice: async (pin: string): Promise<boolean> => {
+    try {
+      return typeof (await api.checkPin(pin)).key === 'string';
+    } catch {
+      return false;
+    }
   },
   // Only the kiosk that placed the order cancels it or says "I've paid": its key goes along.
   claim: (id: string, action: 'paid' | 'cancel') =>

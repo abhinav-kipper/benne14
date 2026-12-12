@@ -1829,16 +1829,23 @@ test('only a tablet staff have set up can place orders; setting one up takes the
   expect((await stranger.post('/api/orders', { data: body, headers: { 'x-kiosk-key': key } })).status()).toBe(201);
   await stranger.dispose();
 
-  // a brand-new tablet: the kiosk asks staff for the PIN once, then customers can order
+  // a customer's phone (they changed the menu's address to /kiosk) is offered nothing
+  const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: {} });
+  const phone = await phoneCtx.newPage();
+  await phone.goto('/kiosk');
+  await expect(phone.getByTestId('kiosk-nothing')).toContainText('Page not found');
+  await expect(phone.getByTestId('kiosk-setup')).toHaveCount(0);
+  await expect(phone.getByTestId('pin-gate')).toHaveCount(0);
+  // the owner tries the kiosk on a phone: the set-up address shows the pad there too
+  await phone.goto('/kiosk?setup');
+  await expect(phone.getByTestId('kiosk-setup')).toContainText('Set up this kiosk');
+  await phoneCtx.close();
+
+  // a brand-new tablet (or the shop's own, wiped clean): a screen that size is shown the PIN pad at
+  // the plain address, nothing to remember; staff type the PIN once, then customers can order
   const ctx = await browser.newContext({ viewport: { width: 800, height: 1280 }, extraHTTPHeaders: {} });
   const kiosk = await ctx.newPage();
-  // a phone that was never the kiosk (a customer who changed the menu's address) is offered nothing
   await kiosk.goto('/kiosk');
-  await expect(kiosk.getByTestId('kiosk-nothing')).toContainText('Page not found');
-  await expect(kiosk.getByTestId('kiosk-setup')).toHaveCount(0);
-  await expect(kiosk.getByTestId('pin-gate')).toHaveCount(0);
-  // staff open the set-up address
-  await kiosk.goto('/kiosk?setup');
   const setup = kiosk.getByTestId('kiosk-setup');
   await expect(setup).toContainText('Set up this kiosk');
   for (const d of STAFF_PIN) await setup.getByRole('button', { name: d, exact: true }).click();

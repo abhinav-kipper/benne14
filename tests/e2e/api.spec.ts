@@ -703,6 +703,19 @@ test('orders are not for strangers: the full lists need the PIN, and the wall’
   expect((await (await request.post(`/api/orders/${o.id}/claim`, { data: { action: 'cancel' } })).json()).status).toBe(
     'cancelled',
   );
+  // A TV still on the code from before this release asks for the plain list, saying it is the board:
+  // it is given the wall's list, never the full one; any other page saying nothing gets a plain no.
+  const oldTv = await stranger.get('/api/orders', { headers: { referer: `${baseURL}/board` } });
+  expect(oldTv.status()).toBe(200);
+  expect(await oldTv.text()).not.toContain(o.id);
+  for (const x of (await oldTv.json()) as { id: string; total: number }[]) {
+    expect(x.id).toMatch(/^w[a-f0-9]{20}$/);
+    expect(x.total).toBe(0);
+  }
+  expect((await stranger.get('/api/orders', { headers: { referer: `${baseURL}/kitchen` } })).status()).toBe(401);
+  expect((await stranger.get('/api/orders?view=today', { headers: { referer: `${baseURL}/board` } })).status()).toBe(
+    401,
+  );
   await stranger.dispose();
 });
 
@@ -729,6 +742,10 @@ test('wrong PINs: the address is locked, a known device keeps working, and the o
   expect((await request.get('/api/orders', H(PIN, { 'x-staff-key': 'k1.abcdefgh.' + 'A'.repeat(32) }))).status()).toBe(
     429,
   );
+  // …for its own PIN only: with the key, the owner's PIN (which works there when nothing is locked)
+  // reads "locked" whether right or wrong, so the pass is never a way to try PINs
+  expect((await request.post('/api/staff?for=owner', H(PIN, { 'x-staff-key': key }))).status()).toBe(429);
+  expect((await request.post('/api/staff?for=owner', H('246810', { 'x-staff-key': key }))).status()).toBe(429);
   // the TV and the menu are untouched by the lock
   expect((await request.get('/api/orders?view=board', { headers: { 'x-forwarded-for': ip } })).status()).toBe(200);
   // and the owner's technical page has the word
@@ -740,7 +757,14 @@ test('wrong PINs: the address is locked, a known device keeps working, and the o
         ).json(),
       ),
     )
-    .toContain('Someone is guessing the PIN');
+    .toContain('many wrong PINs');
+  // a note for the owner to read, never an error that turns the System page red
+  const sys = JSON.stringify(
+    await (
+      await request.get('/api/admin/system', { headers: { 'x-staff-pin': PIN, 'x-forwarded-for': '10.9.9.9' } })
+    ).json(),
+  );
+  expect(sys).not.toContain('many wrong PINs');
 });
 
 test('the TV shows numbers and names with no PIN, and is never sent an order’s id', async ({ browser, request }) => {
@@ -763,4 +787,6 @@ test('the TV shows numbers and names with no PIN, and is never sent an order’s
   expect(sent.join('')).toContain('Board Guest');
   expect(sent.join('')).not.toContain(o.id);
   await ctx.close();
+  // off the board again: other tests count what this shared board is making
+  for (const to of ['cooking', 'ready', 'handed_over']) await status(request, o.id, { to });
 });

@@ -225,6 +225,15 @@ async function place(req: Request) {
   }
 }
 
+// The page a request says it came from ("/board"), or '' when it does not say.
+function pageOf(req: Request): string {
+  try {
+    return new URL(req.headers.get('referer') ?? '').pathname;
+  } catch {
+    return '';
+  }
+}
+
 // Orders for the screens. The full lists carry each order's id, items and amounts, so they are for
 // the kitchen and the owner app only and need the staff PIN:
 //   (no view)        live orders, for the kitchen and the owner app
@@ -238,7 +247,12 @@ export const GET = (req: Request) => timed('orders.list', () => list(req), true)
 async function list(req: Request) {
   try {
     const view = new URL(req.url).searchParams.get('view');
-    const wall = view === 'board' || view === 'collected';
+    // A TV still running the code from before its own list existed asks for the plain list with no
+    // PIN. It is answered with the wall's list (the same open, harmless one), so a TV that is slow
+    // to reload itself for this release keeps showing numbers instead of "reconnecting". It is told
+    // apart by the page it says it is on; saying so falsely earns nothing but the wall's list.
+    const oldTv = !view && !pinSent(req) && pageOf(req) === '/board';
+    const wall = view === 'board' || view === 'collected' || oldTv;
     if (!wall) {
       // A request with no PIN at all is not a guess (a screen still on last week's code, a stranger
       // looking): it is refused without counting towards the wrong-PIN lockout.

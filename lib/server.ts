@@ -130,12 +130,15 @@ export const clientKey = (req: Request) =>
 // is also kept in the database (migration 0030): each wrong PIN is written there after the answer
 // has gone out, and what the database then says (30 from this address in ten minutes, on any copy)
 // locks the address here too. Only wrong PINs touch the database: a right one costs nothing extra.
-// Twenty wrong PINs in ten minutes from anywhere is somebody guessing: the owner's phone is told.
+// Twenty wrong PINs in ten minutes from anywhere may be somebody guessing: the owner's phone is
+// told, once an hour at most.
 const PIN_WINDOW_MS = 10 * 60_000;
 const GUESSING = 20;
+const TELL_EVERY_MS = 60 * 60_000; // one word an hour at most, from each copy of the server
 const lockedByDb = new Map<string, number>(); // address → locked until
 let toldAt = 0;
-const scramble = (key: string) => createHash('sha256').update(`pin|${key}`).digest('hex').slice(0, 16);
+// (salted with the database key, so the table alone cannot be turned back into addresses)
+const scramble = (key: string) => createHash('sha256').update(`pin|${keyExtra()}|${key}`).digest('hex').slice(0, 16);
 function noteWrongPin(key: string) {
   const save = async () => {
     try {
@@ -146,8 +149,9 @@ function noteWrongPin(key: string) {
         if (lockedByDb.size > 5000) lockedByDb.clear(); // bound memory
         lockedByDb.set(key, now + PIN_WINDOW_MS);
       }
-      if (all >= GUESSING && now - toldAt > PIN_WINDOW_MS) {
+      if (all >= GUESSING && now - toldAt > TELL_EVERY_MS) {
         toldAt = now;
+        // a note, not an error: it is for the owner to read, and must not turn the System page red
         await store.logError({
           source: 'server',
           message: PIN_GUESSING,
@@ -156,8 +160,8 @@ function noteWrongPin(key: string) {
           device: null,
         });
         await pushToAll(store, {
-          title: 'Someone is guessing the PIN',
-          body: `${all} wrong PINs in the last ten minutes. If this is not your staff, change the staff PIN.`,
+          title: 'Many wrong PINs',
+          body: `${all} wrong PINs in the last ten minutes. If this is not your staff, someone may be guessing: the address they come from is locked out after 30.`,
           tag: 'pin-guessing',
         });
       }
@@ -171,14 +175,22 @@ function noteWrongPin(key: string) {
     void save(); // outside a request (tests): just don't wait for it
   }
 }
-export const PIN_GUESSING = 'Someone is guessing the PIN';
-function pinCheck(req: Request, ok: (r: Request) => boolean, failures = pinFailures): 'ok' | 'bad' | 'locked' {
+export const PIN_GUESSING = 'NOTE: many wrong PINs';
+function pinCheck(
+  req: Request,
+  ok: (r: Request) => boolean,
+  failures = pinFailures,
+  known = false,
+): 'ok' | 'bad' | 'locked' {
   const key = clientKey(req);
   const locked = failures.locked(key) || (failures === pinFailures && (lockedByDb.get(key) ?? 0) > Date.now());
-  // A locked address still lets through a device the PIN was typed on before, when it sends the right
-  // PIN (knownDevice, below): the kitchen's tablet shares the shop's Wi-Fi address with every
-  // customer's phone, and a stranger's guessing must not blank the kitchen.
-  if (locked) return failures === pinFailures && knownDevice(req) && ok(req) ? 'ok' : 'locked';
+  // A locked address still lets through a device the staff PIN was typed on before (knownDevice,
+  // below): the kitchen's tablet shares the shop's Wi-Fi address with every customer's phone, and a
+  // stranger's guessing must not blank the kitchen. It is let through for the staff PIN itself and
+  // nothing else, and only where the staff PIN is what is asked for (`known`): the key was made from
+  // that PIN, so its holder learns nothing by sending it, while any other PIN (the owner's included)
+  // is answered "locked" whether right or wrong. The pass can never be used to try PINs.
+  if (locked) return known && knownDevice(req) && sent(req) === staffPin() ? 'ok' : 'locked';
   if (ok(req)) return 'ok';
   failures.fail(key);
   if (failures === pinFailures) noteWrongPin(key);
@@ -189,7 +201,7 @@ function pinCheck(req: Request, ok: (r: Request) => boolean, failures = pinFailu
 // tablet (same Wi-Fi address) out of the real orders.
 const testPinFailures = new FailureLimiter(30, 10 * 60_000);
 export const testPinCheck = (req: Request) => pinCheck(req, staffOk, testPinFailures);
-export const staffCheck = (req: Request) => pinCheck(req, staffOk);
+export const staffCheck = (req: Request) => pinCheck(req, staffOk, pinFailures, true);
 export const ownerCheck = (req: Request) => pinCheck(req, ownerOk);
 // For a request whose staff PIN was already accepted: is it the owner's? (Not counted as a wrong PIN.)
 export const isOwner = (req: Request) => ownerOk(req);

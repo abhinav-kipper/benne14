@@ -58,9 +58,22 @@ export default function Kitchen() {
   }, []);
   // The kitchen's list needs its PIN; nothing is asked until the PIN is known.
   const { orders, setOrders, online, refresh, noteLocalChange } = useLiveOrders(1500, QUIET_MS, pin, pinRefused);
-  // A tablet that kept its PIN from before devices were given keys asks for its key once.
+  // The tablet asks for its key (lib/client/api.ts staffHeaders) when it loads, and once a minute
+  // until it has one: the key is what keeps this screen working if someone's wrong PINs get the
+  // shop's address locked.
   useEffect(() => {
-    if (pin) void api.knowDevice(pin);
+    if (!pin) return;
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = async () => {
+      if (stop || (await api.knowDevice(pin)) || stop) return;
+      timer = setTimeout(ask, 60_000);
+    };
+    void ask();
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
   }, [pin]);
   // Clock starts in the browser only: a time rendered at build/server time would never match (React #418).
   const [now, setNow] = useState(0);

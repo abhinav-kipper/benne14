@@ -38,7 +38,8 @@ describe('wrong PINs, counted in the database', () => {
     expect(b.staffCheck(ask(address(), '4321'))).toBe('ok'); // nobody else is locked
   });
 
-  it('a device the PIN was typed on keeps working while its address is locked, with the right PIN only', async () => {
+  it('a device the PIN was typed on keeps working while its address is locked, for the staff PIN only', async () => {
+    vi.stubEnv('OWNER_PIN', '654321');
     const ip = address();
     const s = await copy();
     const key = s.newStaffKey();
@@ -56,6 +57,26 @@ describe('wrong PINs, counted in the database', () => {
     expect(s.staffCheck(ask(ip, '9876', { 'x-staff-key': key }))).toBe('locked');
   });
 
+  it('the pass can never be used to try PINs: the owner’s PIN reads "locked" whether right or wrong', async () => {
+    vi.stubEnv('OWNER_PIN', '654321');
+    const ip = address();
+    const s = await copy();
+    const key = s.newStaffKey(); // someone who knows the staff PIN, hunting for the owner's
+    for (let i = 0; i < 30; i++) s.staffCheck(ask(ip, '0000'));
+    await settle();
+    const withKey = (pin: string) => ask(ip, pin, { 'x-staff-key': key });
+    // where the owner's PIN is asked for, the key is no pass at all
+    expect(s.ownerCheck(withKey('654321'))).toBe('locked');
+    expect(s.ownerCheck(withKey('111111'))).toBe('locked');
+    expect(s.ownerCheck(withKey('4321'))).toBe('locked');
+    // and where the staff PIN is asked for (the owner's works there too, unlocked), the right owner
+    // PIN and a wrong one get the same answer
+    expect(s.staffCheck(withKey('654321'))).toBe('locked');
+    expect(s.staffCheck(withKey('111111'))).toBe('locked');
+    // from an address that is not locked the owner's PIN works as ever
+    expect(s.ownerCheck(ask(address(), '654321'))).toBe('ok');
+  });
+
   it('tells the owner once when wrong PINs come from many addresses, and a few fumbles tell nobody', async () => {
     const s = await copy();
     const store = MemoryStore.shared();
@@ -64,9 +85,12 @@ describe('wrong PINs, counted in the database', () => {
     expect((await store.listErrors(50)).filter((e) => e.message === s.PIN_GUESSING)).toHaveLength(0);
     for (let i = 0; i < 30; i++) s.staffCheck(ask(address(), '0000')); // one try each: no address is locked
     await settle();
+    for (let i = 0; i < 30; i++) s.staffCheck(ask(address(), '0000')); // and it goes on: still one word
+    await settle();
     const told = (await store.listErrors(50)).filter((e) => e.message === s.PIN_GUESSING);
     expect(told).toHaveLength(1);
     expect(told[0].detail).toMatch(/wrong PINs in ten minutes/);
+    expect(told[0].message.startsWith('NOTE: ')).toBe(true); // a note: it never turns the System page red
     expect(JSON.stringify(told)).not.toContain('198.51.100'); // no address is written down
     expect(JSON.stringify(told)).not.toContain('0000'); // nor what was tried
   });

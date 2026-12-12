@@ -74,12 +74,16 @@ refuses it (409) if the order moved on, so two tablets can't undo each other.
   Wrong PINs lock an address out after 30 tries in 10 minutes. Each wrong PIN is also written to the
   database (`pin_failures`, migration 0030: a time and a scramble of the address), so the lock holds
   on every copy of the server and across restarts, and 20 in ten minutes from anywhere tells the
-  owner's phone that someone is guessing. A device a PIN was typed on gets a key (`x-staff-key`) that
-  lets it through a locked address with the right PIN: the kitchen shares the shop's Wi-Fi address
-  with every customer, and their guessing must not blank it.
+  owner's phone once an hour at most (logged as a note, "many wrong PINs"). A device a PIN was typed
+  on gets a key (`x-staff-key`) that lets it through a locked address with the staff PIN, exactly
+  right, and nothing else (never the owner's PIN, so the key is no way to try PINs): the kitchen
+  shares the shop's Wi-Fi address with every customer, and their guessing must not blank it.
 - **An order's id is a secret between the order's own screens.** It opens the phone bill, so it is
   never in anything open: the TV's lists carry a stand-in. `/kiosk` on a device that was never the
-  kiosk says "Page not found"; staff set a tablet up at `/kiosk?setup` (`mayBeKiosk` in `lib/client/api.ts`).
+  kiosk says "Page not found" on a phone-size screen; a tablet-size screen (600 px or more on its
+  short side) is always offered the staff PIN pad, so staff never need a special address, and a phone
+  is set up at `/kiosk?setup` (`mayBeKiosk` in `lib/client/api.ts`). A TV still running the code from
+  before 2026-12-12 asks for the plain list from `/board`; it is answered with the wall's list.
 
 ## API
 
