@@ -71,21 +71,30 @@ refuses it (409) if the order moved on, so two tablets can't undo each other.
 - **Three locks.** The staff PIN (`x-staff-pin`, 4 digits) guards kitchen actions; the owner PIN
   (6 digits, same header) guards `/api/admin/*` and also works wherever the staff PIN does; a kiosk key
   (`x-kiosk-key`, given once to a tablet in exchange for the staff PIN) is needed to place an order.
-  Wrong PINs lock an address out after 30 tries in 10 minutes.
+  Wrong PINs lock an address out after 30 tries in 10 minutes. Each wrong PIN is also written to the
+  database (`pin_failures`, migration 0030: a time and a scramble of the address), so the lock holds
+  on every copy of the server and across restarts, and 20 in ten minutes from anywhere tells the
+  owner's phone that someone is guessing. A device a PIN was typed on gets a key (`x-staff-key`) that
+  lets it through a locked address with the right PIN: the kitchen shares the shop's Wi-Fi address
+  with every customer, and their guessing must not blank it.
+- **An order's id is a secret between the order's own screens.** It opens the phone bill, so it is
+  never in anything open: the TV's lists carry a stand-in. `/kiosk` on a device that was never the
+  kiosk says "Page not found"; staff set a tablet up at `/kiosk?setup` (`mayBeKiosk` in `lib/client/api.ts`).
 
 ## API
 
 | Route | Who | What |
 |---|---|---|
 | `POST /api/orders` | kiosk key | place an order (120 a minute per tablet) |
-| `GET /api/orders` (`?view=today`, `?view=collected`) | open | live orders / today's history / last collected numbers |
+| `GET /api/orders` (`?view=today`) | staff PIN (the owner's works) | live orders / today's history, in full: for the kitchen and the owner app. A request with no PIN is refused without counting as a wrong PIN |
+| `GET /api/orders?view=board`, `?view=collected` | open | the TV's lists: only what the wall shows (`lib/wall.ts`): number, name, status, dish names, a stand-in id; no real ids, prices or payment details |
 | `GET /api/orders/[id]`, `/upi` | open (needs the order id) | one order; its UPI QR while unpaid |
-| `POST /api/orders/[id]/gateway` | open (needs the order id) | start an Easebuzz payment, or ask whether it is paid |
-| `POST /api/orders/[id]/claim` | open (needs the order id) | "I've paid" or cancel, only while unpaid |
+| `POST /api/orders/[id]/gateway` | kiosk key to start; open with the order id to ask | start a payment (the kiosk alone), or ask whether it is paid |
+| `POST /api/orders/[id]/claim` | kiosk key | "I've paid" or cancel, only while unpaid |
 | `POST /api/orders/[id]/pay` | mock payments only | "Simulate payment" in tests and demos |
 | `POST /api/orders/[id]/status`, `/given` | staff PIN | move an order; tick dishes as given |
 | `GET /api/kiosk`, `POST /api/kiosk` | open / staff PIN | kiosk switches; set a tablet up as the kiosk |
-| `GET`/`POST /api/staff` | open, rate-limited | PIN lengths; check a typed PIN |
+| `GET`/`POST /api/staff` | open, rate-limited | PIN lengths; check a typed PIN (a right one is answered with a key for that device) |
 | `GET /api/menu`, `/api/popular` | open | the owner's menu changes (no drafts); best-seller ids |
 | `POST /api/discounts/check` | open, rate-limited | does this code work (for display only) |
 | `/api/admin/*` | owner PIN | reports, CSV, menu, dishes, extras, photos, offers, customers, refunds, system page, notifications |

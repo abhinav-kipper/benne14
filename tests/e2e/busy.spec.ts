@@ -471,7 +471,7 @@ test('TV: shut out by the host’s browser check, it stays on its page, asks rar
   page.on('load', () => loads++);
   let asked = 0;
   let shut = false;
-  await page.route('**/api/orders', (r) =>
+  await page.route('**/api/orders?view=board', (r) =>
     r.fulfill({
       json: [{ id: '00000000-0000-4000-8000-000000000002', token: '902', status: 'new', lines: [], given: [] }],
     }),
@@ -480,7 +480,7 @@ test('TV: shut out by the host’s browser check, it stays on its page, asks rar
     page,
     () => shut,
     (url) => {
-      if (url.endsWith('/api/orders')) asked++;
+      if (url.endsWith('/api/orders?view=board')) asked++;
     },
   );
   await page.setViewportSize({ width: 1920, height: 1080 });
