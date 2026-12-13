@@ -253,7 +253,7 @@ estimate, and `lib/store/` is the storage layer.
 
 Migration `0031_shelf`:
 
-- `shelf_things`: id, shelf (packaging | cutlery | kitchen | dry | spices, or one the owner adds), name, picture (a key
+- `shelf_things`: id, shelf (packaging | cutlery | kitchen | dry | spices), name, picture (a key
   from the drawings), unit (pieces | g | ml), place (order
   on the shelf), removed_at, created_at.
 - `shelf_moves`: id, thing_id, kind (count | bought | threw), qty (integer, smallest unit), paid
