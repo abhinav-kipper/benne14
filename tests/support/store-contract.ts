@@ -857,6 +857,149 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       expect((await s.closingSent(day)).sort()).toEqual(['late', 'start']);
     });
 
+    it('keeps the store: things, moves once per key, tubs, marks', async () => {
+      expect(await s.listShelfThings()).toEqual([]);
+      expect(await s.shelfMarks()).toEqual({});
+      await s.saveShelfThings([
+        { id: 'straws', shelf: 'packaging', name: 'Straws', pic: 'cups', unit: 'pc', step: 10, pos: 4, custom: true },
+        { id: 'bowls', shelf: 'packaging', name: 'Bowls', pic: 'bowls', unit: 'pc', step: 10, pos: 0 },
+      ]);
+      await s.saveShelfThings([
+        {
+          id: 'bowls',
+          shelf: 'packaging',
+          name: 'Paper bowls',
+          pic: 'bowls',
+          unit: 'pc',
+          step: 10,
+          pos: 1,
+          hidden: true,
+        },
+      ]);
+      const things = (await s.listShelfThings()).sort((a, b) => a.id.localeCompare(b.id));
+      expect(things).toEqual([
+        {
+          id: 'bowls',
+          shelf: 'packaging',
+          name: 'Paper bowls',
+          pic: 'bowls',
+          unit: 'pc',
+          step: 10,
+          pos: 1,
+          hidden: true,
+        },
+        { id: 'straws', shelf: 'packaging', name: 'Straws', pic: 'cups', unit: 'pc', step: 10, pos: 4 },
+      ]);
+
+      const m = (key: string, thing: string, qty: number, at: string) => ({
+        key,
+        thing,
+        kind: 'count' as const,
+        qty,
+        paid: null,
+        why: null,
+        by: 'Papa',
+        at,
+      });
+      await s.addShelfMoves([
+        m('aaaaaaaa1', 'bowls', 300, '2026-12-10T16:00:00.000Z'),
+        m('aaaaaaaa2:x', 'straws', 50, '2026-12-11T16:00:00.000Z'),
+      ]);
+      await s.addShelfMoves([{ ...m('aaaaaaaa1', 'bowls', 999, '2026-12-12T16:00:00.000Z') }]); // the same key: left as it is
+      await s.addShelfMoves([
+        {
+          key: 'bbbbbbbb1',
+          thing: 'bowls',
+          kind: 'bought',
+          qty: 500,
+          paid: 450,
+          why: null,
+          by: null,
+          at: '2026-12-12T10:00:00.000Z',
+        },
+        {
+          key: 'bbbbbbbb2',
+          thing: 'bowls',
+          kind: 'threw',
+          qty: 20,
+          paid: null,
+          why: 'broken',
+          by: null,
+          at: '2026-12-12T11:00:00.000Z',
+        },
+      ]);
+      const moves = await s.shelfMoves('2026-12-01T00:00:00.000Z');
+      expect(moves.map((x) => [x.key, x.qty])).toEqual([
+        ['aaaaaaaa1', 300], // a hidden thing keeps its moves
+        ['aaaaaaaa2:x', 50],
+        ['bbbbbbbb1', 500],
+        ['bbbbbbbb2', 20],
+      ]);
+      expect(moves[2]).toEqual({
+        key: 'bbbbbbbb1',
+        thing: 'bowls',
+        kind: 'bought',
+        qty: 500,
+        paid: 450,
+        why: null,
+        by: null,
+        at: '2026-12-12T10:00:00.000Z',
+      });
+      expect(moves[3].why).toBe('broken');
+      expect((await s.shelfMoves('2026-12-11T00:00:00.000Z')).map((x) => x.key)).toEqual([
+        'aaaaaaaa2:x',
+        'bbbbbbbb1',
+        'bbbbbbbb2',
+      ]);
+      // one change's moves go together: the key itself and every `key:…`
+      await s.addShelfMoves([
+        m('cccccccc', 'bowls', 1, '2026-12-13T10:00:00.000Z'),
+        m('cccccccc:straws', 'straws', 2, '2026-12-13T10:00:00.000Z'),
+      ]);
+      await s.removeShelfMove('cccccccc');
+      await s.removeShelfMove('cccccccc'); // nothing there: no error
+      await s.removeShelfMove('aaaaaaaa2'); // its one move is `aaaaaaaa2:x`
+      expect((await s.shelfMoves('2026-12-01T00:00:00.000Z')).map((x) => x.key)).toEqual([
+        'aaaaaaaa1',
+        'bbbbbbbb1',
+        'bbbbbbbb2',
+      ]);
+
+      const tub = {
+        id: 'tub-sat-0001',
+        thing: 'batter',
+        day: '2026-12-12',
+        qty: 6000,
+        pos: 0,
+        gone: null,
+        by: 'Papa',
+        at: '2026-12-12T16:00:00.000Z',
+      };
+      await s.saveTubs([
+        tub,
+        { ...tub, id: 'tub-sun-0001', day: '2026-12-13', qty: 14000, at: '2026-12-13T16:00:00.000Z' },
+      ]);
+      await s.saveTubs([{ ...tub, gone: '2026-12-13T17:00:00.000Z' }]);
+      expect((await s.listTubs('2026-12-13T16:30:00.000Z')).map((t) => [t.id, t.gone])).toEqual([
+        ['tub-sat-0001', '2026-12-13T17:00:00.000Z'],
+        ['tub-sun-0001', null],
+      ]);
+      expect((await s.listTubs('2026-12-13T18:00:00.000Z')).map((t) => t.id)).toEqual(['tub-sun-0001']);
+      expect((await s.listTubs('2026-12-13T18:00:00.000Z'))[0]).toEqual({
+        ...tub,
+        id: 'tub-sun-0001',
+        day: '2026-12-13',
+        qty: 14000,
+        at: '2026-12-13T16:00:00.000Z',
+      });
+
+      await s.setShelfMark('done:packaging', '2026-12-13T10:00:00.000Z');
+      await s.setShelfMark('done:packaging', '2026-12-13T11:00:00.000Z');
+      expect(await s.shelfMarks()).toEqual({ 'done:packaging': '2026-12-13T11:00:00.000Z' });
+      expect(await s.markShelfSent('2026-12-13', 'low')).toBe(true);
+      expect(await s.markShelfSent('2026-12-13', 'low')).toBe(false);
+    });
+
     it('knows the first day with an order that counts', async () => {
       expect(await s.firstOrderDay()).toBeNull();
       const unpaid = await s.placeOrder(input('upi'));

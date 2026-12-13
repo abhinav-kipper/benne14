@@ -525,6 +525,50 @@ describe('database (supabase/migrations)', () => {
     await db.exec('delete from closing_lines; delete from closing_ticks; delete from closing_sent');
   });
 
+  it('the store keeps only well-formed rows, each move once, and is for the server alone (0031)', async () => {
+    await db.query(
+      "insert into shelf_things (id, shelf, name, pic, unit, step) values ('straws', 'packaging', 'Straws', 'cups', 'pc', 10)",
+    );
+    for (const [sql, args] of [
+      [
+        "insert into shelf_things (id, shelf, name, pic, unit, step) values ('x1', 'garage', 'X', 'cups', 'pc', 10)",
+        [],
+      ],
+      [
+        "insert into shelf_things (id, shelf, name, pic, unit, step) values ('x2', 'packaging', $1, 'cups', 'pc', 10)",
+        ['x'.repeat(31)],
+      ],
+      [
+        "insert into shelf_things (id, shelf, name, pic, unit, step) values ('x3', 'packaging', 'X', 'cups', 'box', 10)",
+        [],
+      ],
+      [
+        "insert into shelf_things (id, shelf, name, pic, unit, step) values ('x4', 'packaging', 'X', 'cups', 'pc', 0)",
+        [],
+      ],
+      ["insert into shelf_moves (key, thing, kind, qty) values ('bad key!', 'bowls', 'count', 1)", []],
+      ["insert into shelf_moves (key, thing, kind, qty) values ('kkkkkkkk2', 'bowls', 'stolen', 1)", []],
+      ["insert into shelf_moves (key, thing, kind, qty) values ('kkkkkkkk3', 'bowls', 'count', -1)", []],
+      ["insert into shelf_moves (key, thing, kind, qty, why) values ('kkkkkkkk4', 'bowls', 'threw', 1, 'lost')", []],
+      ["insert into shelf_tubs (id, thing, day, qty) values ('tub-00001', 'batter', '2026-12-13', 2000000)", []],
+    ] as [string, string[]][])
+      await expect(db.query(sql, args)).rejects.toThrow();
+    await db.query(
+      "insert into shelf_moves (key, thing, kind, qty, paid) values ('kkkkkkkk1', 'bowls', 'bought', 500, 450)",
+    );
+    await expect(
+      db.query("insert into shelf_moves (key, thing, kind, qty) values ('kkkkkkkk1', 'bowls', 'count', 1)"),
+    ).rejects.toThrow();
+    await db.query("insert into shelf_tubs (id, thing, day, qty) values ('tub-00001', 'batter', '2026-12-13', 6000)");
+    await db.query("insert into shelf_sent (day, kind) values ('2026-12-13', 'low')");
+    await expect(db.query("insert into shelf_sent (day, kind) values ('2026-12-13', 'low')")).rejects.toThrow();
+    const can = await db.query<{ a: boolean; b: boolean; rls: number }>(
+      "select has_table_privilege('anon', 'public.shelf_moves', 'select') a, has_table_privilege('authenticated', 'public.shelf_tubs', 'insert') b, (select count(*)::int from pg_class where relname in ('shelf_things','shelf_moves','shelf_tubs','shelf_marks','shelf_sent') and relrowsecurity) rls",
+    );
+    expect(can.rows[0]).toEqual({ a: false, b: false, rls: 5 });
+    await db.exec('delete from shelf_things; delete from shelf_moves; delete from shelf_tubs; delete from shelf_sent');
+  });
+
   it('menu opens keep a time and one short word, and are for the server alone (0028)', async () => {
     await db.query("insert into page_opens (what) values ('menu'), ('menu-google')");
     for (const bad of ['', 'Menu', 'menu google', '9menu', 'x'.repeat(25), "menu'; drop table orders; --"])
