@@ -977,7 +977,8 @@ test('food bought by the kilo counts as it is used, and a count of what is left 
   expect(after.stock).toMatchObject({ end: 1000, endCounted: true });
   expect(after.out.food).toBe(after.stock.start + after.bought.food - 1000);
   expect(preview).toBe(inr(after.out.food)); // the slip said what the tab now shows
-  expect(after.kept - before.kept).toBe(before.out.food - after.out.food);
+  // (sales taken out of both sides: other tests sell on this server while this one measures)
+  expect(after.kept - after.takings - (before.kept - before.takings)).toBe(before.out.food - after.out.food);
   await expect(page.getByTestId('money-kept')).toHaveText(after.kept < 0 ? `−${inr(-after.kept)}` : inr(after.kept));
   expect(await figure(page, 'money-used')).toBe(after.out.food);
   await expect(slip.locator('p').first()).toContainText(`your count of ${short(today())}.`);
