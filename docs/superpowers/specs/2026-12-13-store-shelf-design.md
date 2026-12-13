@@ -6,6 +6,12 @@ They want a warning the night before, input that is "super duper easy", and a sm
 of the store that dad and brother want to open. Approved mockup:
 https://claude.ai/artifact/7JQ6JwDX1cxA1CKmMUfidk (version `1797199274-8e2a`).
 
+Owner's word after this was written (2026-12-13): the fridge holds batter, coconut chutney, tomato
+chutney, sambar, filter coffee powder and masala tea powder; podi goes on the store's Kitchen shelf;
+the app never marks a tub "throw away" or "last day", and a tub is emptied or refilled by hand
+(**Empty** and **Refill** on its card). Where this document says otherwise, the build plan
+(`docs/superpowers/plans/2026-12-13-store-shelf.md`) follows the owner's word.
+
 ## What it is
 
 A **Store** page in the owner app, with a **Fridge** page beside it. It shows every thing the shop keeps as a drawing on a wooden
