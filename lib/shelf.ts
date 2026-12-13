@@ -205,8 +205,9 @@ function figures(mine: Move[], nowMs: number): Figures {
   };
 }
 
-const roundUp = (need: number, pack: number | null) =>
-  pack ? Math.max(1, Math.ceil(need / pack)) * pack : Math.ceil(need);
+// up to the last pack bought or made, or to a whole mark of the thing's dial when there is none yet
+const roundUp = (need: number, pack: number | null, step: number) =>
+  pack ? Math.max(1, Math.ceil(need / pack)) * pack : Math.max(1, Math.ceil(need / step)) * step;
 
 function thingView(t: Thing, mine: Move[], tubs: TubView[] | null, nowMs: number): ThingView {
   const f = figures(mine, nowMs);
@@ -218,13 +219,13 @@ function thingView(t: Thing, mine: Move[], tubs: TubView[] | null, nowMs: number
   if (n !== null && !fridge && ((daysLeft !== null && daysLeft <= LOW_DAYS) || guess)) {
     if (f.perDay) {
       const need = Math.ceil(f.perDay * BUY_FOR - n);
-      if (need > 0) get = roundUp(need, f.pack);
+      if (need > 0) get = roundUp(need, f.pack, t.step);
       else if (guess) get = f.pack;
     } else get = f.pack;
   }
   if (n !== null && fridge && (n === 0 || (daysLeft !== null && daysLeft <= 1))) {
     const need = f.perDay ? Math.ceil(f.perDay * MAKE_FOR - n) : 0;
-    get = need > 0 ? roundUp(need, f.pack) : n === 0 ? f.pack : null;
+    get = need > 0 ? roundUp(need, f.pack, t.step) : n === 0 ? f.pack : null;
   }
   return {
     id: t.id,

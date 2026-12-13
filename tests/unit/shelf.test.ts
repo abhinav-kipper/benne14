@@ -125,6 +125,20 @@ describe('days left, to buy, Benne', () => {
     // 300 g over 7 days, 14 days → 600, less 700 on hand → nothing needed: not on the list
     expect(thing(view(one, ist(SUN, '22:30')), 'ghee').get).toBeNull();
   });
+  it('rounds to buy or make up to a whole step when nothing was bought or made yet', () => {
+    // urad dal: 1000 g a day, 14 days is 14000, less 3700 on hand → 10300, in steps of 500 g → 10500
+    const dal = [mv('urad-dal', 'count', 10_700, '2026-12-06'), mv('urad-dal', 'count', 3700, '2026-12-13')];
+    expect(thing(view(dal, ist(SUN, '22:30')), 'urad-dal').get).toBe(10_500);
+    // coconut chutney: 1500 g a day, 2 days is 3000, less 1200 in the fridge → 1800, in steps of 500 g → 2000
+    const chutney = [
+      mv('coconut-chutney', 'count', 2700, '2026-12-12'),
+      mv('coconut-chutney', 'count', 1200, '2026-12-13'),
+    ];
+    const tubs: Tub[] = [
+      { id: 'tubaaaaaaaa', thing: 'coconut-chutney', day: SUN, qty: 1200, pos: 0, gone: null, by: null, at: iso(SUN) },
+    ];
+    expect(thing(view(chutney, ist(SUN, '22:30'), tubs), 'coconut-chutney').get).toBe(2000);
+  });
   it('has Benne say the most urgent thing', () => {
     const v = view(
       [...low, mv('water-cups', 'count', 400, '2026-12-08'), mv('water-cups', 'count', 300, '2026-12-13')],
