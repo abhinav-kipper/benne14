@@ -32,4 +32,5 @@ export const MIGRATIONS = [
   '0028_page_opens',
   '0029_kiosk_visits',
   '0030_pin_failures',
+  '0031_shelf',
 ];

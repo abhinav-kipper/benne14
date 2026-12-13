@@ -1107,6 +1107,32 @@ test('owner app Closing: a tick that does not save is taken back and says so', a
   await expect(line.getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
 });
 
+test('owner app Store: a count that does not save says so, and the figure goes back', async ({ page, request }) => {
+  const H = { 'x-staff-pin': PIN };
+  await request.post('/api/admin/shelf', { headers: H, data: { done: 'cutlery' } });
+  await request.post('/api/admin/shelf', {
+    headers: H,
+    data: { key: 'resil-spoons-200', count: [{ thing: 'spoons', qty: 200 }] },
+  });
+  await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), PIN);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  let down = false;
+  await page.route('**/api/admin/shelf', (r) =>
+    down && r.request().method() === 'POST' ? r.abort('internetdisconnected') : r.fallback(),
+  );
+  await page.goto('/admin?open=store');
+  await page.getByTestId('thing-spoons').click();
+  const dial = page.getByTestId('card').getByTestId('dial');
+  await expect(dial).toHaveAttribute('aria-valuenow', '200');
+  down = true;
+  await dial.focus();
+  await dial.press('ArrowUp');
+  await dial.press('ArrowUp');
+  await expect(page.getByRole('status')).toHaveText('Not saved: no internet.');
+  await expect(dial).toHaveAttribute('aria-valuenow', '200');
+});
+
 test('owner app Closing: "Nothing bought" that does not save says so, and the line stays open', async ({ page }) => {
   await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), PIN);
   await page.setViewportSize({ width: 390, height: 844 });

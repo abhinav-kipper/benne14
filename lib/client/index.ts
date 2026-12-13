@@ -6,6 +6,7 @@ export { api, kioskHeader, markKiosk, mayBeKiosk, newKey, staffHeaders, type Gat
 export {
   admin,
   type ClosingChange,
+  type ShelfChange,
   type MoneyReport,
   type Report,
   type SystemReport,

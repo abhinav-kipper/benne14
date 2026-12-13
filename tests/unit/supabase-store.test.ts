@@ -34,3 +34,31 @@ describe('supabase store assembly', () => {
     expect(calls.at(-1)).toContain('/rest/v1/orders');
   });
 });
+
+// Supabase answers at most 1000 rows to one request, whatever limit is asked for.
+describe('supabase store: long lists come whole', () => {
+  const moves = Array.from({ length: 2500 }, (_, i) => ({
+    key: 'move' + String(i).padStart(6, '0'),
+    thing: 'bowls',
+    kind: 'count',
+    qty: i,
+    paid: null,
+    why: null,
+    by: null,
+    at: new Date(Date.UTC(2026, 9, 1) + i * 60_000).toISOString(),
+  }));
+  const capped: typeof fetch = async (input) => {
+    const q = new URL(String(input)).searchParams;
+    const from = Number(q.get('offset') ?? 0);
+    const want = Math.min(Number(q.get('limit') ?? 1000), 1000);
+    const body = JSON.stringify(moves.slice(from, from + want));
+    return new Response(body, { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const store: Store = supabaseStore('http://db.test', 'key', capped);
+
+  it('reads every store entry, the newest included', async () => {
+    const got = await store.shelfMoves('2026-01-01T00:00:00.000Z');
+    expect(got).toHaveLength(2500);
+    expect(got.at(-1)?.qty).toBe(2499);
+  });
+});

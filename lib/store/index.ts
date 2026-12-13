@@ -6,6 +6,7 @@ import type { Line as ClosingLine, SentKind, Tick } from '../closing';
 import type { CustomItem, ExtrasLayout, Overrides, SectionsLayout } from '../menu';
 import type { MonthlyCost, Spend, SpendItem } from '../money';
 import type { StockCount } from '../stock';
+import type { Marks, Move as ShelfMove, Thing as ShelfThing, Tub } from '../shelf';
 import type { AdminEvent, GatewayPayment, Order, OrderEvent, OrderStatus, PlaceOrderInput } from '../orders';
 import type { WaKind, WaRow, WaSettings, WaStatus } from '../whatsapp';
 import type { Alert, Device, DeviceKind, ErrorEntry } from '../system';
@@ -115,6 +116,18 @@ export interface Store {
   untickClosing(day: string, lineId: string): Promise<void>; // nothing there is not an error
   closingSent(day: string): Promise<SentKind[]>; // which of the night's notifications went out
   markClosingSent(day: string, kind: SentKind): Promise<boolean>; // true only for the first to mark it
+  // The store and the fridge (lib/shelf.ts, migration 0031). Before it is run the lists are empty,
+  // the marks too, the writes refuse (503) and markShelfSent answers false, so no reminder goes.
+  listShelfThings(): Promise<ShelfThing[]>; // the owner's own things, and changes to the usual ones (same id)
+  saveShelfThings(t: ShelfThing[]): Promise<void>; // creates or replaces each by id, all together
+  shelfMoves(sinceIso: string): Promise<ShelfMove[]>; // counts, buys, made and thrown since then, oldest first
+  addShelfMoves(m: ShelfMove[]): Promise<void>; // a key already saved is left as it is
+  removeShelfMove(key: string): Promise<void>; // that change's moves (the key and every `key:…`); nothing there is not an error
+  listTubs(sinceIso: string): Promise<Tub[]>; // the fridge's tubs, and those emptied since then; oldest first
+  saveTubs(t: Tub[]): Promise<void>; // creates or replaces each by id
+  shelfMarks(): Promise<Marks>;
+  setShelfMark(key: string, value: string): Promise<void>;
+  markShelfSent(day: string, kind: string): Promise<boolean>; // true only for the first to mark it
   // Watching the system (migration 0012). Before it is run these do nothing and list nothing:
   // a screen saying "I'm here" must never be what breaks the screen.
   beat(d: { id: string; kind: DeviceKind; screen: string | null; build: string | null }): Promise<void>;

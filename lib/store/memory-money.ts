@@ -4,9 +4,9 @@
 import type { MonthlyCost, Spend, SpendItem } from '../money';
 import type { StockCount } from '../stock';
 import { StoreError } from './error';
-import { MemoryClosing } from './memory-closing';
+import { MemoryShelf } from './memory-shelf';
 
-export class MemoryMoney extends MemoryClosing {
+export class MemoryMoney extends MemoryShelf {
   private spends: Spend[] = [];
   private spendItems = new Map<string, SpendItem>();
   private costs = new Map<string, MonthlyCost>();
@@ -70,6 +70,7 @@ export class MemoryMoney extends MemoryClosing {
   }
   protected resetMoney() {
     this.resetClosing();
+    this.resetShelf();
     this.spends = [];
     this.spendItems.clear();
     this.costs.clear();

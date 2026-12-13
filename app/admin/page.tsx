@@ -3,6 +3,7 @@ import Admin from './Admin';
 import './admin.css';
 import './ios.css';
 import './closing.css';
+import './store.css';
 import './closing-sheets.css';
 import './kiosk.css';
 
