@@ -396,7 +396,7 @@
 }
 .st .shelf.todo .name,
 .st .shelf.todo .label,
-.st .shelf.todo .thing.add {
+.st .shelf.todo .thing.adder {
   visibility: hidden;
 }
 .st .shelf.next:before {
@@ -1550,7 +1550,7 @@
   -webkit-user-select: none;
   will-change: transform;
 }
-.st .card.back {
+.st .card.under {
   transform: scale(0.94) translateY(16px);
   opacity: 0.7;
 }
@@ -1687,7 +1687,7 @@ body:has(.adm > .st) {
 .st header .st-tabs {
   flex: 1;
 }
-.adm .st .back {
+.adm .st .stback {
   appearance: none;
   border: 0;
   background: none;
@@ -1700,7 +1700,7 @@ body:has(.adm > .st) {
   cursor: pointer;
   align-self: center;
 }
-.adm .st .back svg {
+.adm .st .stback svg {
   width: 24px;
   height: 24px;
 }
@@ -1767,8 +1767,8 @@ body:has(.adm > .st) {
 .st .shelf.next .shelfgo {
   z-index: 4;
 }
-/* The owner app's admin.css has its own .bar, .btn, .field and .say: undo what they add here, so
-   the page looks as the mockup does. */
+/* The owner app's admin.css has its own .bar, .btn, .field, .say, .scrim and .slip: undo what they
+   add here, so the page looks as the mockup does. */
 .adm .st .bar {
   display: block;
   padding: 0;
@@ -1787,4 +1787,17 @@ body:has(.adm > .st) {
   font-weight: 400;
   line-height: 1.4;
   text-transform: none;
+}
+.adm .st .scrim {
+  left: 0;
+  width: auto;
+  max-width: none;
+  transform: none;
+}
+.adm .st .slip {
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.05),
+    0 6px 14px rgba(70, 60, 30, 0.14);
+  -webkit-mask: none;
+  mask: none;
 }

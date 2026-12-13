@@ -326,6 +326,7 @@ export function Deck(p: {
             step={t.step}
             max={card.kind === 'tub' ? Math.max(maxOf(t), card.u.qty * 2) : maxOf(t)}
             unit={t.unit}
+            word="left"
             label={`${name}: how many are there`}
             onSettle={(x) => setVals((a) => a.map((y, j) => (j === k ? x : y)))}
           >
@@ -337,7 +338,7 @@ export function Deck(p: {
             <div className="ruler">
               <div className="dval">
                 <b>{dialFigure(v, t.unit).n}</b>
-                <small>{dialFigure(v, t.unit).u}</small>
+                <small>{dialFigure(v, t.unit).u || 'left'}</small>
               </div>
             </div>
           </div>
@@ -384,7 +385,7 @@ export function Deck(p: {
           </button>
         </div>
         {!over && queue[i + 1] && (
-          <div className="card back" ref={back} key={'b' + (i + 1)}>
+          <div className="card under" ref={back} key={'b' + (i + 1)}>
             {face(queue[i + 1], i + 1, false)}
           </div>
         )}

@@ -243,7 +243,7 @@ export function Shelves(p: {
                     ))}
                 <button
                   type="button"
-                  className={'thing add' + (anim ? ' drop' : '')}
+                  className={'thing adder' + (anim ? ' drop' : '')}
                   style={anim ? { animationDelay: k++ * 40 + 'ms' } : undefined}
                   onClick={() => (area === 'fridge' ? p.made(s) : p.add(s))}
                   data-testid={`add-${s.id}`}

@@ -13,6 +13,7 @@ export interface DialProps {
   step: number;
   max: number;
   unit: Unit | 'rs';
+  word?: string; // said after a count in pieces, as "60 left"
   label: string; // what the figure is, for a screen reader
   onChange?: (v: number) => void; // each mark passed, while it moves
   onSettle: (v: number) => void; // once it has stopped
@@ -60,9 +61,10 @@ export function Dial(p: DialProps) {
     const show = (i: number) => {
       const f = dialFigure(i * props.current.step, props.current.unit);
       if (big.current) big.current.textContent = f.n;
-      if (small.current) small.current.textContent = f.u;
+      const u = f.u || props.current.word || '';
+      if (small.current) small.current.textContent = u;
       el.setAttribute('aria-valuenow', String(i * props.current.step));
-      el.setAttribute('aria-valuetext', `${f.n} ${f.u}`.trim());
+      el.setAttribute('aria-valuetext', `${f.n} ${u}`.trim());
     };
     const draw = () => {
       if (!st.w) size();

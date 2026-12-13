@@ -93,6 +93,7 @@ export function ThingCard(p: {
             step={t.step}
             max={maxOf(t)}
             unit={t.unit}
+            word="left"
             label={`${t.name}: how many are on the shelf`}
             onSettle={settle}
             className="cdial"
@@ -243,6 +244,7 @@ export function Got(p: {
               step={t.step}
               max={dialMax(Math.max(n, t.get ?? 0), t.step)}
               unit={t.unit}
+              word="came"
               label="How many came"
               onSettle={(v) => {
                 setN(v);

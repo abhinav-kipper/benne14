@@ -189,7 +189,7 @@ export function Bubble(p: { say: Say; done: number; of: number; setup: boolean; 
 
 export function BackButton({ back }: { back: () => void }) {
   return (
-    <button className="back" type="button" aria-label="Back to Today" onClick={back}>
+    <button className="stback" type="button" aria-label="Back to Today" onClick={back}>
       <svg
         viewBox="0 0 24 24"
         fill="none"
