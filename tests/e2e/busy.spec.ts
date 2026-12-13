@@ -57,9 +57,12 @@ test('TV board shows up to twelve orders being made, and counts the rest', async
   // Past twelve the last tile counts the rest. Other tests share this board, so the numbers are
   // worked out from what is really being made right now.
   const making = async () =>
-    ((await (await request.get('/api/orders')).json()) as { status: string; given?: number[] }[]).filter(
-      (o) => (o.status === 'new' || o.status === 'cooking') && !(o.given ?? []).some((g) => g > 0),
-    ).length;
+    (
+      (await (await request.get('/api/orders', { headers: { 'x-staff-pin': '2468' } })).json()) as {
+        status: string;
+        given?: number[];
+      }[]
+    ).filter((o) => (o.status === 'new' || o.status === 'cooking') && !(o.given ?? []).some((g) => g > 0)).length;
   for (let i = 0; i < 12 && (await making()) < 14; i++) orders.push(await paidOrder(request, 'new'));
   await expect
     .poll(
@@ -359,7 +362,8 @@ for (const [path, name, quietMax, quietMin] of [
     let collected = 0;
     const times: string[] = []; // when it asked, for the message if a count is off
     const order = { id: '00000000-0000-4000-8000-000000000001', token: '901', status: 'new', lines: [], given: [] };
-    await page.route('**/api/orders', async (route) => {
+    // the TV asks for the wall's list, the kitchen for the full one
+    await page.route(path === '/board' ? '**/api/orders?view=board' : '**/api/orders', async (route) => {
       asked++;
       times.push(`${Date.now() % 100_000}${open ? '+' : ''}`);
       await route.fulfill({ json: open ? [order] : [] });
@@ -467,7 +471,7 @@ test('TV: shut out by the host’s browser check, it stays on its page, asks rar
   page.on('load', () => loads++);
   let asked = 0;
   let shut = false;
-  await page.route('**/api/orders', (r) =>
+  await page.route('**/api/orders?view=board', (r) =>
     r.fulfill({
       json: [{ id: '00000000-0000-4000-8000-000000000002', token: '902', status: 'new', lines: [], given: [] }],
     }),
@@ -476,7 +480,7 @@ test('TV: shut out by the host’s browser check, it stays on its page, asks rar
     page,
     () => shut,
     (url) => {
-      if (url.endsWith('/api/orders')) asked++;
+      if (url.endsWith('/api/orders?view=board')) asked++;
     },
   );
   await page.setViewportSize({ width: 1920, height: 1080 });

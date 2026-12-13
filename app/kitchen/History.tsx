@@ -25,16 +25,18 @@ const time = (iso: string) =>
 
 // Today's orders, newest first. Staff can bring a collected order back to the counter shelf.
 export function History({
+  pin,
   onClose,
   onRecall,
   onUnready,
 }: {
+  pin: string | null; // today's orders are read with the kitchen's PIN
   onClose: () => void;
   onRecall: (o: Order) => void;
   onUnready: (o: Order) => void; // marked ready by mistake: back to the cook
 }) {
   const [sure, setSure] = useState<string | null>(null);
-  const orders = useTodayOrders(true, 5000);
+  const orders = useTodayOrders(true, 5000, pin);
   const list = orders ?? [];
   const paid = list.filter(counts); // the same rule as the owner's dashboard: paid, not refunded
   const takings = paid.reduce((a, o) => a + o.total, 0);

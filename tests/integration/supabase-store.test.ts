@@ -47,6 +47,7 @@ describe.skipIf(!URL_)('Supabase store on a real database', () => {
       'timings?id=not.is.null',
       'page_opens?id=not.is.null',
       'kiosk_visits?id=not.is.null',
+      'pin_failures?id=not.is.null',
       'push_subs?endpoint=not.is.null',
       'alerts?key=not.is.null',
       'app_keys?name=not.is.null',

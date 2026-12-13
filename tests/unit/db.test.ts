@@ -540,6 +540,21 @@ describe('database (supabase/migrations)', () => {
     await db.exec('delete from page_opens');
   });
 
+  it('wrong PINs keep a time and a scramble of the address, never the PIN, for the server alone (0030)', async () => {
+    await db.query("insert into pin_failures (who) values ('0123456789abcdef'), ('0123456789abcdef')");
+    for (const bad of ['', '203.0.113.7', '0123456789ABCDEF', '0123456789abcde', '0123456789abcdef0', '2468'])
+      await expect(db.query('insert into pin_failures (who) values ($1)', [bad]), bad).rejects.toThrow();
+    const got = await db.query<{ n: number; cols: string }>(
+      "select (select count(*)::int from pin_failures) n, (select string_agg(column_name, ',' order by ordinal_position) from information_schema.columns where table_name = 'pin_failures') cols",
+    );
+    expect(got.rows[0]).toEqual({ n: 2, cols: 'id,at,who' });
+    const can = await db.query<{ a: boolean; b: boolean; rls: boolean }>(
+      "select has_table_privilege('anon', 'public.pin_failures', 'select') a, has_table_privilege('authenticated', 'public.pin_failures', 'insert') b, (select relrowsecurity from pg_class where relname = 'pin_failures') rls",
+    );
+    expect(can.rows[0]).toEqual({ a: false, b: false, rls: true });
+    await db.exec('delete from pin_failures');
+  });
+
   it('kiosk visits keep a diary and nothing about the customer, apart from orders, for the server alone (0029)', async () => {
     await db.query(
       'insert into kiosk_visits (id, started_at, secs, ended, reached, orders, total, items, steps) values (\'visit-0001\', now(), 80, \'paid\', \'done\', \'["an-order-that-does-not-exist"]\', 219, 1, \'[{"t":0,"k":"screen","v":"menu"}]\')',

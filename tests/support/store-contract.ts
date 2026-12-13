@@ -662,6 +662,18 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       expect(await s.listSeen(new Date(Date.now() + 60_000).toISOString())).toEqual([]); // only since then
     });
 
+    it('counts wrong PINs: from one address and from anywhere, only since the time asked', async () => {
+      const since = new Date(Date.now() - 60_000).toISOString();
+      const a = 'a'.repeat(16);
+      const b = 'b'.repeat(16);
+      expect(await s.pinFail(a, since)).toEqual({ mine: 1, all: 1 });
+      expect(await s.pinFail(a, since)).toEqual({ mine: 2, all: 2 });
+      expect(await s.pinFail(b, since)).toEqual({ mine: 1, all: 3 });
+      // nothing from before counts once the window has moved past it (this one row is the newest)
+      const later = await s.pinFail(a, new Date(Date.now() + 60_000).toISOString());
+      expect(later).toEqual({ mine: 0, all: 0 });
+    });
+
     it('keeps kiosk visits: one row a visit, the same visit sent twice kept once', async () => {
       const since = new Date(Date.now() - 3_600_000).toISOString();
       expect(await s.listVisits(since)).toEqual([]);

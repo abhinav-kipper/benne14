@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CatalogProvider } from '@/components/Catalog';
 import {
   api,
+  markKiosk,
+  mayBeKiosk,
   ApiError,
   newKey,
   useAutoReload,
@@ -60,6 +62,7 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
   // Has staff set this tablet up as the shop's kiosk? null until the server has said. Only a clear
   // "no" shows the PIN pad: a failed request must not lock a working kiosk.
   const [enrolled, setEnrolled] = useState<boolean | null>(null);
+  const [offerSetup, setOfferSetup] = useState(true);
   // UPI went unanswered a moment ago: the pay screen offers card and cash only until this time,
   // then tries UPI again (the gateway is usually back within minutes).
   const [upiOffUntil, setUpiOffUntil] = useState(0);
@@ -82,6 +85,10 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
       .then((k) => {
         setAsks(k);
         setEnrolled(k.enrolled);
+        // A working kiosk is remembered as one, so it is offered the PIN pad again if its key is ever
+        // refused or lost; anything else is offered it only where mayBeKiosk says (a stranger's phone is not).
+        if (k.enrolled) markKiosk();
+        else setOfferSetup(mayBeKiosk());
       })
       .catch(() => {}); // keep the last answer if the request fails
     api
@@ -227,7 +234,17 @@ export default function Kiosk({ mock = false, testMode = false }: { mock?: boole
       <div className={`kiosk ${asks.test ? 'testing' : ''}`}>
         {asks.test && <TestBanner />}
         {testPay.sheet}
-        {enrolled === false && (
+        {enrolled === false && !offerSetup && (
+          <div className="k-setup" data-testid="kiosk-nothing">
+            <div style={{ textAlign: 'center', padding: 40 }}>
+              <h1 className="disp" style={{ fontSize: 64, lineHeight: 0.9 }}>
+                Page not found
+              </h1>
+              <p style={{ color: 'var(--cream-3)', marginTop: 16, fontSize: 24 }}>There is nothing at this address.</p>
+            </div>
+          </div>
+        )}
+        {enrolled === false && offerSetup && (
           <div className="k-setup" data-testid="kiosk-setup">
             <PinGate
               title="Set up this kiosk"

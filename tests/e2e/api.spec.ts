@@ -92,7 +92,7 @@ test('checkout is idempotent: retries and racing double-taps make one order', as
   const results = await Promise.all(Array.from({ length: 8 }, () => request.post('/api/orders', { data: body })));
   const ids = new Set(await Promise.all(results.map(async (r) => (await r.json()).id)));
   expect(ids.size).toBe(1);
-  const today = await (await request.get('/api/orders?view=today')).json();
+  const today = await (await request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json();
   expect(today.filter((o: { customerName: string }) => o.customerName === 'Asha')).toHaveLength(1);
 });
 
@@ -202,8 +202,9 @@ test("the TV's collected feed carries order numbers only", async ({ request }) =
     await status(request, o.id, { to, from });
   const list = await (await request.get('/api/orders?view=collected')).json();
   expect(list.length).toBeLessThanOrEqual(8);
-  expect(list[0]).toEqual({ id: o.id, token: o.token, auto: false }); // handed over by a person
+  expect(list[0]).toEqual({ id: expect.stringMatching(/^w[a-f0-9]{20}$/), token: o.token, auto: false }); // handed over by a person
   expect(JSON.stringify(list)).not.toContain('Private Name');
+  expect(JSON.stringify(list)).not.toContain(o.id); // the real id opens the bill: the wall never carries it
 });
 
 test('health reports setup without leaking secrets', async ({ request }) => {
@@ -653,4 +654,139 @@ test('visit diaries: kiosk key needed, junk dropped without an error, and never 
   // far too many at once: the first few are taken, the rest dropped, no error
   const flood = Array.from({ length: 300 }, (_, i) => good(`${tag}-f${i}`));
   expect(await (await request.post('/api/visit', { data: { visits: flood } })).json()).toEqual({ ok: true, kept: 20 });
+});
+
+// ---- What a stranger can reach (a customer who changes the menu's address, or anyone on the internet) ----
+test('orders are not for strangers: the full lists need the PIN, and the wall’s list has no ids or amounts', async ({
+  request,
+  playwright,
+  baseURL,
+}) => {
+  const o = await (await place(request, { name: 'Wall Name', payMethod: 'upi' })).json();
+  expect(o.status).toBe('pending_payment');
+  const ip = { 'x-forwarded-for': '10.7.7.1' };
+  const stranger = await playwright.request.newContext({ baseURL, extraHTTPHeaders: ip }); // no kiosk key, no PIN
+  for (const path of ['/api/orders', '/api/orders?view=today']) {
+    const r = await stranger.get(path);
+    expect(r.status(), path).toBe(401);
+    expect(await r.text()).not.toContain(o.id);
+    expect((await stranger.get(path, { headers: { 'x-staff-pin': '0000' } })).status(), `${path}, wrong PIN`).toBe(401);
+  }
+  // asking without a PIN is nobody's wrong guess: forty of them lock no one out
+  for (let i = 0; i < 40; i++) await stranger.get('/api/orders');
+  const mine = await stranger.get('/api/orders', { headers: { 'x-staff-pin': PIN } });
+  expect(mine.status()).toBe(200);
+  expect(((await mine.json()) as { id: string }[]).some((x) => x.id === o.id)).toBe(true);
+
+  // the wall's list is open, and says only what the wall shows
+  const wall = await stranger.get('/api/orders?view=board');
+  expect(wall.status()).toBe(200);
+  const text = await wall.text();
+  expect(text).not.toContain(o.id);
+  const shown = (JSON.parse(text) as Record<string, unknown>[]).find((x) => x.token === o.token)!;
+  expect(shown).toMatchObject({ customerName: 'Wall Name', status: 'pending_payment', total: 0, subtotal: 0 });
+  expect(shown.id).toMatch(/^w[a-f0-9]{20}$/);
+  expect((shown.lines as { name: string; unitPrice: number }[])[0]).toMatchObject({
+    name: 'Masala Dosa',
+    unitPrice: 0,
+  });
+  // the stand-in id opens nothing
+  expect((await stranger.get(`/api/orders/${shown.id}`)).status()).toBe(404);
+
+  // even with the real id (a customer has their own, on their phone bill), only the kiosk cancels,
+  // says "I've paid" or starts a payment
+  for (const action of ['cancel', 'paid'])
+    expect((await stranger.post(`/api/orders/${o.id}/claim`, { data: { action } })).status(), action).toBe(401);
+  expect((await stranger.post(`/api/orders/${o.id}/gateway`, { data: { action: 'start' } })).status()).toBe(401);
+  expect((await (await request.get(`/api/orders/${o.id}`)).json()).status).toBe('pending_payment'); // untouched
+  // the kiosk itself still can
+  expect((await (await request.post(`/api/orders/${o.id}/claim`, { data: { action: 'cancel' } })).json()).status).toBe(
+    'cancelled',
+  );
+  // A TV still on the code from before this release asks for the plain list, saying it is the board:
+  // it is given the wall's list, never the full one; any other page saying nothing gets a plain no.
+  const oldTv = await stranger.get('/api/orders', { headers: { referer: `${baseURL}/board` } });
+  expect(oldTv.status()).toBe(200);
+  expect(await oldTv.text()).not.toContain(o.id);
+  for (const x of (await oldTv.json()) as { id: string; total: number }[]) {
+    expect(x.id).toMatch(/^w[a-f0-9]{20}$/);
+    expect(x.total).toBe(0);
+  }
+  expect((await stranger.get('/api/orders', { headers: { referer: `${baseURL}/kitchen` } })).status()).toBe(401);
+  expect((await stranger.get('/api/orders?view=today', { headers: { referer: `${baseURL}/board` } })).status()).toBe(
+    401,
+  );
+  await stranger.dispose();
+});
+
+test('wrong PINs: the address is locked, a known device keeps working, and the owner is told', async ({ request }) => {
+  const ip = `10.8.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
+  const H = (pin: string, more: Record<string, string> = {}) => ({
+    headers: { 'x-staff-pin': pin, 'x-forwarded-for': ip, ...more },
+  });
+  // the kitchen's tablet: its PIN was typed and accepted, and it was given a key
+  const typed = await request.post('/api/staff', H(PIN));
+  expect(typed.status()).toBe(200);
+  const { key } = await typed.json();
+  expect(key).toMatch(/^k1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{32}$/);
+  // someone on the same Wi-Fi guesses
+  for (let i = 0; i < 30; i++) expect((await request.post('/api/staff', H('0000'))).status()).toBe(401);
+  expect((await request.post('/api/staff', H(PIN))).status()).toBe(429);
+  expect((await request.get('/api/orders', H(PIN))).status()).toBe(429);
+  expect((await request.post('/api/kiosk', H(PIN))).status()).toBe(429); // no kiosk is set up from there either
+  // the kitchen's tablet still sees its orders and can still act
+  expect((await request.get('/api/orders', H(PIN, { 'x-staff-key': key }))).status()).toBe(200);
+  expect((await request.get('/api/orders?view=today', H(PIN, { 'x-staff-key': key }))).status()).toBe(200);
+  // the key opens nothing without the right PIN, and a made-up key is no pass
+  expect((await request.get('/api/orders', H('0000', { 'x-staff-key': key }))).status()).toBe(429);
+  expect((await request.get('/api/orders', H(PIN, { 'x-staff-key': 'k1.abcdefgh.' + 'A'.repeat(32) }))).status()).toBe(
+    429,
+  );
+  // …for its own PIN only: with the key, the owner's PIN (which works there when nothing is locked)
+  // reads "locked" whether right or wrong, so the pass is never a way to try PINs
+  expect((await request.post('/api/staff?for=owner', H(PIN, { 'x-staff-key': key }))).status()).toBe(429);
+  expect((await request.post('/api/staff?for=owner', H('246810', { 'x-staff-key': key }))).status()).toBe(429);
+  // the TV and the menu are untouched by the lock
+  expect((await request.get('/api/orders?view=board', { headers: { 'x-forwarded-for': ip } })).status()).toBe(200);
+  // and the owner's technical page has the word
+  await expect
+    .poll(async () =>
+      JSON.stringify(
+        await (
+          await request.get('/api/admin/tech', { headers: { 'x-staff-pin': PIN, 'x-forwarded-for': '10.9.9.9' } })
+        ).json(),
+      ),
+    )
+    .toContain('many wrong PINs');
+  // a note for the owner to read, never an error that turns the System page red
+  const sys = JSON.stringify(
+    await (
+      await request.get('/api/admin/system', { headers: { 'x-staff-pin': PIN, 'x-forwarded-for': '10.9.9.9' } })
+    ).json(),
+  );
+  expect(sys).not.toContain('many wrong PINs');
+});
+
+test('the TV shows numbers and names with no PIN, and is never sent an order’s id', async ({ browser, request }) => {
+  const o = await (await place(request, { name: 'Board Guest' })).json();
+  await status(request, o.id, { to: 'new' });
+  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, extraHTTPHeaders: {} });
+  const page = await ctx.newPage();
+  const sent: string[] = [];
+  const asked: string[] = [];
+  page.on('response', async (r) => {
+    if (!r.url().includes('/api/orders')) return;
+    asked.push(new URL(r.url()).search);
+    sent.push(await r.text().catch(() => ''));
+  });
+  await page.goto('/board');
+  await expect(page.getByTestId(`board-prep-${o.token}`)).toBeVisible();
+  await expect(page.getByTestId(`board-prep-name-${o.token}`)).toHaveText('Board Guest');
+  await expect(page.getByText('reconnecting')).toHaveCount(0);
+  expect(asked.every((q) => q === '?view=board' || q === '?view=collected')).toBe(true);
+  expect(sent.join('')).toContain('Board Guest');
+  expect(sent.join('')).not.toContain(o.id);
+  await ctx.close();
+  // off the board again: other tests count what this shared board is making
+  for (const to of ['cooking', 'ready', 'handed_over']) await status(request, o.id, { to });
 });

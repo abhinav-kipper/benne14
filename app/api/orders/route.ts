@@ -23,7 +23,19 @@ import { after } from 'next/server';
 import { closeQr, ordersToRecheck, recheck } from '@/lib/gateway';
 import { getStore } from '@/lib/store';
 import { pushToAll } from '@/lib/push';
-import { fail, gatewayOn, json, kioskOk, limited, readJson, timed } from '@/lib/server';
+import {
+  fail,
+  gatewayOn,
+  json,
+  kioskOk,
+  limited,
+  pinSent,
+  readJson,
+  staffCheck,
+  staffDenied,
+  timed,
+} from '@/lib/server';
+import { wallId, wallOrder } from '@/lib/wall';
 import { isTestMode } from '@/lib/testmode';
 
 export const dynamic = 'force-dynamic';
@@ -213,17 +225,50 @@ async function place(req: Request) {
   }
 }
 
-// Live orders for the kitchen and the board. ?view=today: today's full history, newest first.
-// ?view=collected: just the last few collected order numbers (the TV's "Collected" row).
+// The page a request says it came from ("/board"), or '' when it does not say.
+function pageOf(req: Request): string {
+  try {
+    return new URL(req.headers.get('referer') ?? '').pathname;
+  } catch {
+    return '';
+  }
+}
+
+// Orders for the screens. The full lists carry each order's id, items and amounts, so they are for
+// the kitchen and the owner app only and need the staff PIN:
+//   (no view)        live orders, for the kitchen and the owner app
+//   ?view=today      today's full history, newest first
+// The TV has no keyboard for a PIN, so its two lists are open and carry only what the wall shows
+// (lib/wall.ts): no real ids, no prices.
+//   ?view=board      live orders as the wall shows them
+//   ?view=collected  just the last few collected order numbers (the TV's "Collected" row)
+// Whichever screen asks for live orders also keeps the shop's housekeeping going (below).
 export const GET = (req: Request) => timed('orders.list', () => list(req), true);
 async function list(req: Request) {
   try {
-    const store = getStore();
     const view = new URL(req.url).searchParams.get('view');
+    // A TV still running the code from before its own list existed asks for the plain list with no
+    // PIN. It is answered with the wall's list (the same open, harmless one), so a TV that is slow
+    // to reload itself for this release keeps showing numbers instead of "reconnecting". It is told
+    // apart by the page it says it is on; saying so falsely earns nothing but the wall's list.
+    const oldTv = !view && !pinSent(req) && pageOf(req) === '/board';
+    const wall = view === 'board' || view === 'collected' || oldTv;
+    if (!wall) {
+      // A request with no PIN at all is not a guess (a screen still on last week's code, a stranger
+      // looking): it is refused without counting towards the wrong-PIN lockout.
+      if (!pinSent(req)) return staffDenied('bad');
+      const pin = staffCheck(req);
+      if (pin !== 'ok') return staffDenied(pin);
+    }
+    const store = getStore();
     if (view === 'today') return json(await store.listToday());
     if (view === 'collected')
       return json(
-        (await store.listCollected(8)).map((o) => ({ id: o.id, token: o.token, auto: o.waited >= autoCollectMs() })),
+        (await store.listCollected(8)).map((o) => ({
+          id: wallId(o.id),
+          token: o.token,
+          auto: o.waited >= autoCollectMs(),
+        })),
       );
     const live = await store.listLive();
     // Ready orders nobody handed over move to Collected by themselves (after this answer is sent;
@@ -241,7 +286,7 @@ async function list(req: Request) {
       const due = ordersToRecheck(live);
       if (due.length) after(() => recheck(due));
     }
-    return json(live);
+    return json(wall ? live.map(wallOrder) : live);
   } catch (e) {
     return fail(e);
   }

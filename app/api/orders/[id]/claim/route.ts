@@ -3,15 +3,17 @@ import { closeQr } from '@/lib/gateway';
 import { counterNote } from '@/lib/orders';
 import { pushToAll } from '@/lib/push';
 import { getStore } from '@/lib/store';
-import { fail, isOrderId, json, notFound, readJson } from '@/lib/server';
+import { fail, isOrderId, json, kioskOk, notFound, readJson } from '@/lib/server';
 
 export const dynamic = 'force-dynamic';
 
-// From the kiosk, for an order still showing its UPI QR (no PIN: only the kiosk knows the order id):
+// From the kiosk, for an order still showing its UPI QR. It needs the kiosk's key (lib/kioskkey.ts):
+// the order's id alone is not enough, because the customer's phone bill carries it too.
 //  - "paid": customer tapped "I've paid" → waits for the owner to confirm it in the owner app
 //  - "cancel": customer cancelled or the QR expired; also a card or cash order still waiting at the counter
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
+    if (!kioskOk(req)) return json({ error: 'This screen is not set up as the kiosk' }, 401);
     const { id } = await ctx.params;
     if (!isOrderId(id)) return notFound();
     const { action } = await readJson(req);

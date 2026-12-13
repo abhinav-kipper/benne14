@@ -64,7 +64,7 @@ test('kiosk: the customer pays and the order number comes up by itself, no staff
   await expect(page.getByTestId('pay-waiting')).toContainText('After paying, wait for your order number');
   await expect(page.getByTestId('i-paid')).toHaveCount(0);
 
-  const o = (await (await request.get('/api/orders?view=today')).json())[0];
+  const o = (await (await request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json())[0];
   expect(o.status).toBe('pending_payment');
   await customer(request, o.id, 'success'); // scans and pays in their UPI app
   await expect(page.getByTestId('token')).toBeVisible({ timeout: 15_000 }); // found by our own check, no webhook needed
@@ -170,7 +170,7 @@ test('kiosk: a failed payment says so, and another way to pay still works', asyn
   await page.getByTestId('continue-to-pay').click();
   await page.getByTestId('pay-upi').click();
   await expect(page.getByTestId('gateway-page')).toBeVisible();
-  const o = (await (await request.get('/api/orders?view=today')).json())[0];
+  const o = (await (await request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json())[0];
   await customer(request, o.id, 'failure');
   await expect(page.getByTestId('pay-trouble')).toContainText('didn’t go through', { timeout: 10_000 });
   await page.locator('.k-upi .back').click(); // Other ways to pay
@@ -203,14 +203,19 @@ test('kiosk: if the gateway is down, UPI steps aside and the customer pays by ca
     await expect(page.locator('.k-upi')).toHaveCount(0);
     // the UPI order that could not be paid is released, not left waiting in the kitchen
     const today = async () =>
-      (await (await request.get('/api/orders?view=today')).json()) as { id: string; status: string }[];
+      (await (await request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json()) as {
+        id: string;
+        status: string;
+      }[];
     await expect.poll(async () => (await today())[0].status).toBe('cancelled');
     const first = (await today())[0];
     // cash goes through as usual, as a new order
     await page.getByTestId('pay-cash').click();
     await counterPaid(page);
     await expect(page.getByTestId('token')).toBeVisible();
-    const paid = (await (await request.get('/api/orders?view=today')).json())[0];
+    const paid = (
+      await (await request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json()
+    )[0];
     expect(paid.id).not.toBe(first.id);
     expect(paid).toMatchObject({ payMethod: 'cash', status: 'new' }); // the counter said it was paid
     // the owner is told at the first failure, with what to do about it
@@ -258,7 +263,7 @@ test('kiosk waits for the payment with no countdown; a customer who walks off an
   await page.clock.install();
   await toUpiScreen(page);
   await expect(page.locator('.k-upi .timer')).toBeHidden(); // no "QR valid for 5:00" pressure
-  const o = (await (await request.get('/api/orders?view=today')).json())[0];
+  const o = (await (await request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json())[0];
   await customer(request, o.id, 'pending'); // tapped "Pay by QR" and "Pay": the QR is on screen
   await page.clock.runFor(3 * 60_000 + 50_000); // just under four quiet minutes since the QR appeared
   await expect(page.getByTestId('still-there')).toHaveCount(0);
@@ -280,7 +285,7 @@ test('kiosk waits for the payment with no countdown; a customer who walks off an
   await expect
     .poll(
       async () => {
-        await request.get('/api/orders');
+        await request.get('/api/orders', { headers: { 'x-staff-pin': '2468' } });
         return (await order(request, o.id)).status;
       },
       { timeout: 45_000, intervals: [1000, 2000, 5000] },
@@ -295,7 +300,7 @@ test('kiosk: walking off before any QR appeared cancels the order, since nothing
 }) => {
   await page.clock.install();
   await toUpiScreen(page);
-  const o = (await (await request.get('/api/orders?view=today')).json())[0];
+  const o = (await (await request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json())[0];
   await page.clock.runFor(4 * 60_000 + 5_000);
   await expect(page.getByTestId('still-there')).toBeVisible();
   await page.clock.runFor(31_000);

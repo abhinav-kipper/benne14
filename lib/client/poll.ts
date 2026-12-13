@@ -138,7 +138,17 @@ export const isQuiet = (orders: Pick<Order, 'status'>[]) =>
 // With `quietMs`, a screen asks only that often while the shop is quiet (isQuiet), and goes back to
 // `intervalMs` with the first answer that has an open order in it: an order appears on the pay
 // screen's "pending" before it is paid, so the screens are usually back at full speed by then.
-export function useLiveOrders(intervalMs = 1500, quietMs = intervalMs) {
+// `who`: 'wall' for the TV (the open list of what the wall shows), or the PIN of the screen asking
+// (the kitchen's, the owner's). With no PIN yet (null) nothing is asked. `onDenied` is called when
+// the server refuses the PIN (it was changed): the screen forgets it and asks again.
+export function useLiveOrders(
+  intervalMs = 1500,
+  quietMs = intervalMs,
+  who: 'wall' | string | null = 'wall',
+  onDenied?: () => void,
+) {
+  const denied = useRef(onDenied);
+  denied.current = onDenied;
   const [orders, setOrders] = useState<Order[] | null>(null);
   const quiet = useRef(false);
   quiet.current = !!orders && isQuiet(orders);
@@ -149,7 +159,7 @@ export function useLiveOrders(intervalMs = 1500, quietMs = intervalMs) {
     async () => {
       const started = Date.now();
       try {
-        const data = await api.live();
+        const data = who === 'wall' ? await api.wall() : await api.live(who!);
         // A poll that began before the latest tap on this screen carries stale state; dropping it
         // stops the order from flickering back (and replaying its animation) after a tap.
         if (started >= localAt.current) setOrders(data);
@@ -157,13 +167,19 @@ export function useLiveOrders(intervalMs = 1500, quietMs = intervalMs) {
         quiet.current = isQuiet(data);
         up.current = true;
         setOnline(true);
-      } catch {
+      } catch (e) {
+        // The server's own "no" to the PIN is not a lost connection: the screen asks for the PIN again.
+        if (e instanceof ApiError && e.status === 401 && who !== 'wall') {
+          denied.current?.();
+          return;
+        }
         up.current = false;
         setOnline(false);
         return false;
       }
     },
     quietMs === intervalMs ? intervalMs : () => (quiet.current && up.current ? quietMs : intervalMs),
+    who !== null,
   );
   const noteLocalChange = useCallback(() => {
     localAt.current = Date.now();
@@ -172,14 +188,14 @@ export function useLiveOrders(intervalMs = 1500, quietMs = intervalMs) {
 }
 
 // Today's orders, newest first, for the history views. Polls only while `on` (e.g. the panel is open).
-export function useTodayOrders(on: boolean, intervalMs = 10_000) {
+export function useTodayOrders(on: boolean, intervalMs = 10_000, pin: string | null = null) {
   const [orders, setOrders] = useState<Order[] | null>(null);
   usePoll(
     async () => {
-      setOrders(await api.today());
+      setOrders(await api.today(pin!));
     },
     intervalMs,
-    on,
+    on && !!pin,
   );
   return orders;
 }

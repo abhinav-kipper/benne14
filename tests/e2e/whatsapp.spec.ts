@@ -25,7 +25,7 @@ interface Sent {
 // What WhatsApp was asked to send to one number, after one more poll of the kitchen's list (the
 // poll is what sends anything that is due).
 const sentTo = async (r: APIRequestContext, phone: string) => {
-  await r.get('/api/orders');
+  await r.get('/api/orders', { headers: { 'x-staff-pin': '2468' } });
   const all = (await (await r.get(`${META}/__wa/sent`)).json()) as Sent[];
   return all.filter((m) => m.to === `91${phone}`).map((m) => m.template.name);
 };
@@ -162,11 +162,14 @@ test('WhatsApp refusing a message never touches the order: it is noted as not se
     await ownerPaid(request, o.id);
     await expect
       .poll(async () => {
-        await request.get('/api/orders');
+        await request.get('/api/orders', { headers: { 'x-staff-pin': '2468' } });
         return (await (await request.get('/api/admin/whatsapp', { headers: H })).json()).day.failed;
       })
       .toBeGreaterThan(0);
-    const live = (await (await request.get('/api/orders')).json()) as { id: string; status: string }[];
+    const live = (await (await request.get('/api/orders', { headers: { 'x-staff-pin': '2468' } })).json()) as {
+      id: string;
+      status: string;
+    }[];
     expect(live.find((x) => x.id === o.id)).toMatchObject({ status: 'new' }); // the kitchen has it as always
   } finally {
     await request.post(`${META}/__wa/fail`, { data: { on: false } });

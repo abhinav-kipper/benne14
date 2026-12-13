@@ -58,9 +58,14 @@ test('TV board loads and is online', async ({ page }) => {
 });
 
 test('live orders API answers, and bad input is refused before touching the database', async ({ request }) => {
-  const live = await request.get('/api/orders');
-  expect(live.status()).toBe(200);
-  expect(Array.isArray(await live.json())).toBe(true);
+  // The TV's list is open and carries nothing but what the wall shows; the full lists need the PIN.
+  const wall = await request.get('/api/orders?view=board');
+  expect(wall.status()).toBe(200);
+  const shown = (await wall.json()) as { id: string; total: number }[];
+  expect(Array.isArray(shown)).toBe(true);
+  for (const o of shown) expect(o.total, 'the wall is told no amounts').toBe(0);
+  expect((await request.get('/api/orders')).status()).toBe(401);
+  expect((await request.get('/api/orders?view=today')).status()).toBe(401);
   // This check holds no kiosk key, so the site must refuse to take an order from it (401), whatever
   // the request says. Nothing is written.
   expect(

@@ -427,7 +427,7 @@ test('owner makes a code; a customer uses it and leaves a number; the bill and t
   await expect(page.getByTestId('at-counter')).toBeVisible(); // placed, and waiting for the counter
 
   // the order: discounted, code recorded, and the number nowhere a screen can read it
-  const list = await (await request.get('/api/orders?view=today')).json();
+  const list = await (await request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json();
   const o = list[0];
   expect(o).toMatchObject({ discountCode: 'WELCOME10', total: less });
   expect(o.savings).toBeGreaterThan(0);
@@ -693,9 +693,9 @@ test('the owner can switch the code box and the phone box off; the server then i
   expect(
     (await (await request.get('/api/admin/offers', { headers: H })).json()).codes.map((c: { code: string }) => c.code),
   ).toEqual(['WELCOME10']);
-  const usedIt = (await (await request.get('/api/orders?view=today')).json()).find(
-    (x: { discountCode?: string }) => x.discountCode === 'WELCOME10',
-  );
+  const usedIt = (
+    await (await request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json()
+  ).find((x: { discountCode?: string }) => x.discountCode === 'WELCOME10');
   expect(usedIt.savings).toBeGreaterThan(0);
   const history = await (await request.get('/api/admin/events', { headers: H })).json();
   expect(history.some((e: { kind: string }) => e.kind === 'setting')).toBe(true);
@@ -1829,7 +1829,20 @@ test('only a tablet staff have set up can place orders; setting one up takes the
   expect((await stranger.post('/api/orders', { data: body, headers: { 'x-kiosk-key': key } })).status()).toBe(201);
   await stranger.dispose();
 
-  // a brand-new tablet: the kiosk asks staff for the PIN once, then customers can order
+  // a customer's phone (they changed the menu's address to /kiosk) is offered nothing
+  const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: {} });
+  const phone = await phoneCtx.newPage();
+  await phone.goto('/kiosk');
+  await expect(phone.getByTestId('kiosk-nothing')).toContainText('Page not found');
+  await expect(phone.getByTestId('kiosk-setup')).toHaveCount(0);
+  await expect(phone.getByTestId('pin-gate')).toHaveCount(0);
+  // the owner tries the kiosk on a phone: the set-up address shows the pad there too
+  await phone.goto('/kiosk?setup');
+  await expect(phone.getByTestId('kiosk-setup')).toContainText('Set up this kiosk');
+  await phoneCtx.close();
+
+  // a brand-new tablet (or the shop's own, wiped clean): a screen that size is shown the PIN pad at
+  // the plain address, nothing to remember; staff type the PIN once, then customers can order
   const ctx = await browser.newContext({ viewport: { width: 800, height: 1280 }, extraHTTPHeaders: {} });
   const kiosk = await ctx.newPage();
   await kiosk.goto('/kiosk');
@@ -1842,10 +1855,17 @@ test('only a tablet staff have set up can place orders; setting one up takes the
   await kiosk.getByTestId('add-to-order').click();
   await kiosk.getByTestId('cartbar').click();
   await expect(kiosk.getByTestId('cart-line')).toHaveCount(1);
-  // it stays set up after a reload
-  await kiosk.reload();
+  // it stays set up after a reload, at the plain kiosk address too
+  await kiosk.goto('/kiosk');
   await expect(kiosk.getByTestId('start')).toBeVisible();
   await expect(kiosk.getByTestId('kiosk-setup')).toHaveCount(0);
+  await expect(kiosk.getByTestId('kiosk-nothing')).toHaveCount(0);
+  // its key is lost or refused (storage emptied, or the staff PIN changed): it is the shop's tablet
+  // still, so it is asked for the PIN again and never told there is nothing here
+  await kiosk.evaluate(() => localStorage.removeItem('benne14.kioskKey'));
+  await kiosk.reload();
+  await expect(kiosk.getByTestId('kiosk-setup')).toContainText('Set up this kiosk');
+  await expect(kiosk.getByTestId('kiosk-nothing')).toHaveCount(0);
   await ctx.close();
 });
 

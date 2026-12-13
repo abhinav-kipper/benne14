@@ -6,7 +6,7 @@ import { SHOP } from '@/lib/shop';
 import { passing, settle } from '@/lib/gateway';
 import { getStore } from '@/lib/store';
 import { UPI_DOWN, UPI_UP, upiState } from '@/lib/system';
-import { fail, isOrderId, json, notFound, paymentMode, readJson, timed } from '@/lib/server';
+import { fail, isOrderId, json, kioskOk, notFound, paymentMode, readJson, timed } from '@/lib/server';
 import { BUILD_ID } from '@/lib/version';
 
 export const dynamic = 'force-dynamic';
@@ -32,8 +32,7 @@ async function noteUpiBack() {
   }
 }
 
-// The kiosk's UPI screen talks to the payment gateway through here (no PIN: only the kiosk knows the
-// order id, as with /claim).
+// The kiosk's UPI screen talks to the payment gateway through here.
 //  { action: 'start' } → how to show the payment for this order:
 //      { kind: 'direct' }            the shop's own QR, staff confirm (only when no gateway is configured)
 //      { kind: 'down' }              the gateway did not answer: no UPI on the kiosk for now, card or cash
@@ -47,6 +46,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (!isOrderId(id)) return notFound();
     const { action } = await readJson(req);
     if (action !== 'start' && action !== 'check') return json({ error: 'Bad action' }, 400);
+    // Starting a payment is the kiosk's alone, so it needs the kiosk's key. "Is it paid yet?" stays
+    // open to whoever holds the order's id: it changes nothing but what the gateway itself says, and
+    // it is the one call a customer's payment waits on.
+    if (action === 'start' && !kioskOk(req)) return json({ error: 'This screen is not set up as the kiosk' }, 401);
     // Which of the two ways of taking UPI is on, and how it starts a payment for this order.
     const mode = paymentMode();
     const pg = mode === 'easebuzz' ? easebuzzConfig() : null;

@@ -13,7 +13,8 @@ const kioskTo = async (page: Page, itemId = 'masala-tea') => {
   await page.getByTestId('cartbar').click();
 };
 const todayCount = async (page: Page) =>
-  (await (await page.request.get('/api/orders?view=today')).json()).length as number;
+  (await (await page.request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json())
+    .length as number;
 
 test('kitchen shows when it is offline and recovers by itself', async ({ page }) => {
   await staff(page);
@@ -69,7 +70,7 @@ test('TV board shows when it is offline and recovers by itself', async ({ page }
   await page.goto('/board');
   // one or two missed answers, as on a Wi-Fi that drops for a moment, show nothing
   let dropped = 0;
-  await page.route('**/api/orders', (r) => (dropped++ < 2 ? r.abort('internetdisconnected') : r.fallback()));
+  await page.route('**/api/orders?view=board', (r) => (dropped++ < 2 ? r.abort('internetdisconnected') : r.fallback()));
   let shown = 0;
   for (let i = 0; i < 60 && dropped <= 2; i++) {
     shown += await page.getByText('reconnecting').count();
@@ -79,13 +80,13 @@ test('TV board shows when it is offline and recovers by itself', async ({ page }
   await page.waitForTimeout(1000);
   shown += await page.getByText('reconnecting').count();
   expect(shown).toBe(0); // and the sign was never on screen
-  await page.unroute('**/api/orders');
+  await page.unroute('**/api/orders?view=board');
   // really gone: the sign shows after a few seconds, and leaves with the first answer
-  await page.route('**/api/orders', (r) => r.abort('internetdisconnected'));
+  await page.route('**/api/orders?view=board', (r) => r.abort('internetdisconnected'));
   await page.waitForTimeout(3000);
   await expect(page.getByText('reconnecting')).toHaveCount(0); // not yet
   await expect(page.getByText('reconnecting')).toBeVisible({ timeout: 12_000 });
-  await page.unroute('**/api/orders');
+  await page.unroute('**/api/orders?view=board');
   await expect(page.getByText('reconnecting')).toHaveCount(0, { timeout: 5000 });
 });
 
@@ -289,9 +290,9 @@ test('kiosk: an unpaid UPI QR expires after 5 minutes and frees the order', asyn
   const token = (await page.locator('.k-upi').getAttribute('data-token'))!; // not shown to the customer before paying
   await page.clock.runFor(301_000);
   await expect(page.getByTestId('start')).toBeVisible();
-  const o = (await (await page.request.get('/api/orders?view=today')).json()).find(
-    (x: { token: string }) => x.token === token,
-  );
+  const o = (
+    await (await page.request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json()
+  ).find((x: { token: string }) => x.token === token);
   expect(o.status).toBe('cancelled');
 });
 
@@ -418,7 +419,7 @@ test('kiosk: reply lost, then the customer changes the order: the kitchen gets t
   await page.getByTestId('pay-cash').click();
   await counterPaid(page);
   await expect(page.getByTestId('token')).toBeVisible();
-  const today = await (await page.request.get('/api/orders?view=today')).json();
+  const today = await (await page.request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json();
   expect(today.length).toBe(before + 2);
   expect(today[0]).toMatchObject({ payMethod: 'cash', itemCount: 2 }); // what the customer finally ordered
   expect(today[1]).toMatchObject({ payMethod: 'upi', itemCount: 1, status: 'cancelled' }); // the lost one is withdrawn
@@ -1070,9 +1071,13 @@ test('test run: a test order that cannot reach the server says so, takes nothing
   for (const d of PIN) await page.getByTestId('test-pin').getByRole('button', { name: d, exact: true }).click();
   await expect(page.locator('.k-pay .err')).toContainText('test run has ended');
   expect(await todayCount(page)).toBe(before);
-  expect(((await (await page.request.get('/api/orders')).json()) as { test?: boolean }[]).some((o) => o.test)).toBe(
-    false,
-  );
+  expect(
+    (
+      (await (await page.request.get('/api/orders', { headers: { 'x-staff-pin': '2468' } })).json()) as {
+        test?: boolean;
+      }[]
+    ).some((o) => o.test),
+  ).toBe(false);
 });
 
 test('owner app Closing: a tick that does not save is taken back and says so', async ({ page }) => {
@@ -1209,8 +1214,9 @@ test('kitchen: the PIN survives a wiped storage, and a PIN the server refuses is
   ).json();
   await page.request.post(`/api/orders/${o.id}/status`, { data: { to: 'new' }, headers: { 'x-staff-pin': PIN } });
   await page.goto('/kitchen');
-  await page.getByTestId(`go-${o.token}`).click(); // the first tap is where the server says no
+  // the kitchen's list of orders needs the PIN, so the server says no at once, before any tap
   await expect(page.getByTestId('pin-gate')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId(`go-${o.token}`)).toHaveCount(0); // and no order was shown on a refused PIN
   await expect(page.getByTestId('pin-gate')).toContainText('The PIN was changed');
   expect(await page.evaluate(() => document.cookie)).not.toContain('b14staff');
   expect(await page.evaluate(() => localStorage.getItem('benne14.staffPin'))).toBeNull();

@@ -22,7 +22,7 @@ test('cash goes straight to the kitchen in test mode', async ({ request }) => {
   expect(r.status()).toBe(201);
   const o = await r.json();
   expect(o.status).toBe('new'); // not awaiting_cash
-  const live = await (await request.get('/api/orders')).json();
+  const live = await (await request.get('/api/orders', { headers: { 'x-staff-pin': '2468' } })).json();
   expect(live.find((x: { id: string }) => x.id === o.id)?.status).toBe('new');
 });
 

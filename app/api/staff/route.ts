@@ -1,4 +1,4 @@
-import { json, ownerCheck, ownerPin, staffCheck, staffDenied, staffPin } from '@/lib/server';
+import { json, newStaffKey, ownerCheck, ownerPin, staffCheck, staffDenied, staffPin } from '@/lib/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,9 +8,14 @@ export async function GET() {
 }
 
 // A PIN pad checks the PIN here when it is typed, so a wrong PIN is caught at once instead of
-// being saved and failing on the first tap. ?for=owner checks the owner app's PIN.
+// being saved and failing on the first tap. ?for=owner checks the owner app's PIN. A right PIN is
+// answered with a key for this device (knownDevice in lib/server.ts), which it keeps.
 export async function POST(req: Request) {
   const owner = new URL(req.url).searchParams.get('for') === 'owner';
   const r = owner ? ownerCheck(req) : staffCheck(req);
-  return r === 'ok' ? json({ ok: true }) : r === 'locked' ? staffDenied(r) : json({ error: 'Wrong PIN' }, 401);
+  return r === 'ok'
+    ? json({ ok: true, key: newStaffKey() })
+    : r === 'locked'
+      ? staffDenied(r)
+      : json({ error: 'Wrong PIN' }, 401);
 }

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { allGiven, givenOf, nextGiven, type Order, type OrderStatus } from '@/lib/orders';
 import { PinGate } from '@/components/PinGate';
 import {
@@ -50,7 +50,31 @@ export default function Kitchen() {
     setPinChecked(true);
   }, []);
 
-  const { orders, setOrders, online, refresh, noteLocalChange } = useLiveOrders(1500, QUIET_MS);
+  // The server refused the PIN (it was changed in Vercel): forget it everywhere and ask again.
+  const pinRefused = useCallback(() => {
+    forget(PIN_KEY, PIN_COOKIE);
+    setPinNote('The PIN was changed. Enter the new PIN.');
+    setPin(null);
+  }, []);
+  // The kitchen's list needs its PIN; nothing is asked until the PIN is known.
+  const { orders, setOrders, online, refresh, noteLocalChange } = useLiveOrders(1500, QUIET_MS, pin, pinRefused);
+  // The tablet asks for its key (lib/client/api.ts staffHeaders) when it loads, and once a minute
+  // until it has one: the key is what keeps this screen working if someone's wrong PINs get the
+  // shop's address locked.
+  useEffect(() => {
+    if (!pin) return;
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = async () => {
+      if (stop || (await api.knowDevice(pin)) || stop) return;
+      timer = setTimeout(ask, 60_000);
+    };
+    void ask();
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
+  }, [pin]);
   // Clock starts in the browser only: a time rendered at build/server time would never match (React #418).
   const [now, setNow] = useState(0);
   useEffect(() => {
@@ -122,11 +146,7 @@ export default function Kitchen() {
   };
   const failed = (e: unknown) => {
     // Only a PIN the server now rejects (e.g. changed in Vercel) sends the cook back to the PIN screen.
-    if (e instanceof ApiError && e.status === 401) {
-      forget(PIN_KEY, PIN_COOKIE);
-      setPinNote('The PIN was changed. Enter the new PIN.');
-      setPin(null);
-    }
+    if (e instanceof ApiError && e.status === 401) pinRefused();
     setToast({ text: e instanceof ApiError ? e.message : 'No internet. Tap again.', err: true });
   };
 
@@ -338,6 +358,7 @@ export default function Kitchen() {
 
       {showHistory && (
         <History
+          pin={pin}
           onClose={() => setShowHistory(false)}
           onRecall={(o) => move(o, 'ready', false)}
           onUnready={(o) => move(o, 'cooking', false)}

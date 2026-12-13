@@ -61,7 +61,9 @@ test('lunch rush: 150 orders in a burst, every one numbered once, while three sc
   request,
 }) => {
   test.setTimeout(180_000);
-  const before = ((await (await request.get('/api/orders?view=today')).json()) as unknown[]).length;
+  const before = (
+    (await (await request.get('/api/orders?view=today', { headers: { 'x-staff-pin': '2468' } })).json()) as unknown[]
+  ).length;
 
   // the kitchen, the TV and the owner's phone asking all through the rush
   let rushing = true;
@@ -69,7 +71,13 @@ test('lunch rush: 150 orders in a burst, every one numbered once, while three sc
   const poller = async (path: string, every: number) => {
     while (rushing) {
       const start = Date.now();
-      const res = await request.get(path).catch(() => null);
+      // the kitchen and the owner's phone send their PIN; the TV's two lists are open
+      const res = await request
+        .get(
+          path,
+          path.includes('view=board') || path.includes('collected') ? {} : { headers: { 'x-staff-pin': '2468' } },
+        )
+        .catch(() => null);
       polls.push({ ms: Date.now() - start, ok: !!res?.ok() });
       await new Promise((r) => setTimeout(r, every));
     }
@@ -77,7 +85,7 @@ test('lunch rush: 150 orders in a burst, every one numbered once, while three sc
   // (asked far more often than the real 1.5 s, so the short burst is polled all the way through)
   const screens = [
     poller('/api/orders', 150),
-    poller('/api/orders', 150),
+    poller('/api/orders?view=board', 150),
     poller('/api/orders?view=collected', 150),
     poller('/api/orders?view=today', 500),
   ];
@@ -118,7 +126,9 @@ test('lunch rush: 150 orders in a burst, every one numbered once, while three sc
   rushing = false;
   await Promise.all(screens);
 
-  const live = (await (await request.get('/api/orders')).json()) as { status: string }[];
+  const live = (await (await request.get('/api/orders', { headers: { 'x-staff-pin': '2468' } })).json()) as {
+    status: string;
+  }[];
   expect(live.filter((o) => o.status === 'cooking').length).toBe(N);
 
   const orderMs = placed.map((p) => p.ms);
