@@ -105,8 +105,8 @@ says "Changed from 12 kg". Swipe **left** or tap **Skip** to keep the app's figu
 runs along the top, and at the end: "8 things in 52 seconds, 1 fixed. See you next Sunday."
 
 Which things are on the deck: every thing whose count is older than 7 days, slowest-moving last.
-Things counted by hand that week are left out. To start with that is every thing; there are about
-20.
+Things counted by hand that week are left out. To start with that is every thing, about 20 cards,
+about two minutes.
 
 ### Add a thing
 
@@ -175,7 +175,7 @@ itself once its job is done.
 | 11:30 am daily, until setup is done | "The store is empty. Count one shelf: 2 minutes." Later: "3 of 5 done. Spices left." | Setup is done |
 | Today, until setup is done | The Store card at the top | Setup is done |
 | Closing list during setup | An app-checked line: "Count one shelf" | Setup is done |
-| Sunday, 15 min before closing | "Weekly count: 8 things, about a minute." | The deck is finished |
+| Sunday, 15 min before closing | "Weekly count is ready: about two minutes." | The deck is finished |
 | Monday 11:30 am, if Sunday was missed | "Sunday's count was missed. A minute now?" | It's done |
 | 15 min before closing, any night | "Bowls run out tomorrow lunch. Buy 500." (things with 2 days or less) | They're bought |
 | 11:30 am the next day, if not bought | "Did the bowls come? Tap when they do." | They're bought |
