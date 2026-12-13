@@ -43,15 +43,21 @@ export async function saveShelfThings(db: Db, things: Thing[]) {
 }
 
 type MoveRow = Omit<Move, 'qty'> & { qty: number | string };
+// Supabase answers at most 1000 rows to one request: page through, or the newest go missing.
 export async function shelfMoves(db: Db, sinceIso: string): Promise<Move[]> {
-  const { data, error } = await db
-    .from('shelf_moves')
-    .select('key,thing,kind,qty,paid,why,by,at')
-    .gte('at', sinceIso)
-    .order('at')
-    .order('key')
-    .limit(20000);
-  return list<MoveRow>(data, error).map((r) => ({ ...r, qty: Number(r.qty), at: new Date(r.at).toISOString() }));
+  const out: Move[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db
+      .from('shelf_moves')
+      .select('key,thing,kind,qty,paid,why,by,at')
+      .gte('at', sinceIso)
+      .order('at')
+      .order('key')
+      .range(from, from + 999);
+    const rows = list<MoveRow>(data, error);
+    out.push(...rows.map((r) => ({ ...r, qty: Number(r.qty), at: new Date(r.at).toISOString() })));
+    if (rows.length < 1000) return out;
+  }
 }
 export async function addShelfMoves(db: Db, moves: Move[]) {
   if (!moves.length) return;
