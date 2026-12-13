@@ -152,7 +152,6 @@ test('a ticked box puts the number on the offers list; a number typed under othe
 });
 
 test('WhatsApp refusing a message never touches the order: it is noted as not sent, and not tried again', async ({
-  page,
   request,
 }) => {
   const phone = number();
@@ -177,34 +176,24 @@ test('WhatsApp refusing a message never touches the order: it is noted as not se
   for (let i = 0; i < 3; i++) await sentTo(request, phone);
   expect(await sentTo(request, phone)).toEqual([]);
 
-  // the owner app says so
-  await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), OWNER);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/admin');
-  await page.getByTestId('tab-offers').click();
-  await expect(page.getByTestId('wa-foot')).toContainText('not sent');
-  await expect(page.getByTestId('wa-last-error')).toContainText('Template name does not exist');
+  // the reason is kept for the technical report
+  const wa = await (await request.get('/api/admin/whatsapp', { headers: H })).json();
+  expect(wa.day.lastError).toContain('Template name does not exist');
   // …as a note, not an alarm: a refused message is not an order failing
   const sys = await (await request.get('/api/admin/system', { headers: H })).json();
   expect((sys.problems as { key: string }[]).some((p) => p.key === 'errors')).toBe(false);
 });
 
-test('the owner’s switches: bill off puts the kiosk’s box back to offers; the review request needs the bill', async ({
+// The switches are set through the route: the owner app has no WhatsApp card while the account is
+// not set up (owner's call, 2026-12-14).
+test('the switches: bill off puts the kiosk’s box back to offers; the review request needs the bill', async ({
   page,
   request,
 }) => {
-  await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), OWNER);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/admin');
-  await page.getByTestId('tab-offers').click();
-  const bill = page.getByTestId('wa-bill');
-  await expect(bill).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByTestId('wa-foot')).toContainText('The kiosk’s number box reads “Get your bill on WhatsApp”.');
+  const set = (data: Record<string, boolean>) => request.post('/api/admin/whatsapp', { data, headers: H });
   expect(await (await request.get('/api/kiosk')).json()).toMatchObject({ waBill: true, waReview: true });
 
-  await bill.click();
-  await expect(bill).toHaveAttribute('aria-checked', 'false');
-  await expect(page.getByTestId('wa-review-why')).toBeVisible();
+  expect((await set({ bill: false })).ok()).toBe(true);
   await expect.poll(async () => (await (await request.get('/api/kiosk')).json()).waBill).toBe(false);
   expect((await (await request.get('/api/kiosk')).json()).waReview).toBe(false);
   const events = await (await request.get('/api/admin/events', { headers: H })).json();
@@ -232,9 +221,7 @@ test('the owner’s switches: bill off puts the kiosk’s box back to offers; th
   expect(await customer(request, offers)).toMatchObject({ offers: true });
   expect(await customer(request, phone)).toMatchObject({ offers: false }); // it said "bill" and ticked nothing
 
-  await bill.click();
-  await expect(bill).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByTestId('wa-review-why')).toHaveCount(0);
+  expect((await set({ bill: true })).ok()).toBe(true);
   await expect.poll(async () => (await (await request.get('/api/kiosk')).json()).waBill).toBe(true);
 
   // only the owner, and only true or false

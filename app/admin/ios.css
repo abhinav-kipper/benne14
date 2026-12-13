@@ -866,11 +866,17 @@
 .adm .ios .i-ico.k-people {
   background: #ff375f;
 }
-.adm .ios .i-ico.k-wa-bill {
+.adm .ios .i-ico.k-wa {
   background: #25d366;
 }
-.adm .ios .i-ico.k-wa-review {
-  background: #ffcc00;
+.adm .ios .i-ico.k-wa .g-wa {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.9;
+}
+.adm .ios .i-ico.k-wa .g-wa path:last-child {
+  fill: #fff;
+  stroke: none;
 }
 .adm .ios :where(.i-new, .i-cust) {
   font: inherit;
@@ -2986,5 +2992,189 @@
   }
   to {
     clip-path: inset(0 0 0 0 round 99px);
+  }
+}
+
+/* Offers → Say thank you (Thanks.tsx): a green WhatsApp button per customer that turns into a tick
+   once tapped, the words in a WhatsApp bubble, and a bar of how many are done. */
+.adm .ios .orow.wa {
+  grid-template-columns: 1fr auto 44px;
+  align-items: center;
+}
+.adm :is(.ios, .sheet.i-sheet) .ty-wa {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #25d366;
+  color: #fff;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 240ms ease,
+    color 240ms ease,
+    transform 160ms ease-out;
+}
+.adm :is(.ios, .sheet.i-sheet) .ty-wa:active {
+  transform: scale(0.9);
+  transition-duration: 80ms;
+}
+.adm :is(.ios, .sheet.i-sheet) .ty-wa svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 24px;
+  height: 24px;
+  transition:
+    opacity 200ms ease,
+    transform 380ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.adm :is(.ios, .sheet.i-sheet) .ty-wa .g-tick {
+  opacity: 0;
+  transform: scale(0.4) rotate(-20deg);
+}
+.adm :is(.ios, .sheet.i-sheet) .ty-wa.sent {
+  background: rgba(37, 211, 102, 0.16);
+  color: #168a45;
+}
+.adm :is(.ios, .sheet.i-sheet) .ty-wa.sent .g-wa {
+  opacity: 0;
+  transform: scale(0.4);
+}
+.adm :is(.ios, .sheet.i-sheet) .ty-wa.sent .g-tick {
+  opacity: 1;
+  transform: none;
+}
+.adm .sheet.i-sheet .ty-prog {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 4px 0;
+}
+.adm .sheet.i-sheet .ty-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--i-fill);
+  overflow: hidden;
+}
+.adm .sheet.i-sheet .ty-bar i {
+  display: block;
+  height: 100%;
+  background: #25d366;
+  border-radius: 3px;
+  transform-origin: left;
+  transition: transform 500ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.adm .sheet.i-sheet .ty-prog span {
+  font-size: 13px;
+  color: var(--i-ink2);
+  font-variant-numeric: tabular-nums;
+}
+.adm .sheet.i-sheet .pick .ty-new {
+  color: var(--i-tint);
+  font-weight: 500;
+}
+.adm .sheet.i-sheet .pick .ty-new .go {
+  color: var(--i-tint);
+  opacity: 1;
+}
+/* the words as the customer will see them: a sent WhatsApp message on the chat's paper */
+.adm .sheet.i-sheet .ty-chat {
+  background: #efe7dc;
+  border-radius: 12px;
+  padding: 14px 12px 14px 40px;
+}
+.adm .sheet.i-sheet .ty-bubble {
+  background: #d9fdd3;
+  border-radius: 12px 12px 4px 12px;
+  padding: 9px 12px 10px;
+  box-shadow: 0 1px 0.5px rgba(0, 0, 0, 0.13);
+  transition: box-shadow 160ms ease;
+}
+.adm .sheet.i-sheet .ty-bubble:focus-within {
+  box-shadow: 0 0 0 2px var(--benne);
+}
+.adm .sheet.i-sheet .ty-hi {
+  display: block;
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--i-ink2);
+}
+.adm .sheet.i-sheet .ty-ta {
+  display: block;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: none;
+  resize: none;
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--i-ink);
+  outline: none;
+}
+.adm .sheet.i-sheet .ty-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: inherit;
+  font-weight: 500;
+  color: var(--i-tint);
+}
+.adm .sheet.i-sheet .ty-list {
+  background: var(--i-card);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.adm .sheet.i-sheet .ty-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 44px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px 9px 16px;
+}
+.adm .sheet.i-sheet .ty-row + .ty-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  border-top: 0.5px solid var(--i-sep);
+}
+.adm .sheet.i-sheet .ty-who {
+  min-width: 0;
+  transition: opacity 300ms ease;
+}
+.adm .sheet.i-sheet .ty-who b {
+  display: block;
+  font-size: 17px;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adm .sheet.i-sheet .ty-who small {
+  display: block;
+  font-size: 13px;
+  color: var(--i-ink2);
+  margin-top: 1px;
+}
+.adm .sheet.i-sheet .ty-row.sent .ty-who {
+  opacity: 0.45;
+}
+@media (prefers-reduced-motion: reduce) {
+  .adm :is(.ios, .sheet.i-sheet) .ty-wa svg,
+  .adm :is(.ios, .sheet.i-sheet) .ty-wa.sent svg {
+    transform: none;
+    transition: opacity 150ms ease;
+  }
+  .adm :is(.ios, .sheet.i-sheet) .ty-wa:active {
+    transform: none;
+  }
+  .adm .sheet.i-sheet .ty-bar i {
+    transition: none;
   }
 }

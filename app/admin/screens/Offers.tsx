@@ -1,14 +1,15 @@
 'use client';
 // Offers: what the kiosk's cart asks for (two switches), the discount codes, and the phone numbers
-// customers gave for offers. Nothing here sends messages; the list downloads for a WhatsApp or SMS tool.
+// customers gave for offers. The app sends no messages: "Say thank you" opens the owner's own
+// WhatsApp one customer at a time (Thanks.tsx), and the list downloads for any other tool.
 import { useCallback, useEffect, useState } from 'react';
 import { admin, ApiError } from '@/lib/client';
 import { usable, type Customer, type DiscountCode, type KioskSettings, type KioskSwitch } from '@/lib/discounts';
 import type { CodeStats } from '@/lib/codestats';
 import { codeWords, offerWords } from './offerWords';
 import { CodeSheet } from './CodeSheet';
+import { thankCodes, ThanksSheet, useThanks, WaButton, WaGlyph } from './Thanks';
 import { KioskSwitches } from './KioskSwitches';
-import { WhatsAppCard } from './WhatsAppCard';
 import { Chevron, Top, dayLabel, inr, Say, type Ctx } from './shared';
 
 const SHOWN = 30; // customers listed on the phone; the CSV has all of them
@@ -26,6 +27,8 @@ export function Offers(p: Ctx) {
   const [edit, setEdit] = useState<DiscountCode | 'new' | null>(null);
   const [note, setNote] = useState<string | null>(null); // what a save changed besides the code itself
   const [showCust, setShowCust] = useState(false); // the list of numbers opens in place
+  const [thanking, setThanking] = useState(false);
+  const [start, setStart] = useState<Partial<DiscountCode> | undefined>(); // a new code, filled in
   const failed = useCallback(
     (e: unknown, what: string) => {
       p.onAuthError(e);
@@ -75,6 +78,20 @@ export function Offers(p: Ctx) {
     load();
   };
 
+  const thanks = useThanks(data?.codes ?? [], data?.today ?? '');
+  // "Make a code" in the thank-you sheet: a week of 10% off, under a name not taken yet
+  const newThanksCode = () => {
+    if (!data) return;
+    const taken = new Set(data.codes.map((c) => c.code));
+    let name = 'THANKYOU';
+    for (let i = 2; taken.has(name); i++) name = `THANKYOU${i}`;
+    const end = new Date(data.today + 'T00:00:00Z');
+    end.setUTCDate(end.getUTCDate() + 7);
+    setStart({ code: name, kind: 'percent', value: 10, expiresOn: end.toISOString().slice(0, 10), auto: false });
+    setEdit('new');
+  };
+  const agreed = (customers ?? []).filter((c) => c.offers !== false);
+  const thanked = agreed.filter((c) => thanks.sent(c.phone)).length;
   const s = data?.settings;
   const st = data?.stats ?? null;
   const usedOf = (code: string) => st?.codes.find((u) => u.code === code);
@@ -93,7 +110,6 @@ export function Offers(p: Ctx) {
               flip={flip}
               stampsAvailable={data.stampsAvailable === true}
             />
-            <WhatsAppCard pin={pin} />
 
             <div className="mcat">
               <div className="hidden-h">
@@ -225,6 +241,26 @@ export function Offers(p: Ctx) {
                 <h3>Customers</h3>
               </div>
               <div className="i-card i-list">
+                {agreed.length > 0 && (
+                  <button className="i-row i-cust" onClick={() => setThanking(true)} data-testid="thanks-open">
+                    <span className="i-ico k-wa">
+                      <WaGlyph />
+                    </span>
+                    <span className="i-t">
+                      Say thank you on WhatsApp
+                      <small>
+                        {thanked === 0
+                          ? thankCodes(data.codes, data.today).length
+                            ? 'With an offer code, one tap each'
+                            : 'Make a code, then one tap each'
+                          : `${thanked} of ${agreed.length} sent`}
+                      </small>
+                    </span>
+                    <span className="i-chev">
+                      <Chevron />
+                    </span>
+                  </button>
+                )}
                 <button
                   className="i-row i-cust"
                   onClick={() => setShowCust(!showCust)}
@@ -254,7 +290,7 @@ export function Offers(p: Ctx) {
                 </button>
                 {showCust &&
                   (customers ?? []).slice(0, SHOWN).map((c) => (
-                    <div className="orow" key={c.phone} data-testid="customer">
+                    <div className={'orow' + (c.offers !== false ? ' wa' : '')} key={c.phone} data-testid="customer">
                       <div>
                         <b>{c.name ?? 'No name'}</b>
                         <small>
@@ -272,6 +308,7 @@ export function Offers(p: Ctx) {
                           {c.orders} {c.orders === 1 ? 'order' : 'orders'}
                         </small>
                       </div>
+                      {c.offers !== false && <WaButton c={c} t={thanks} />}
                     </div>
                   ))}
               </div>
@@ -310,14 +347,31 @@ export function Offers(p: Ctx) {
           </>
         )}
       </div>
+      {thanking && data && customers && (
+        <ThanksSheet
+          t={thanks}
+          codes={data.codes}
+          today={data.today}
+          customers={customers}
+          close={() => setThanking(false)}
+          newCode={newThanksCode}
+        />
+      )}
       {edit && (
         <CodeSheet
           {...p}
           code={edit === 'new' ? null : edit}
-          close={() => setEdit(null)}
-          saved={(said) => {
+          start={edit === 'new' ? start : undefined}
+          close={() => {
+            setEdit(null);
+            setStart(undefined);
+          }}
+          saved={(said, made) => {
             setEdit(null);
             setNote(said ?? null);
+            // a code made from the thank-you sheet is the one it sends
+            if (start && made) thanks.pick(made);
+            setStart(undefined);
             load();
           }}
         />

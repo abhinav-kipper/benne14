@@ -6,15 +6,24 @@ import type { DiscountCode } from '@/lib/discounts';
 import type { Ctx } from './shared';
 import { Grab } from './Grab';
 
-export function CodeSheet(p: Ctx & { code: DiscountCode | null; close: () => void; saved: (said?: string) => void }) {
+// `start` fills in a new code (the thank-you sheet's suggestion); `saved` hears the code's name.
+export function CodeSheet(
+  p: Ctx & {
+    code: DiscountCode | null;
+    start?: Partial<DiscountCode>;
+    close: () => void;
+    saved: (said?: string, code?: string) => void;
+  },
+) {
   const c = p.code;
-  const [code, setCode] = useState(c?.code ?? '');
-  const [kind, setKind] = useState<DiscountCode['kind']>(c?.kind ?? 'percent');
-  const [value, setValue] = useState(c ? String(c.value) : '');
-  const [minOrder, setMinOrder] = useState(c?.minOrder ? String(c.minOrder) : '');
-  const [maxDiscount, setMaxDiscount] = useState(c?.maxDiscount ? String(c.maxDiscount) : '');
-  const [expiresOn, setExpiresOn] = useState(c?.expiresOn ?? '');
-  const [auto, setAuto] = useState(c?.auto ?? false); // the open offer: shown on the kiosk, applied by itself
+  const d = c ?? p.start ?? {};
+  const [code, setCode] = useState(d.code ?? '');
+  const [kind, setKind] = useState<DiscountCode['kind']>(d.kind ?? 'percent');
+  const [value, setValue] = useState(d.value ? String(d.value) : '');
+  const [minOrder, setMinOrder] = useState(d.minOrder ? String(d.minOrder) : '');
+  const [maxDiscount, setMaxDiscount] = useState(d.maxDiscount ? String(d.maxDiscount) : '');
+  const [expiresOn, setExpiresOn] = useState(d.expiresOn ?? '');
+  const [auto, setAuto] = useState(d.auto ?? false); // the open offer: shown on the kiosk, applied by itself
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false); // delete asks once more
@@ -49,7 +58,7 @@ export function CodeSheet(p: Ctx & { code: DiscountCode | null; close: () => voi
         auto,
       });
       // only one code is on the kiosk by itself: say so when this one took another's place
-      p.saved(r.tookFrom ? `${code} is now the offer on the kiosk. It was taken off ${r.tookFrom}.` : undefined);
+      p.saved(r.tookFrom ? `${code} is now the offer on the kiosk. It was taken off ${r.tookFrom}.` : undefined, code);
     } catch (e) {
       p.onAuthError(e);
       setErr(e instanceof ApiError ? e.message : 'Not saved: no internet.');
