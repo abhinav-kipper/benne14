@@ -4,11 +4,11 @@ Owner's ask, 2026-12-13: bowls ran out in the middle of service (the chef found 
 someone ordered from Blinkit), and the wrong batch of batter or chutney sometimes gets thrown out.
 They want a warning the night before, input that is "super duper easy", and a small, pretty world
 of the store that dad and brother want to open. Approved mockup:
-https://claude.ai/artifact/7JQ6JwDX1cxA1CKmMUfidk (version `1797197877-5e01`).
+https://claude.ai/artifact/7JQ6JwDX1cxA1CKmMUfidk (version `1797199274-8e2a`).
 
 ## What it is
 
-A **Store** page in the owner app. It shows every thing the shop keeps as a drawing on a wooden
+A **Store** page in the owner app, with a **Fridge** page beside it. It shows every thing the shop keeps as a drawing on a wooden
 shelf, each with one clear number: days left, or the count while the app is still learning. Benne,
 a butter character, says in one line what needs doing. Dad and brother use it. Workers do not have
 the app.
@@ -17,11 +17,15 @@ Three jobs, in the order the owner ranked them:
 
 1. **First-time setup**: count what is on the shelves once.
 2. **Weekly count**: every Sunday at closing, a deck of cards, each already showing the app's
-   figure. Swipe right if it's right, drag to fix it. About a minute.
+   figure. Swipe right if it's right, drag to fix it.
 3. **Warnings**: a notification the night before something runs out, and a to-buy list.
 
 Plus two small actions that keep the numbers honest between counts: **Bought** and **Threw some
 away**.
+
+The **Fridge** does the same three jobs for what the kitchen makes (batter, chutney, sambar, podi):
+setup, a nightly check instead of a weekly count, and a to-make list instead of a to-buy list. It
+works like the store; only the look is different (see "The fridge" below).
 
 ## What is not in it (decided)
 
@@ -29,8 +33,8 @@ away**.
   never writes to Money and never reads it. "Paid" on a purchase is optional and stays in the store.
   We can connect the two later, when Money is in use.
 - **Camera and voice input** (a bill photo or voice note filling things in) is saved for later.
-- **Things made in the kitchen** (batter, chutney, sambar), apart from the day tapes card in
-  setup. Working out "how much batter to make tonight" from sales is phase 2.
+- Working out "how much batter to make tonight" **from sales** is phase 2. Until then the fridge
+  learns it from the nightly checks, the way the store learns from counts.
 - **Packaging from sales** (bowls used per dish sold) is phase 3. It needs the owner's numbers per
   dish. Until then, the weekly counts teach the app how fast each thing goes.
 - Cold drinks: they stay in PR 102's design (parked). They can become a shelf later.
@@ -40,20 +44,24 @@ away**.
 ### Shelves
 
 Five shelves, top to bottom: **Packaging** (bowls, water cups, paper plates, 50 ml tubs), **Cutlery
-and bags** (spoons, carry bags, forks, tissues), **Kitchen** (batter, ghee, chutney, podi, oil,
-sambar), **Dry store** (urad dal, chana dal, rice, arhar dal, besan) and **Spices** (red chilli, rai,
+and bags** (spoons, carry bags, forks, tissues), **Kitchen** (ghee, oil), **Dry store** (urad dal, chana dal, rice, arhar dal, besan) and **Spices** (red chilli, rai,
 imli, jeera, methi). These are the starting things, taken from what the shop has bought in the
 Money tab. Setup trims the list (swipe left: "We don't keep this") and adds to it.
 
 - Each shelf scrolls sideways. The shelf runs to the screen's edge and a slice of the fourth thing
   shows, so it reads as "there is more". The plank slides with the things. Scroll snap, no fade.
-- On each shelf, the thing that will run out first comes first. The heading only says something when it matters ("2 to buy").
+- Things stay in the order the owner put them; the app never reorders a shelf. The heading only
+  says something when it matters ("2 to buy").
+- **Hold a thing** (about half a second) and it lifts. Let go there and its edit sheet opens:
+  rename, change shelf or unit, or **Remove from the store** (with Undo). Drag it while lifted to
+  move it along its shelf or onto another shelf.
 - A thing's label is one number in Big Shoulders: **red** (2 days or less), **yellow** (5 days or
   less) or **white**. A thing with a red or yellow label also glows softly underneath.
 - The last tile on every shelf is a dashed **+ Add a thing**.
 - Benne sits above the shelves and says the most urgent thing ("Bowls run out on Tuesday. Buy 500
   today."). Tapping Benne shows the next tip.
 - At the foot: **To buy** (with a count) and **Weekly count**.
+- At the top, **Store | Fridge**. Tapping either slides to that page.
 
 ### A thing's card
 
@@ -115,6 +123,36 @@ A sheet: pick one of eight drawings (stack, cups, plates, tubs, bags, tin, sack,
 drawing gets the name's first word as its label. From a shelf, the card opens straight away to
 count it. From a setup deck, its card goes in next.
 
+## The fridge
+
+A full page next to the store, with the same parts in a cold look: a steel and glass box, a cool
+background, and its own Benne with a speech bubble ("Use the grey batter first. It was made on
+Saturday. Make 9 kg tonight for Monday.").
+
+- **Shelves**: Batter; Chutney and sambar; Podi and more. Each holds **tubs**, not things: one
+  drawing per tub, with the day tape on it, its amount, and a word under it: **use first** (the
+  oldest of its kind), **last day**, **throw away** (past the days it keeps), **made today** or
+  "3 days old". The last tile is **+ Add a tub**.
+- **Day tapes**: one colour a day (Mon red, Tue orange, Wed yellow, Thu green, Fri purple, Sat
+  grey, Sun blue). Each kind keeps a set number of days (batter 3, chutney 2, sambar 2, podi 30,
+  changeable per kind).
+- **Tap a tub**: its card, with the dial for how much is left, **Used up** and **Threw it away**.
+- **Hold a tub**: opens it in the **Made** sheet to change the day or the amount, or **Threw it
+  away** (with Undo).
+- **Made** sheet (from Add a tub, the to-make list or the Make tonight slip): pick the kind (or
+  **+ New**: a name, kg or litres, how many days it keeps), pick the day (today by default, the
+  seven tapes in a row), dial the amount, **Put in the fridge**. The toast says which tape to stick
+  on: "Batter 9 kg in the fridge, blue tape".
+- **Night check**, at closing: a deck of every tub, oldest first. Each card shows the tub's figure;
+  drag to fix it, swipe right (**Right**) to save, swipe left (**Threw it away**) to take it out.
+  At the end: "7 tubs checked, 1 thrown away".
+- **To make**: like To buy. Each kind that will not last until tomorrow's closing, with an amount:
+  enough for 2 days from what is used a day, rounded up to the usual batch. Swiping a row right
+  opens Made with that amount.
+- Used a day works as for the store: (yesterday's night check + made since − thrown since −
+  tonight's check) ÷ days, averaged over the last 7 nights.
+- Foot: **To make** and **Night check**.
+
 ## First-time setup
 
 The store starts with **nothing counted**. On the shelf that shows as faint grey outlines, **not
@@ -129,15 +167,19 @@ as zero**: zero would mean "ran out", turning every label red and every warning 
    Tapping anywhere on an uncounted shelf starts its count. There is only ever one button on the
    page, and no counts of things in the headings.
 3. A shelf's count is a deck of its things, each card starting at 0. Drag up to what's there and
-   swipe right (**Save**), or swipe left (**We don't keep this**: it comes off the shelf). The
-   Kitchen shelf adds a **Day tapes** card: one colour for each day (Mon red, Tue orange, Wed yellow,
-   Thu green, Fri purple, Sat grey, Sun blue), "stick today's colour on anything made today", "buy 7
-   rolls of coloured tape". Every shelf's deck ends with **Anything else?**, which has a big **Add a
-   thing**.
+   swipe right (**Save**), or swipe left (**We don't keep this**: it comes off the shelf). Every
+   shelf's deck ends with **Anything else?**, which has a big **Add a thing**.
 4. Benne starts with "Let's fill the store. Start with Packaging." After each deck, the things
    drop onto the shelf, Benne says "2 of 5 shelves. Next: Kitchen." and
    the bars fill. They can stop at any point, and the rest waits.
-5. When all five are done: "The store is full. Count again next Sunday." and a short burst of paper.
+5. When all five are done: "The store is full. Now the fridge: tap Fridge at the top." and a
+   short burst of paper.
+6. The fridge fills the same way, shelf by shelf. Its first deck starts with a **Day tapes** card
+   (the seven colours, "stick the day's colour on every tub you make", "buy 7 rolls of coloured
+   tape"). Each fridge shelf's deck is one card, "Add each tub on this shelf, with the day it was
+   made", with a big **Add a tub**; it counts up ("2 in. Any more tubs on this shelf?") and a
+   swipe right means that is all. When the three are done: "The fridge is set up. Check it each
+   night at closing." 
 
 Anyone can do setup: dad or brother, in one go or shelf by shelf.
 
@@ -177,6 +219,7 @@ itself once its job is done.
 | Closing list during setup | An app-checked line: "Count one shelf" | Setup is done |
 | Sunday, 15 min before closing | "Weekly count is ready: about two minutes." | The deck is finished |
 | Monday 11:30 am, if Sunday was missed | "Sunday's count was missed. A minute now?" | It's done |
+| 15 min before closing, any night | "Night check: 7 tubs in the fridge." (once the fridge is set up) | The night check is done |
 | 15 min before closing, any night | "Bowls run out tomorrow lunch. Buy 500." (things with 2 days or less) | They're bought |
 | 11:30 am the next day, if not bought | "Did the bowls come? Tap when they do." | They're bought |
 | After a weekly count | Benne's streak: "4 Sundays in a row" | Never; it just resets |
@@ -210,14 +253,19 @@ estimate, and `lib/store/` is the storage layer.
 
 Migration `0031_shelf`:
 
-- `shelf_things`: id, shelf (packaging | cutlery | kitchen | dry | spices), name, picture (a key
-  from the drawings), unit (pieces | g | ml), made (true for batter, chutney, sambar), place (order
+- `shelf_things`: id, shelf (packaging | cutlery | kitchen | dry | spices, or one the owner adds), name, picture (a key
+  from the drawings), unit (pieces | g | ml), place (order
   on the shelf), removed_at, created_at.
 - `shelf_moves`: id, thing_id, kind (count | bought | threw), qty (integer, smallest unit), paid
   (integer rupees, can be empty), why (spoiled | broken | spilled, for threw), by (the name the
   phone uses, as in Closing), at, key (unique: makes each save idempotent).
 - `shelf_marks`: key, value, at. Holds "tapes seen" and when each shelf's setup was finished.
 - `shelf_sent`: kind, day. Holds the reminders that went.
+- `shelf_kinds`: id, name, unit (g | ml), keeps (days), fridge shelf, place, removed_at. Starts with
+  batter, chutney, sambar, podi.
+- `shelf_tubs`: id, kind_id, made_on (the shop day, which sets the tape colour), qty, place,
+  gone_at, gone_why (used | threw), key. A night check writes a `shelf_moves`-like row per tub
+  (`shelf_tub_moves`: tub_id, kind (check | threw), qty, by, at, key).
 - It records itself in `schema_migrations`, is listed in `lib/migrations.ts`, and the starting
   things go in as rows (no counts).
 
@@ -249,6 +297,8 @@ pass `tests/support/store-contract.ts`.
     "Anything else?";
   - the weekly count;
   - Bought with a changed amount and price;
+  - hold a thing to rename it and to move it to another shelf;
+  - the fridge: setup with Add a tub, the night check, To make into Made;
   - a pull-down that closes a sheet;
   - the Today card.
 - **API bad input** in `tests/e2e/api.spec.ts`: no PIN, a negative quantity, an unknown kind, a
@@ -259,9 +309,9 @@ pass `tests/support/store-contract.ts`.
 
 ## Releases
 
-1. **Store and setup**: page, shelves, card, dial, add a thing, setup, the Today card, Bought and
-   Threw some away. Owner-app only, so no shop reload. Can go out during service.
-2. **Counts and reminders**: weekly count, to-buy list, WhatsApp share and every reminder. This
+1. **Store and setup**: page, shelves, card, dial, add a thing, hold to edit or move, setup, the
+   fridge page with its setup and Made, the Today card, Bought and Threw some away. Owner-app only, so no shop reload. Can go out during service.
+2. **Counts and reminders**: weekly count, night check, to-buy and to-make lists, WhatsApp share and every reminder. This
    touches `lib/watch.ts`, so it reloads the shop once: before noon or after closing.
 
 Each one follows the usual steps:
@@ -275,5 +325,4 @@ Each one follows the usual steps:
 1. Are the shelves and their starting things right? Anything to add or drop? (Setup can change it
    anyway.)
 2. Should the night warning say "2 days left or less"? Suggested: yes.
-3. Should batter, chutney and sambar's "how much to make" wait for phase 2? Suggested: yes, and the
-   tapes start now.
+3. How many days does each kind keep? Suggested: batter 3, chutney 2, sambar 2, podi 30.
