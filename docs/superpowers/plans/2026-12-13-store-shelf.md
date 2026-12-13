@@ -24,6 +24,11 @@ reference for motion, gestures and copy.
 - Fridge kinds: **Batter**; **Coconut chutney**, **Tomato chutney**, **Sambar**; **Filter coffee
   powder**, **Masala tea powder**. Fridge shelves: Batter; Chutney and sambar; Coffee and tea.
 - **Podi is not in the fridge.** It goes on the store's Kitchen shelf: ghee, oil, podi.
+- **Dates on a thing's card** (owner, 2026-12-13): the card shows the thing's latest entries, newest
+  first, each with its date and who: "Counted 130 · Sun 13 Dec · Papa", "Bought 500 · ₹450 · Fri 11
+  Dec". At most 5. A tub's card shows the day it was made the same way.
+- **A wrong entry can be removed** (gap found while adding the dates): swipe an entry left on the card
+  to remove it, with Undo. The view is recomputed without it.
 - **Tubs are never marked "throw away" or "last day" by the app**, and kinds have no "keeps N days".
   A tub's word is only: **use first** (the oldest tub of its kind, when there are two or more),
   **made today**, or **N days old**. Emptying a tub or refilling it is done by hand, quickly: a tub's
@@ -112,7 +117,9 @@ export type Marks = Record<string, string>; // 'done:<shelfId>' → ISO
 export function allThings(stored: Thing[], all?: boolean): Thing[]; // defaults merged with stored by id, ordered by shelf then pos; hidden only when all
 export function cleanThing(b: unknown, id: string, existing: Thing[]): Thing | { error: string };
 export function cleanOrder(b: unknown, existing: Thing[]): Thing[] | { error: string }; // [{ shelf, ids }] → new shelf + pos
-export interface ThingView { id: string; name: string; pic: string; unit: Unit; step: number; n: number | null; perDay: number | null; daysLeft: number | null; runsOut: string | null /* weekday */; guess: boolean; get: number | null /* to buy or make */; price: number | null; lastCount: string | null }
+export interface ThingView { id: string; name: string; pic: string; unit: Unit; step: number; n: number | null; perDay: number | null; daysLeft: number | null; runsOut: string | null /* weekday */; guess: boolean; get: number | null /* to buy or make */; price: number | null; lastCount: string | null; recent: Recent[] }
+export interface Recent { key: string; kind: Move['kind']; qty: number; paid: number | null; why: Move['why']; by: string | null; at: string }
+export function entryWords(r: Recent, unit: Unit): string; // 'Counted 130 · Sun 13 Dec · Papa' (IST date; '· Papa' only with by; '· ₹450' only with paid)
 export interface TubView { id: string; thing: string; day: string; qty: number; word: string /* 'use first' | 'made today' | 'N days old' */; tape: number /* 0 = Mon … 6 = Sun */ }
 export interface ShelfView { id: ShelfId; name: string; area: Area; done: boolean; things: ThingView[]; tubs: TubView[] }
 export interface StoreView { ready: boolean; now: string; night: string; shelves: ShelfView[]; setup: { store: boolean; fridge: boolean; next: ShelfId | null }; say: { store: Say; fridge: Say }; toBuy: string[]; toMake: string[]; weekly: string[]; nightDone: boolean; today: string }
@@ -195,7 +202,9 @@ list, this list wins.
     `setup.store` true, `next: 'batter'`;
   - `cleanThing`: a name of 31 characters, an unknown shelf, unit or pic, step 0 → error; podi stays
     on kitchen;
-  - weekly: a thing counted 8 days ago is due, one counted today is not.
+  - weekly: a thing counted 8 days ago is due, one counted today is not;
+  - `recent`: newest first, at most 5; `entryWords` gives `'Counted 130 · Sun 13 Dec · Papa'` and
+    `'Bought 500 · ₹450 · Fri 11 Dec'`.
 - [ ] **Step 2: Run** `npx vitest run tests/unit/shelf.test.ts`. Expected: FAIL (module not found).
 - [ ] **Step 3: Implement** `lib/shelf.ts` (and `lib/shelf-words.ts` if needed) to the interfaces above.
 - [ ] **Step 4: Run** the same command. Expected: all pass. Then `npm run check`.
@@ -222,6 +231,7 @@ listTubs(sinceIso: string): Promise<Tub[]>;     // tubs not gone, and gone since
 saveTubs(t: Tub[]): Promise<void>;              // upsert by id
 shelfMarks(): Promise<Marks>;
 setShelfMark(key: string, value: string): Promise<void>;
+removeShelfMove(key: string): Promise<void>; // and every `${key}:…` move of the same change; nothing there is not an error
 markShelfSent(day: string, kind: string): Promise<boolean>; // true only for the first (release 2 uses it)
 ```
 
@@ -247,7 +257,7 @@ safe to run twice, header comment like 0027's):
   `it('keeps the store: things, moves once per key, tubs, marks')` — save a thing, rename it (one row);
   add two moves, add the first again (still two); moves on a hidden thing are still listed; a tub
   saved, then saved with `gone` (listed with `listTubs` since before, not since after); a mark set
-  twice keeps the last value; `markShelfSent` true then false.
+  twice keeps the last value; `removeShelfMove` takes a change's moves away (both `k` and `k:a`); `markShelfSent` true then false.
 - [ ] **Step 2: Run** `npx vitest run tests/unit/store-contract.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement** the memory store (`MemoryShelf extends MemoryClosing`, with
   `resetShelf()` called where the others reset), the Supabase file (`missing()` from `./shared` for
@@ -281,7 +291,8 @@ type ShelfChange =
   | { key: string; by?: string; empty: string }                                  // tub id: gone now; writes a count of the kind's new total
   | { key: string; by?: string; refill: { id: string; qty: number } }            // empty that tub and make a new one today (id = key)
   | { key: string; by?: string; night: { tub: string; qty: number | null }[] }   // null = Empty; a count per kind
-  | { key: string; done: ShelfId }                                               // a shelf's setup deck finished
+  | { key: string; done: ShelfId }
+  | { unmove: string }                                                          // remove a wrong entry (its key); 400 when unknown                                               // a shelf's setup deck finished
   | { thing: { id?: string; shelf: ShelfId; name: string; pic: string; unit: Unit; step?: number } }
   | { hide: string; on?: boolean }
   | { order: { shelf: ShelfId; ids: string[] }[] };
@@ -378,6 +389,7 @@ Behaviour that is not obvious from the mockup:
     the shelf shows `Counted` and the GET view has the counts;
   - hold a thing: the edit sheet opens; rename to `Paper bowls` → the shelf shows it after a reload;
   - Bought: open a thing, `Bought more`, change `How many came` → on hand rises by that amount;
+  - the card lists that entry with today's date; swipe it left → gone, `Undo` → back;
   - a pull-down closes a sheet;
   - fridge: tab `Fridge`, `Fill this shelf ›`, `Add a tub` with Saturday picked and 8 kg → the tub
     shows `SAT` and `8 KG`; tap it → `Empty` removes it; `Refill` makes a new tub `made today`;
