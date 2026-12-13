@@ -790,3 +790,96 @@ test('the TV shows numbers and names with no PIN, and is never sent an order’s
   // off the board again: other tests count what this shared board is making
   for (const to of ['cooking', 'ready', 'handed_over']) await status(request, o.id, { to });
 });
+
+test('Store: the shelves refuse bad input in words, strangers, and a change sent twice', async ({ request }) => {
+  const owner = { 'x-staff-pin': PIN, 'x-forwarded-for': '10.21.5.1' };
+  const post = (data: unknown, headers: Record<string, string> = owner) =>
+    request.post('/api/admin/shelf', { data, headers });
+  const id = () => `shelf${Date.now()}${k++}`;
+  expect((await request.get('/api/admin/shelf', { headers: { 'x-forwarded-for': '10.21.5.2' } })).status()).toBe(401);
+  expect(
+    (await post({ key: id(), count: [{ thing: 'bowls', qty: 1 }] }, { 'x-forwarded-for': '10.21.5.3' })).status(),
+  ).toBe(401);
+  for (const [bad, said] of [
+    [{}, 'Nothing to do'],
+    [{ key: 'short', count: [{ thing: 'bowls', qty: 1 }] }, 'Bad key'],
+    [{ key: id(), count: [] }, 'Nothing to count'],
+    [{ key: id(), count: [{ thing: 'bowls', qty: -1 }] }, 'Amounts are whole numbers from 0 to 1000000'],
+    [{ key: id(), count: [{ thing: 'bowls', qty: 1.5 }] }, 'Amounts are whole numbers from 0 to 1000000'],
+    [{ key: id(), count: [{ thing: 'rocket', qty: 1 }] }, 'That is not in the store'],
+    [{ key: id(), bought: { thing: 'bowls', qty: 500, paid: -5 } }, 'Paid must be whole rupees from 0 to 1000000'],
+    [{ key: id(), bought: { thing: 'batter', qty: 500 } }, 'That is made in the kitchen'],
+    [{ key: id(), threw: { thing: 'bowls', qty: 5, why: 'lost' } }, 'Say why: spoiled, broken or spilled'],
+    [{ key: id(), made: { thing: 'bowls', day: '2026-12-13', qty: 5 } }, 'That is not made in the kitchen'],
+    [{ key: id(), made: { thing: 'batter', day: 'monday', qty: 5 } }, 'Pick the day it was made'],
+    [{ key: id(), made: { thing: 'batter', day: '2020-01-01', qty: 5 } }, 'Pick the day it was made'],
+    [{ key: id(), night: [{ tub: 'no-such-tub', qty: 5 }] }, 'That tub is not in the fridge'],
+    [{ key: id(), empty: 'no-such-tub' }, 'That tub is not in the fridge'],
+    [{ key: id(), done: 'garage' }, 'Pick a shelf'],
+    [{ unmove: 'no-such-entry' }, 'That entry is not there'],
+    [
+      { thing: { shelf: 'packaging', name: 'x'.repeat(31), pic: 'cups', unit: 'pc' } },
+      'Write the name, up to 30 letters',
+    ],
+    [{ thing: { shelf: 'packaging', name: 'Straws', pic: 'cups', unit: 'box' } }, 'Pick how it is counted'],
+    [
+      { thing: { id: 'nope', shelf: 'packaging', name: 'Straws', pic: 'cups', unit: 'pc' } },
+      'That is not in the store',
+    ],
+    [{ hide: 'nope' }, 'That is not in the store'],
+    [{ hide: 'bowls', on: 'yes' }, 'on must be true or false'],
+    [{ order: [{ shelf: 'batter', ids: ['bowls'] }] }, 'The shelves changed on another phone. Try again.'],
+  ] as const) {
+    const r = await post(bad);
+    expect(r.status(), JSON.stringify(bad)).toBe(400);
+    expect((await r.json()).error, JSON.stringify(bad)).toBe(said);
+  }
+  expect((await request.post('/api/admin/shelf', { data: 'not json', headers: owner })).status()).toBe(400);
+  // the same buy sent twice is one buy
+  type V = { shelves: { things: { id: string; n: number | null; recent: { key: string }[] }[] }[] };
+  const bowls = (v: V) => v.shelves.flatMap((s) => s.things).find((t) => t.id === 'bowls')!;
+  expect((await post({ key: id(), count: [{ thing: 'bowls', qty: 100 }] })).status()).toBe(200);
+  const buy = { key: id(), bought: { thing: 'bowls', qty: 500, paid: 450 } };
+  await post(buy);
+  const twice = (await (await post(buy)).json()) as V;
+  expect(bowls(twice).n).toBe(600);
+  // and a wrong entry can be taken back
+  const back = (await (await post({ unmove: buy.key })).json()) as V;
+  expect(bowls(back).n).toBe(100);
+});
+
+test('Store: the fridge keeps one tub per batch, however often it is sent', async ({ request }) => {
+  const owner = { 'x-staff-pin': PIN, 'x-forwarded-for': '10.21.5.4' };
+  type V = {
+    night: string;
+    shelves: {
+      id: string;
+      tubs: { id: string; thing: string; qty: number; word: string }[];
+      things: { id: string; n: number | null }[];
+    }[];
+  };
+  const post = async (data: unknown) => {
+    const r = await request.post('/api/admin/shelf', { data, headers: owner });
+    expect(r.status(), JSON.stringify(data)).toBe(200);
+    return (await r.json()) as V;
+  };
+  const tubs = (v: V) => v.shelves.find((s) => s.id === 'chutney')!.tubs;
+  const sambar = (v: V) => v.shelves.find((s) => s.id === 'chutney')!.things.find((t) => t.id === 'sambar')!.n;
+  const night = ((await (await request.get('/api/admin/shelf', { headers: owner })).json()) as V).night;
+  const made = { key: `fridgeA${Date.now()}`, made: { thing: 'sambar', day: night, qty: 8000 } };
+  await post(made);
+  const again = await post(made);
+  expect(tubs(again).map((t) => [t.id, t.qty, t.word])).toEqual([[made.key, 8000, 'made today']]);
+  expect(sambar(again)).toBe(8000);
+  const fixed = await post({ key: `fridgeB${Date.now()}`, tub: { id: made.key, qty: 5000 } });
+  expect(sambar(fixed)).toBe(5000);
+  const refill = { key: `fridgeC${Date.now()}`, refill: { id: made.key, qty: 9000 } };
+  await post(refill);
+  const refilled = await post(refill);
+  expect(tubs(refilled).map((t) => [t.id, t.qty])).toEqual([[refill.key, 9000]]);
+  const checked = await post({ key: `fridgeD${Date.now()}`, night: [{ tub: refill.key, qty: null }] });
+  expect(tubs(checked)).toEqual([]);
+  expect(sambar(checked)).toBe(0);
+  // emptying a tub that is gone already changes nothing
+  await post({ key: `fridgeE${Date.now()}`, empty: refill.key });
+});

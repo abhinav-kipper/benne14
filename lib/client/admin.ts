@@ -1,5 +1,6 @@
 // What the owner app asks the server; every call carries the owner PIN.
 import type { ClosingView, Group } from '../closing';
+import type { ShelfId, StoreView, Unit as ShelfUnit } from '../shelf';
 import type { CodeStats } from '../codestats';
 import type { Customer, DiscountCode, KioskSettings } from '../discounts';
 import { type Alert, type Device, type ErrorEntry, type Problem } from '../system';
@@ -70,6 +71,10 @@ export const admin = {
   moneyDays: (pin: string, month: string) =>
     call<{ added: string[]; missed: string[] }>(`/api/admin/money/days?month=${month}`, { headers: pinHeader(pin) }),
   // Today → Closing (app/api/admin/closing): tonight's list, and one change at a time
+  // Today → Store and Fridge (app/api/admin/shelf): the shelves, and one change at a time
+  shelf: (pin: string) => call<StoreView>('/api/admin/shelf', { headers: pinHeader(pin) }),
+  shelfChange: (pin: string, b: ShelfChange) =>
+    call<StoreView>('/api/admin/shelf', { method: 'POST', body: JSON.stringify(b), headers: pinHeader(pin) }),
   closing: (pin: string) => call<ClosingView>('/api/admin/closing', { headers: pinHeader(pin) }),
   closingChange: (pin: string, b: ClosingChange) =>
     call<ClosingView>('/api/admin/closing', { method: 'POST', body: JSON.stringify(b), headers: pinHeader(pin) }),
@@ -280,3 +285,18 @@ export type ClosingChange =
   | { line: { id?: string; name: string; grp: Group } }
   | { hide: string; on?: boolean }
   | { order: { grp: Group; ids: string[] }[] };
+// Today → Store (app/api/admin/shelf)
+export type ShelfChange =
+  | { key: string; by?: string; count: { thing: string; qty: number }[] }
+  | { key: string; by?: string; bought: { thing: string; qty: number; paid?: number | null } }
+  | { key: string; by?: string; threw: { thing: string; qty: number; why: 'spoiled' | 'broken' | 'spilled' } }
+  | { key: string; by?: string; made: { thing: string; day: string; qty: number } }
+  | { key: string; by?: string; tub: { id: string; qty: number } }
+  | { key: string; by?: string; empty: string }
+  | { key: string; by?: string; refill: { id: string; qty: number } }
+  | { key: string; by?: string; night: { tub: string; qty: number | null }[] }
+  | { done: ShelfId }
+  | { unmove: string }
+  | { thing: { id?: string; shelf: ShelfId; name: string; pic: string; unit: ShelfUnit; step?: number } }
+  | { hide: string; on?: boolean }
+  | { order: { shelf: ShelfId; ids: string[] }[] };
