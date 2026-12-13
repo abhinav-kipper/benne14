@@ -247,6 +247,9 @@
 .adm .ios .i-ico.shut {
   background: #1c1a15; /* the closing checklist: the night's dark page */
 }
+.adm .ios .i-ico.shelf {
+  background: #c08a55; /* the store: its wooden shelves */
+}
 .adm .ios .i-card.i-tonight {
   margin-top: 20px;
 }

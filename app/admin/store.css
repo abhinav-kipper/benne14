@@ -89,11 +89,11 @@
   height: 84px;
   overflow: visible;
 }
-.st #bg {
+.st .bg {
   transform-origin: 50% 92%;
   animation: st-bob 2.6s ease-in-out infinite;
 }
-.st .benne.hop #bg {
+.st .benne.hop .bg {
   animation: st-hop 0.55s cubic-bezier(0.2, 1.6, 0.4, 1);
 }
 @keyframes st-bob {
@@ -1635,7 +1635,8 @@
   margin: 0;
   color: var(--ink-soft);
 }
-.st #confetti {
+.st #confetti,
+.st .ck-confetti {
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -1662,12 +1663,128 @@
 @media (prefers-reduced-motion: reduce) {
   .st .halo,
   .st .today .pic svg,
-  .st #bg,
+  .st .bg,
   .st .lid,
   .st .drop,
   .st .shelf.next .shelfgo span,
   .st .shelf.next:before,
-  .st .benne.hop #bg {
+  .st .benne.hop .bg {
     animation: none !important;
   }
+}
+
+/* The real app's own pieces, not in the mockup: the page sits without the app's tab bar (the way
+   out is the back arrow, or Back), and a thing's card lists its last entries with their dates. */
+.adm:has(> .st) .tabs {
+  display: none !important;
+}
+body:has(.adm > .st) {
+  background: #efe5d2;
+}
+.st header {
+  gap: 8px;
+}
+.st header .st-tabs {
+  flex: 1;
+}
+.adm .st .back {
+  appearance: none;
+  border: 0;
+  background: none;
+  width: 44px;
+  height: 44px;
+  margin: 0 -6px 0 -12px;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  cursor: pointer;
+  align-self: center;
+}
+.adm .st .back svg {
+  width: 24px;
+  height: 24px;
+}
+.st .note {
+  color: var(--ink-soft);
+  font-size: 14px;
+  padding: 0 18px;
+}
+.st .entries {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--tile);
+}
+.st .entry {
+  position: relative;
+  overflow: hidden;
+}
+.st .entry + .entry {
+  border-top: 1px solid rgba(90, 55, 20, 0.08);
+}
+.st .entry.gone {
+  display: none;
+}
+.st .entrybg {
+  position: absolute;
+  inset: 0;
+  background: var(--today);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 16px;
+}
+.st .entryrow {
+  position: relative;
+  background: var(--tile);
+  padding: 11px 14px;
+  font-size: 14px;
+  color: var(--ink-soft);
+  touch-action: pan-y;
+  user-select: none;
+}
+.st .entry:first-child .entryrow {
+  color: var(--ink);
+  font-weight: 600;
+}
+.st .toast .undo {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: var(--benne);
+  font-weight: 700;
+  margin-left: 8px;
+  padding: 4px;
+  min-height: 32px;
+  cursor: pointer;
+}
+/* the next shelf's button sits over a later shelf's tap area (the fridge's shelves are short) */
+.st .shelf.next .shelfgo {
+  z-index: 4;
+}
+/* The owner app's admin.css has its own .bar, .btn, .field and .say: undo what they add here, so
+   the page looks as the mockup does. */
+.adm .st .bar {
+  display: block;
+  padding: 0;
+}
+.adm .st .btn {
+  height: auto;
+  display: block;
+  gap: normal;
+  text-align: center;
+}
+.adm .st .field {
+  margin-top: 0;
+}
+.adm .st .say {
+  font-family: var(--body);
+  font-weight: 400;
+  line-height: 1.4;
+  text-transform: none;
 }

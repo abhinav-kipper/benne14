@@ -123,31 +123,33 @@ export function TubArt({
 export function Benne({ happy = true }: { happy?: boolean }) {
   return (
     <svg viewBox="0 0 100 100" aria-hidden="true">
-      <ellipse cx="50" cy="93" rx="30" ry="5" fill="rgba(90,55,20,.18)" />
-      <path d="M18 48 Q18 30 34 28 L66 26 Q82 26 83 44 L84 78 Q84 90 70 90 L30 91 Q17 91 17 78 Z" fill="#ffe07a" />
-      <path d="M18 48 Q18 30 34 28 L66 26 Q82 26 83 44 L83 50 Q60 58 18 52 Z" fill="#fff0b0" />
-      <path d="M26 36 Q40 31 56 32" stroke="#fff" strokeWidth="4" strokeLinecap="round" fill="none" opacity=".8" />
-      <circle cx="40" cy="62" r="4.2" fill="#3a2a12" />
-      <circle cx="62" cy="62" r="4.2" fill="#3a2a12" />
-      <circle cx="41.4" cy="60.6" r="1.4" fill="#fff" />
-      <circle cx="63.4" cy="60.6" r="1.4" fill="#fff" />
-      <rect className="lid" x="35" y="57" width="10" height="10" fill="#ffe07a" />
-      <rect className="lid" x="57" y="57" width="10" height="10" fill="#ffe07a" />
-      <path
-        d={happy ? 'M34 53 L44 52 M68 53 L58 52' : 'M34 55 L44 51.5 M68 55 L58 51.5'}
-        stroke="#3a2a12"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-      />
-      <path
-        d={happy ? 'M42 74 Q51 84 60 74' : 'M44 77 Q47.5 74 51 77 Q54.5 80 58 77'}
-        stroke="#3a2a12"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        fill="none"
-      />
-      <ellipse cx="31" cy="71" rx="5" ry="3" fill="#ffb27a" opacity=".6" />
-      <ellipse cx="71" cy="71" rx="5" ry="3" fill="#ffb27a" opacity=".6" />
+      <g className="bg">
+        <ellipse cx="50" cy="93" rx="30" ry="5" fill="rgba(90,55,20,.18)" />
+        <path d="M18 48 Q18 30 34 28 L66 26 Q82 26 83 44 L84 78 Q84 90 70 90 L30 91 Q17 91 17 78 Z" fill="#ffe07a" />
+        <path d="M18 48 Q18 30 34 28 L66 26 Q82 26 83 44 L83 50 Q60 58 18 52 Z" fill="#fff0b0" />
+        <path d="M26 36 Q40 31 56 32" stroke="#fff" strokeWidth="4" strokeLinecap="round" fill="none" opacity=".8" />
+        <circle cx="40" cy="62" r="4.2" fill="#3a2a12" />
+        <circle cx="62" cy="62" r="4.2" fill="#3a2a12" />
+        <circle cx="41.4" cy="60.6" r="1.4" fill="#fff" />
+        <circle cx="63.4" cy="60.6" r="1.4" fill="#fff" />
+        <rect className="lid" x="35" y="57" width="10" height="10" fill="#ffe07a" />
+        <rect className="lid" x="57" y="57" width="10" height="10" fill="#ffe07a" />
+        <path
+          d={happy ? 'M34 53 L44 52 M68 53 L58 52' : 'M34 55 L44 51.5 M68 55 L58 51.5'}
+          stroke="#3a2a12"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+        <path
+          d={happy ? 'M42 74 Q51 84 60 74' : 'M44 77 Q47.5 74 51 77 Q54.5 80 58 77'}
+          stroke="#3a2a12"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          fill="none"
+        />
+        <ellipse cx="31" cy="71" rx="5" ry="3" fill="#ffb27a" opacity=".6" />
+        <ellipse cx="71" cy="71" rx="5" ry="3" fill="#ffb27a" opacity=".6" />
+      </g>
     </svg>
   );
 }
