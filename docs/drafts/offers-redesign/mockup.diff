@@ -1,0 +1,341 @@
+diff --git a/app/admin/ios.css b/app/admin/ios.css
+index a28e8f8..aa9d513 100644
+--- a/app/admin/ios.css
++++ b/app/admin/ios.css
+@@ -3300,3 +3300,15 @@
+     opacity: 0;
+   }
+ }
++
++/* SPIKE: Offers redesign mockup */
++.adm .ios .orow.ic.one { min-height: 52px; padding-top: 8px; padding-bottom: 8px; }
++.adm .ios .orow .always { font-size: 17px; color: var(--i-ink2); }
++.adm .ios .i-ico.k-upi { background: #5856d6; }
++.adm .ios .i-ico.k-chart { background: #30b0c7; }
++.adm .ios .orow.crow .ctop { display: flex; align-items: center; gap: 8px; }
++.adm .ios .orow.crow small { font-size: 15px; margin-top: 6px; }
++.adm .ios .orow.crow .ontag { font-size: 13px; font-weight: 600; color: #2f9e56; background: rgba(52,199,89,.14); padding: 3px 8px; border-radius: 6px; }
++.adm .ios .orow.crow + .i-cust::before { content: ''; position: absolute; top: 0; right: 0; left: 16px; border-top: 0.5px solid var(--i-sep); }
++.adm .ios .i-cust { position: relative; }
++.adm .ios .mcat.howdid { margin-top: 24px; }
+diff --git a/app/admin/screens/KioskSwitches.tsx b/app/admin/screens/KioskSwitches.tsx
+index 7dc8a6c..55b751b 100644
+--- a/app/admin/screens/KioskSwitches.tsx
++++ b/app/admin/screens/KioskSwitches.tsx
+@@ -18,20 +18,14 @@ export function KioskSwitches(p: {
+       <div className="i-card i-list">
+         {(
+           [
+-            ['codes', 'Discount code box', 'Customers can type a code. Shows only while a code is on.'],
+-            ['phone', 'Phone number box', 'Optional, for offers from benne 14.'],
+-            ['card', 'Card', 'Paid on the card machine at the counter. Staff then mark it paid.'],
+-            ['cash', 'Cash', 'Paid in cash at the counter. Staff then mark it paid.'],
+-            [
+-              'stamps',
+-              'Stamp card',
+-              'A stamp each visit; every 5th visit a benne dosa is free. Needs the phone number box on.',
+-            ],
+-          ] as const
++            ['codes', 'Code box'],
++            ['phone', 'Phone number box'],
++            ['stamps', 'Stamp card'],
++          ] as [KioskSwitch, string][]
+         )
+           .filter(([k]) => k !== 'stamps' || p.stampsAvailable)
+-          .map(([k, title, sub]) => (
+-            <div className="orow ic" key={k}>
++          .map(([k, title]) => (
++            <div className="orow ic one" key={k}>
+               <span className={`i-ico k-${k}`}>
+                 <svg viewBox="0 0 24 24" aria-hidden="true">
+                   {ICON[k]}
+@@ -39,35 +33,54 @@ export function KioskSwitches(p: {
+               </span>
+               <div>
+                 <b>{title}</b>
+-                <small>{sub}</small>
+                 {k === 'codes' && s.codes && !p.codes.some((c) => usable(c, p.today)) && (
+-                  <small className="why" data-testid="codes-why">
+-                    Not on the kiosk now: {p.codes.length ? 'every code has ended or is off' : 'there is no code yet'}.{' '}
+-                    {p.codes.length
+-                      ? 'Switch a code on, give an ended one a later last day, or make a new one.'
+-                      : 'Make one below.'}
+-                  </small>
++                  <small className="why">Hidden: no code is on</small>
+                 )}
+-                {k === 'stamps' && s.stamps && !s.phone && (
+-                  <small className="why" data-testid="stamps-why">
+-                    Not on the kiosk now: the phone number box is off. Switch it on above.
+-                  </small>
++                {k === 'stamps' && s.stamps && !s.phone && <small className="why">Hidden: phone box is off</small>}
++              </div>
++              <button className={`sw ${s[k] ? '' : 'off'}`} role="switch" aria-checked={s[k]} aria-label={title} onClick={() => p.flip(k)} data-testid={`set-${k}`}>
++                <span className="swlbl">{s[k] ? 'On' : 'Off'}</span>
++              </button>
++            </div>
++          ))}
++      </div>
++      <div className="hidden-h">
++        <h3>Payment</h3>
++      </div>
++      <div className="i-card i-list">
++        <div className="orow ic one">
++          <span className="i-ico k-upi">
++            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l5 16M12 4l5 16" /></svg>
++          </span>
++          <div><b>UPI</b></div>
++          <span className="always">Always on</span>
++        </div>
++        {(
++          [
++            ['card', 'Card'],
++            ['cash', 'Cash'],
++          ] as [KioskSwitch, string][]
++        )
++          .map(([k, title]) => (
++            <div className="orow ic one" key={k}>
++              <span className={`i-ico k-${k}`}>
++                <svg viewBox="0 0 24 24" aria-hidden="true">
++                  {ICON[k]}
++                </svg>
++              </span>
++              <div>
++                <b>{title}</b>
++                {k === 'codes' && s.codes && !p.codes.some((c) => usable(c, p.today)) && (
++                  <small className="why">Hidden: no code is on</small>
+                 )}
++                {k === 'stamps' && s.stamps && !s.phone && <small className="why">Hidden: phone box is off</small>}
+               </div>
+-              <button
+-                className={`sw ${s[k] ? '' : 'off'}`}
+-                role="switch"
+-                aria-checked={s[k]}
+-                aria-label={title}
+-                onClick={() => p.flip(k)}
+-                data-testid={`set-${k}`}
+-              >
++              <button className={`sw ${s[k] ? '' : 'off'}`} role="switch" aria-checked={s[k]} aria-label={title} onClick={() => p.flip(k)} data-testid={`set-${k}`}>
+                 <span className="swlbl">{s[k] ? 'On' : 'Off'}</span>
+               </button>
+             </div>
+           ))}
+       </div>
+-      {!s.card && !s.cash && <p className="i-foot">With Card and Cash off, the kiosk takes UPI only.</p>}
+     </div>
+   );
+ }
+diff --git a/app/admin/screens/Offers.tsx b/app/admin/screens/Offers.tsx
+index 3d0c8d5..08a325f 100644
+--- a/app/admin/screens/Offers.tsx
++++ b/app/admin/screens/Offers.tsx
+@@ -4,13 +4,13 @@
+ // WhatsApp one customer at a time (Thanks.tsx), and the list downloads for any other tool.
+ import { useCallback, useEffect, useState } from 'react';
+ import { admin, ApiError } from '@/lib/client';
+-import { usable, type Customer, type DiscountCode, type KioskSettings, type KioskSwitch } from '@/lib/discounts';
++import { type Customer, type DiscountCode, type KioskSettings, type KioskSwitch } from '@/lib/discounts';
+ import type { CodeStats } from '@/lib/codestats';
+-import { codeWords, offerWords } from './offerWords';
++
+ import { CodeSheet } from './CodeSheet';
+ import { thankCodes, ThanksSheet, useThanks, WaGlyph } from './Thanks';
+ import { KioskSwitches } from './KioskSwitches';
+-import { Chevron, Top, dayLabel, inr, Say, type Ctx } from './shared';
++import { Chevron, Top, dayLabel, inr, type Ctx } from './shared';
+ 
+ const SHOWN = 30; // customers listed on the phone; the CSV has all of them
+ 
+@@ -25,7 +25,7 @@ export function Offers(p: Ctx) {
+   const [customers, setCustomers] = useState<Customer[] | null>(null);
+   const [err, setErr] = useState<string | null>(null);
+   const [edit, setEdit] = useState<DiscountCode | 'new' | null>(null);
+-  const [note, setNote] = useState<string | null>(null); // what a save changed besides the code itself
++  const [_note, setNote] = useState<string | null>(null); // what a save changed besides the code itself
+   const [showCust, setShowCust] = useState(false); // the list of numbers opens in place
+   const [thanking, setThanking] = useState(false);
+   const [start, setStart] = useState<Partial<DiscountCode> | undefined>(); // a new code, filled in
+@@ -116,125 +116,67 @@ export function Offers(p: Ctx) {
+                 <h3>Discount codes</h3>
+               </div>
+               <div className="i-card i-list">
+-                {data.codes.length === 0 && (
+-                  <div className="i-row i-none">No codes yet. Make one for an opening offer.</div>
+-                )}
+-                {data.codes.map((c) => {
+-                  const u = usedOf(c.code);
+-                  const expired = !!c.expiresOn && c.expiresOn < data.today;
++                {(() => {
++                  const live = data.codes.filter((c) => !(c.expiresOn && c.expiresOn < data.today));
++                  const gone = data.codes.filter((c) => c.expiresOn && c.expiresOn < data.today);
++                  live.sort((x, y) => Number(!!y.auto) - Number(!!x.auto));
++                  const line = (c: DiscountCode) => {
++                    const u = usedOf(c.code);
++                    return [
++                      `${c.kind === 'percent' ? `${c.value}%` : `₹${c.value}`} off${c.minOrder ? ` over ₹${c.minOrder}` : ''}`,
++                      c.expiresOn ? `till ${short(c.expiresOn)}` : '',
++                      u ? `used ${u.uses}` : '',
++                    ]
++                      .filter(Boolean)
++                      .join(' · ');
++                  };
+                   return (
+-                    <div
+-                      className={`orow ${usable(c, data.today) ? '' : 'dim'}`}
+-                      key={c.code}
+-                      data-testid={`code-${c.code}`}
+-                    >
+-                      <button className="open" onClick={() => setEdit(c)}>
+-                        <b className="code">{c.code}</b>
+-                        <small>{codeWords(c)}</small>
+-                        {/* the open offer: on the kiosk's order screen, applied without typing */}
+-                        {(c.auto || c.expiresOn) && (
+-                          <small>
+-                            {[
+-                              c.auto ? 'On the kiosk' : '',
+-                              c.expiresOn ? `${expired ? 'ended' : 'until'} ${short(c.expiresOn)}` : '',
+-                              expired && c.active ? 'tap to give it a later last day' : '',
+-                            ]
+-                              .filter(Boolean)
+-                              .join(' · ')}
+-                          </small>
+-                        )}
+-                        {u && (
+-                          <small data-testid={`code-used-${c.code}`}>
+-                            Used {u.uses} {u.uses === 1 ? 'time' : 'times'} · {inr(u.given)} given away · those bills
+-                            came to {inr(u.takings)}
+-                          </small>
+-                        )}
+-                      </button>
+-                      {/* A code past its last day does nothing whatever its switch says: say "Ended", not "On". */}
+-                      {expired && c.active ? (
+-                        <button className="ended" onClick={() => setEdit(c)} data-testid={`code-ended-${c.code}`}>
+-                          Ended
+-                        </button>
+-                      ) : (
+-                        <button
+-                          className={`sw ${c.active ? '' : 'off'}`}
+-                          role="switch"
+-                          aria-checked={c.active}
+-                          aria-label={`Code ${c.code}`}
+-                          onClick={() => flipCode(c)}
+-                          data-testid={`code-sw-${c.code}`}
+-                        >
+-                          <span className="swlbl">{c.active ? 'On' : 'Off'}</span>
++                    <>
++                      {live.map((c) => (
++                        <div className={`orow crow ${c.active ? '' : 'dim'}`} key={c.code}>
++                          <button className="open" onClick={() => setEdit(c)}>
++                            <span className="ctop">
++                              <b className="code">{c.code}</b>
++                              {c.auto && <span className="ontag">Applied by the kiosk</span>}
++                            </span>
++                            <small>{line(c)}</small>
++                          </button>
++                          <button className={`sw ${c.active ? '' : 'off'}`} role="switch" aria-checked={c.active} onClick={() => flipCode(c)}>
++                            <span className="swlbl">{c.active ? 'On' : 'Off'}</span>
++                          </button>
++                        </div>
++                      ))}
++                      {gone.length > 0 && (
++                        <button className="i-row i-cust">
++                          <span className="i-t">Ended codes</span>
++                          <b className="i-v">{gone.length}</b>
++                          <span className="i-chev"><Chevron /></span>
+                         </button>
+                       )}
+-                    </div>
++                      <button className="i-row i-new" onClick={() => setEdit('new')}>
++                        New code
++                      </button>
++                    </>
+                   );
+-                })}
+-                <button className="i-row i-new" onClick={() => setEdit('new')} data-testid="new-code">
+-                  New code
+-                </button>
++                })()}
+               </div>
+             </div>
+-            {note && (
+-              <p className="i-foot" data-testid="code-note">
+-                {note}
+-              </p>
+-            )}
+-
+-            {/* how the codes did, as figures in a list; the kiosk's offer gets its line first */}
+             {st && st.used > 0 && (
+-              <div className="mcat" data-testid="code-stats">
+-                <div className="hidden-h">
+-                  <h3>Codes, last 30 days</h3>
+-                </div>
++              <div className="mcat howdid">
+                 <div className="i-card i-list">
+-                  {st.offer && (
+-                    <div className="i-row i-say">
+-                      <Say h={offerWords(st.offer)} id="offer-line" />
+-                    </div>
+-                  )}
+-                  <div className="i-row">
+-                    <span className="i-t">Orders with a code</span>
+-                    <span className="i-d">
+-                      {st.used} of {st.orders} orders
++                  <button className="i-row i-cust">
++                    <span className="i-ico k-chart">
++                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-7" /></svg>
+                     </span>
+-                  </div>
+-                  <div className="i-row">
+-                    <span className="i-t">Given away</span>
+-                    <span className="i-d">{inr(st.given)}</span>
+-                  </div>
+-                  <div className="i-row">
+-                    <span className="i-t">Average order with a code</span>
+-                    <span className="i-d">{inr(st.avgWith)}</span>
+-                  </div>
+-                  {!!st.avgWithout && (
+-                    <div className="i-row">
+-                      <span className="i-t">Average order without a code</span>
+-                      <span className="i-d">{inr(st.avgWithout)}</span>
+-                    </div>
+-                  )}
++                    <span className="i-t">
++                      How codes did
++                      <small>Last 30 days · {st.used} of {st.orders} orders · {inr(st.given)} off</small>
++                    </span>
++                    <span className="i-chev"><Chevron /></span>
++                  </button>
+                 </div>
+-                {st.offer?.before && (
+-                  <p className="i-foot" data-testid="offer-compare">
+-                    Since the first order with {st.offer.code}, on {short(st.offer.since)}, the average order is{' '}
+-                    {inr(st.offer.after.avgOrder)} ({st.offer.after.orders} orders). Before that it was{' '}
+-                    {inr(st.offer.before.avgOrder)} ({st.offer.before.orders} orders).
+-                  </p>
+-                )}
+-                {/* the bill on Orders includes GST; a code's minimum counts the dishes before it */}
+-                <p className="i-foot" data-testid={st.offer?.minOrder ? 'offer-min-note' : undefined}>
+-                  Paid orders only. Order sizes are dishes and drinks, before GST and the discount.
+-                  {st.offer?.minOrder
+-                    ? ` The ₹${st.offer.minOrder} minimum is counted the same way, so a bill a little over ₹${st.offer.minOrder} (GST added) can still miss it.`
+-                    : ''}
+-                </p>
+               </div>
+             )}
+-            {st && st.used === 0 && data.codes.length > 0 && (
+-              <p className="i-foot" data-testid="code-stats-none">
+-                No order has used a code in the last 30 days.
+-              </p>
+-            )}
+ 
+             <div className="mcat">
+               <div className="hidden-h">
+@@ -316,9 +258,6 @@ export function Offers(p: Ctx) {
+                   Showing the latest {SHOWN}. The download has all {customers.length}.
+                 </p>
+               )}
+-              <p className="i-foot">
+-                Numbers customers typed at the kiosk on orders they paid for. Message only those who agreed to offers.
+-              </p>
+             </div>
+             {customers && customers.length > 0 && (
+               <div className="dl">
