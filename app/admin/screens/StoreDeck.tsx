@@ -9,7 +9,7 @@ import { dialFigure } from './dial';
 import { Art, Benne, TubArt } from './StoreArt';
 import { TAPE_FILL, TAPE_SHORT } from './StoreDraw';
 import { Dial } from './StoreDial';
-import { levelOf, maxOf } from './storeKit';
+import { fillOf, maxOf } from './storeKit';
 
 export type Card =
   { kind: 'thing'; t: ThingView } | { kind: 'tape' } | { kind: 'more' } | { kind: 'tub'; u: TubView; t: ThingView };
@@ -304,16 +304,17 @@ export function Deck(p: {
     }
     const t = card.t;
     const v = vals[k];
-    const pic =
+    // the picture at a figure: the dial redraws it at each mark as the ruler moves
+    const pic = (x: number) =>
       card.kind === 'tub' ? (
         <TubArt
           id={t.id}
           pic={t.pic}
           tape={card.u.tape}
-          level={Math.min(1, (v / Math.max(card.u.qty, t.step * 10)) * 0.9)}
+          level={Math.min(1, (x / Math.max(card.u.qty, t.step * 10)) * 0.9)}
         />
       ) : (
-        <Art id={t.id} pic={t.pic} name={t.name} level={levelOf({ ...t, n: v })} />
+        <Art id={t.id} pic={t.pic} name={t.name} level={fillOf(t, x)} />
       );
     const name = card.kind === 'tub' ? `${t.name} · ${WEEKDAYS[weekdayOf(card.u.day)].slice(0, 3)}` : t.name;
     return (
@@ -334,7 +335,7 @@ export function Deck(p: {
           </Dial>
         ) : (
           <div className="dial">
-            <div className="dpic">{pic}</div>
+            <div className="dpic">{pic(v)}</div>
             <div className="ruler">
               <div className="dval">
                 <b>{dialFigure(v, t.unit).n}</b>
@@ -345,7 +346,7 @@ export function Deck(p: {
         )}
         <div className="how">
           {setup
-            ? 'Drag up to what is on the shelf · swipe right to save'
+            ? 'Drag the ruler to what is on the shelf · swipe right to save'
             : 'Up or down to fix it · swipe right when it is right'}
         </div>
       </>

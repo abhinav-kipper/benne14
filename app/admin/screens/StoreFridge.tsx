@@ -54,7 +54,14 @@ export function TubCard(p: {
               if (v !== u.qty && !(await p.set(v))) setN(u.qty);
             }}
           >
-            <TubArt id={t.id} pic={t.pic} tape={u.tape} level={Math.min(1, (n / Math.max(u.qty, t.step * 10)) * 0.9)} />
+            {(x) => (
+              <TubArt
+                id={t.id}
+                pic={t.pic}
+                tape={u.tape}
+                level={Math.min(1, (x / Math.max(u.qty, t.step * 10)) * 0.9)}
+              />
+            )}
           </Dial>
           <div className="dhint">Drag to how much is left</div>
           <div className="acts">

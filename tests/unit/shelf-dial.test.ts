@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dialFigure, dialMax, project, rubber, snapTo } from '@/app/admin/screens/dial';
+import { fillOf, levelOf, maxOf } from '@/app/admin/screens/storeKit';
+import type { ThingView } from '@/lib/shelf';
 
 describe('the dial', () => {
   it('settles on a mark, never below 0', () => {
@@ -28,5 +30,19 @@ describe('the dial', () => {
     expect(dialFigure(600, 'g')).toEqual({ n: '600', u: 'g' });
     expect(dialFigure(8000, 'ml')).toEqual({ n: '8', u: 'L' });
     expect(dialFigure(130, 'pc')).toEqual({ n: '130', u: '' });
+  });
+});
+
+describe('the picture beside the dial', () => {
+  const ghee = { n: 5000, recent: [], step: 500 } as unknown as ThingView;
+  it("fills on the ruler's own scale, so every mark up shows a little more", () => {
+    // the shelf tiles' level tops out at whatever was counted most, so past that it stopped moving
+    expect(levelOf({ ...ghee, n: 8000 })).toBeCloseTo(levelOf({ ...ghee, n: 12000 }));
+    const max = maxOf(ghee);
+    expect(fillOf(ghee, 0)).toBe(0);
+    expect(fillOf(ghee, max / 2)).toBeCloseTo(0.5);
+    expect(fillOf(ghee, 8000)).toBeLessThan(fillOf(ghee, 12000));
+    expect(fillOf(ghee, max * 2)).toBe(1);
+    expect(fillOf(ghee, -500)).toBe(0);
   });
 });

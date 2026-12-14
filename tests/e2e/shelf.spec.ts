@@ -58,6 +58,22 @@ test('Today says to fill the store; a shelf is filled card by card', async ({ pa
   const deck = page.getByTestId('deck');
   await expect(deck).toBeVisible();
   await expect(deck.locator('h5').last()).toHaveText('Bowls');
+  // the ruler goes with the finger: dragged down, the figure grows and the bowls pile up before the
+  // finger lifts; dragged back up, it is where it started
+  const d = deck.getByTestId('dial').first();
+  const was = Number(await d.getAttribute('aria-valuenow'));
+  const pic = async () => d.locator('.dpic').innerHTML();
+  const before = await pic();
+  const b = (await d.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + 16 * 6, { steps: 12 });
+  await expect(d).toHaveAttribute('aria-valuenow', String(was + 60));
+  expect(await pic()).not.toBe(before);
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await expect(d).toHaveAttribute('aria-valuenow', String(was));
+  expect(await pic()).toBe(before);
   // Bowls: 13 marks of 10 = 130, saved
   await dial(page, 'deck', 13);
   await page.getByRole('button', { name: 'Save', exact: true }).click();

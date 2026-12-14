@@ -6,7 +6,7 @@ import { entryWords, qtyWords, type Recent, type ThingView, type Unit } from '@/
 import { dialFigure, dialMax } from './dial';
 import { Art } from './StoreArt';
 import { Dial } from './StoreDial';
-import { levelOf, lookOf, maxOf, Sheet } from './storeKit';
+import { fillOf, lookOf, maxOf, Sheet } from './storeKit';
 
 const fig = (v: number, unit: Unit) => {
   const f = dialFigure(v, unit);
@@ -98,9 +98,9 @@ export function ThingCard(p: {
             onSettle={settle}
             className="cdial"
           >
-            <Art id={t.id} pic={t.pic} name={t.name} level={levelOf({ ...t, n })} />
+            {(x) => <Art id={t.id} pic={t.pic} name={t.name} level={fillOf(t, x)} />}
           </Dial>
-          <div className="dhint">Drag up or down to what is on the shelf</div>
+          <div className="dhint">Drag the ruler to what is on the shelf</div>
           <div className="tiles" style={{ gridTemplateColumns: '1fr 1fr' }}>
             <div className="tile">
               <div className="n">{per ? fig(Math.round(t.perDay!), t.unit) : '?'}</div>
@@ -251,7 +251,7 @@ export function Got(p: {
                 if (!rsSet) setRs(Math.round(v * rate));
               }}
             >
-              <Art id={t.id} pic={t.pic} name={t.name} level={levelOf({ ...t, n: (t.n ?? 0) + n })} />
+              {(x) => <Art id={t.id} pic={t.pic} name={t.name} level={fillOf(t, (t.n ?? 0) + x)} />}
             </Dial>
           ) : (
             <Dial
@@ -266,7 +266,7 @@ export function Got(p: {
                 setRsSet(true);
               }}
             >
-              <Art id={t.id} pic={t.pic} name={t.name} level={levelOf({ ...t, n: (t.n ?? 0) + n })} />
+              <Art id={t.id} pic={t.pic} name={t.name} level={fillOf(t, (t.n ?? 0) + n)} />
             </Dial>
           )}
           <div className="dhint">
@@ -332,7 +332,7 @@ export function Threw(p: {
             onSettle={setN}
             className="cdial"
           >
-            <Art id={t.id} pic={t.pic} name={t.name} level={levelOf({ ...t, n: Math.max(0, (t.n ?? 0) - n) })} />
+            {(x) => <Art id={t.id} pic={t.pic} name={t.name} level={fillOf(t, (t.n ?? 0) - x)} />}
           </Dial>
           <div className="dhint">Drag to how much went</div>
           <button

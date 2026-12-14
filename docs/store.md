@@ -11,6 +11,11 @@ Code: `lib/shelf.ts` (the rules and the view), `lib/shelf-things.ts` (the usual 
 is `docs/superpowers/specs/2026-12-13-store-shelf-design.md`. Tests: `tests/unit/shelf*.test.ts`,
 `tests/e2e/shelf.spec.ts`, the Store cases in `tests/e2e/api.spec.ts` and `resilience.spec.ts`.
 
+The dial (`StoreDial.tsx`): the ruler goes with the finger, so dragging down brings up bigger numbers.
+Each mark clicks (`clicker.ts`, a sound the browser makes, silent when the phone is) and buzzes the
+phones that can (not iPhones), and the picture beside it fills on the ruler's own scale as it moves
+(`fillOf` in `storeKit.tsx`), not only once the finger lifts.
+
 ## The two pages
 
 **Store**: five shelves (Packaging; Cutlery and bags; Kitchen, with ghee, oil and podi; Dry store;
