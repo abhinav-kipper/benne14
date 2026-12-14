@@ -39,6 +39,10 @@ test('the owner thanks customers on WhatsApp one tap each, with a code made righ
 
   // no WhatsApp switches any more: the account is not set up
   await expect(page.getByTestId('wa-card')).toHaveCount(0);
+  // the green buttons live only in the thank-you sheet, not on the Customers list
+  await page.getByTestId('customers-open').click();
+  await expect(page.getByTestId('customer').first()).toBeVisible();
+  await expect(page.getByTestId('customer').locator('.ty-wa')).toHaveCount(0);
 
   await page.getByTestId('thanks-open').click();
   const sheet = page.getByTestId('thanks-sheet');
@@ -69,13 +73,38 @@ test('the owner thanks customers on WhatsApp one tap each, with a code made righ
   );
   expect(other.startsWith('Hi there,\n')).toBe(true);
 
-  // a tap opens WhatsApp and ticks the customer off; the tick stays on this phone
+  // a tap opens WhatsApp; coming back, the sheet asks whether it went, and only "Sent" ticks
   const total = Number((await sheet.getByTestId('thanks-progress').textContent())!.match(/of (\d+)/)![1]);
-  const [chat] = await Promise.all([page.waitForEvent('popup'), btn.click()]);
-  await chat.waitForURL(new RegExp(`wa\\.me/91${meena}`));
-  await chat.close();
+  const open = async (phone: string) => {
+    const [chat] = await Promise.all([page.waitForEvent('popup'), sheet.getByTestId(`wa-${phone}`).click()]);
+    await chat.waitForURL(new RegExp(`wa\\.me/91${phone}`));
+    await chat.close();
+  };
+  await open(nameless);
+  await expect(page.getByTestId('thanks-ask')).toContainText('Did the message to');
+  await page.getByTestId('thanks-notyet').click();
+  await expect(page.getByTestId('thanks-ask')).toHaveCount(0);
+  await expect(sheet.getByTestId(`wa-${nameless}`)).not.toHaveClass(/sent/);
+  await expect(sheet.getByTestId('thanks-progress')).toContainText(`0 of ${total} sent`);
+
+  await open(meena);
+  await expect(page.getByTestId('thanks-ask')).toContainText('Did the message to meena sharma go?');
+  await page.getByTestId('thanks-sent').click();
   await expect(btn).toHaveClass(/sent/);
   await expect(sheet.getByTestId('thanks-progress')).toContainText(`1 of ${total} sent`);
+  await expect(sheet.getByTestId('thanks-row').filter({ hasText: 'meena sharma' })).toContainText(/Sent \d+ \w+/);
+
+  // every change can be taken back: Undo, and a tap on a tick takes it off
+  await page.getByTestId('thanks-undo').click();
+  await expect(btn).not.toHaveClass(/sent/);
+  await open(meena);
+  await page.getByTestId('thanks-sent').click();
+  await expect(btn).toHaveClass(/sent/);
+  await btn.click(); // the tick: no WhatsApp this time
+  await expect(btn).not.toHaveClass(/sent/);
+  await expect(page.getByTestId('thanks-undone')).toContainText('Tick taken off');
+  await page.getByTestId('thanks-undo').click();
+  await expect(btn).toHaveClass(/sent/);
 
   await page.reload();
   await page.getByTestId('tab-offers').click();
@@ -84,11 +113,16 @@ test('the owner thanks customers on WhatsApp one tap each, with a code made righ
   await expect(page.getByTestId(`wa-${meena}`)).toHaveClass(/sent/);
   await expect(page.getByTestId('thanks-text')).toHaveValue(/Thank you so much for coming!/);
 
-  // the suggested words come back with one tap; the ticks clear with another
+  // the suggested words come back with one tap; "Start again" asks, then takes every tick off
   await page.getByTestId('thanks-reset').click();
   await expect(page.getByTestId('thanks-text')).toHaveValue(/^Thank you for coming to Benne 14!/);
+  await page.getByTestId('thanks-start-again').click();
+  await expect(page.getByTestId('thanks-wipe')).toContainText('Take the 1 tick off?');
   await page.getByTestId('thanks-clear').click();
   await expect(page.getByTestId(`wa-${meena}`)).not.toHaveClass(/sent/);
+  await expect(page.getByTestId('thanks-start-again')).toHaveCount(0);
+  await page.getByTestId('thanks-undo').click();
+  await expect(page.getByTestId(`wa-${meena}`)).toHaveClass(/sent/);
 
   // "just a thank you": no code in the words
   await page.getByTestId('thanks-code-none').click();

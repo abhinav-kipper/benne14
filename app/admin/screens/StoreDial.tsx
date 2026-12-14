@@ -1,11 +1,13 @@
 'use client';
-// The dial (owner app → Store): a picture with a ruler beside it. Drag up or down anywhere on it to
-// change the figure. While the finger is down the ruler moves with it, one mark every 16 px; let go
-// with a flick and it runs on, then a spring settles it on a mark. Past 0 or the top it gives like a
-// rubber band. Each mark buzzes the phone a little. Arrow keys move it one mark. Under reduced
+// The dial (owner app → Store): a picture with a ruler beside it. Drag anywhere on it and the ruler
+// goes with the finger, as a real ruler would: down brings up the bigger numbers, up the smaller,
+// one mark every 16 px. Let go with a flick and it runs on, then a spring settles it on a mark. Past
+// 0 or the top it gives like a rubber band. Each mark clicks (clicker.ts) and buzzes the phones that
+// can, and the picture fills to the figure as it goes. Arrow keys move it one mark. Under reduced
 // motion it stops where it is let go.
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Unit } from '@/lib/shelf';
+import { click, wake } from './clicker';
 import { dialFigure, MARK_PX, project, rubber } from './dial';
 
 export interface DialProps {
@@ -17,7 +19,7 @@ export interface DialProps {
   label: string; // what the figure is, for a screen reader
   onChange?: (v: number) => void; // each mark passed, while it moves
   onSettle: (v: number) => void; // once it has stopped
-  children?: ReactNode; // the picture
+  children?: ReactNode | ((v: number) => ReactNode); // the picture, drawn at the figure the ruler is on
   className?: string;
 }
 
@@ -40,6 +42,8 @@ export function Dial(p: DialProps) {
   // the ruler's state lives outside React: it changes every frame while the finger is down
   const s = useRef({ pos: 0, vel: 0, target: 0, on: false, raf: 0, mark: -1, w: 0, h: 0 });
   const api = useRef<{ draw: () => void; set: (v: number) => void } | null>(null);
+  // the figure under the needle, for the picture: it changes once a mark, never every frame
+  const [live, setLive] = useState(p.value);
 
   useEffect(() => {
     const el = root.current!;
@@ -65,6 +69,7 @@ export function Dial(p: DialProps) {
       if (small.current) small.current.textContent = u;
       el.setAttribute('aria-valuenow', String(i * props.current.step));
       el.setAttribute('aria-valuetext', `${f.n} ${u}`.trim());
+      setLive(i * props.current.step);
     };
     const draw = () => {
       if (!st.w) size();
@@ -94,6 +99,7 @@ export function Dial(p: DialProps) {
         st.mark = i;
         show(i);
         if (!first) {
+          click(i % 5 === 0);
           buzz(3);
           props.current.onChange?.(i * step);
         }
@@ -126,6 +132,7 @@ export function Dial(p: DialProps) {
     let hist: [number, number][] = [];
     const down = (e: PointerEvent) => {
       if (e.button > 0) return;
+      wake();
       el.setPointerCapture(e.pointerId);
       cancelAnimationFrame(st.raf);
       st.on = true;
@@ -137,7 +144,7 @@ export function Dial(p: DialProps) {
     const move = (e: PointerEvent) => {
       if (!st.on) return;
       const n = marks();
-      const raw = p0 + (y0 - e.clientY) / MARK_PX;
+      const raw = p0 + (e.clientY - y0) / MARK_PX; // the ruler goes with the finger
       st.pos = raw < 0 ? -rubber(-raw, 6) : raw > n ? n + rubber(raw - n, 6) : raw;
       hist.push([e.timeStamp, e.clientY]);
       if (hist.length > 5) hist.shift();
@@ -149,7 +156,7 @@ export function Dial(p: DialProps) {
       el.classList.remove('on');
       const a = hist[0];
       const b = hist[hist.length - 1];
-      let v = (a[1] - b[1]) / Math.max(1, b[0] - a[0]) / MARK_PX; // marks per ms, up is more
+      let v = (b[1] - a[1]) / Math.max(1, b[0] - a[0]) / MARK_PX; // marks per ms, down is more
       if (performance.now() - b[0] > 80) v = 0; // the finger stopped before it lifted
       st.target = clamp(Math.round(st.pos + (calm ? 0 : project(v))), 0, marks());
       st.vel = calm ? 0 : v * 1000;
@@ -208,7 +215,10 @@ export function Dial(p: DialProps) {
   // a new figure from outside (a save came back, another thing opened) puts the ruler there,
   // unless the finger is on it
   useEffect(() => {
-    if (!s.current.on) api.current?.set(p.value);
+    if (!s.current.on) {
+      api.current?.set(p.value);
+      setLive(p.value);
+    }
   }, [p.value, p.step, p.max, p.unit]);
 
   return (
@@ -223,7 +233,7 @@ export function Dial(p: DialProps) {
       aria-valuenow={p.value}
       data-testid="dial"
     >
-      <div className="dpic">{p.children}</div>
+      <div className="dpic">{typeof p.children === 'function' ? p.children(live) : p.children}</div>
       <div className="ruler">
         <canvas ref={canvas} />
         <div className={'dval' + (p.unit === 'rs' ? ' money' : '')}>

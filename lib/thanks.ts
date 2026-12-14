@@ -53,3 +53,17 @@ export function swapCode(text: string, from: string | null, to: string): string 
   if (!from) return text;
   return text.replace(new RegExp(`\\b${from}\\b`, 'g'), to);
 }
+
+// Who has been thanked, kept on the owner's phone: code ("-" for none) → phone → when it was ticked.
+// Each change makes a new list and leaves the old one as it was, so an Undo can put it back.
+export type Sent = Record<string, Record<string, string>>;
+export const withTick = (s: Sent, code: string, phone: string, at: string): Sent => ({
+  ...s,
+  [code]: { ...s[code], [phone]: at },
+});
+export function untick(s: Sent, code: string, phone: string): Sent {
+  const rest = { ...s[code] };
+  delete rest[phone];
+  return { ...s, [code]: rest };
+}
+export const cleared = (s: Sent, code: string): Sent => ({ ...s, [code]: {} });

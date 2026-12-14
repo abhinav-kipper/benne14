@@ -103,6 +103,8 @@ export const levelOf = (t: ThingView) => {
   return top ? t.n / (top * 1.1) : 0;
 };
 export const maxOf = (t: ThingView) => dialMax(topOf(t), t.step);
+// how full a thing's picture is beside its dial: the same scale as the ruler, so they move together
+export const fillOf = (t: ThingView, n: number) => Math.min(1, Math.max(0, n) / maxOf(t));
 
 export type Look = 'new' | 'learn' | 'unsure' | 'today' | 'soon' | 'ok';
 export function lookOf(t: ThingView, counted: boolean): Look {
