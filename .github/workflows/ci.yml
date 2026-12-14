@@ -131,7 +131,7 @@ jobs:
           v=$(node -p "require('@playwright/test/package.json').version")
           echo "tests: $v, image: 1.56.1"
           [ "$v" = "1.56.1" ] || { echo "Change the container image in ci.yml to mcr.microsoft.com/playwright:v$v-noble"; exit 1; }
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .next/cache
           key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
