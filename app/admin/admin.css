@@ -1338,7 +1338,7 @@ html:has(.adm-page) body {
 }
 /* each page fills the width, as it did in the page's own flow (a page centred with auto margins
    would otherwise shrink to its contents in a grid) */
-.adm-page > .adm > :not(.tabs) {
+.adm-page > .adm > :not(.tabs):not(.update) {
   width: 100%;
   box-sizing: border-box;
 }
