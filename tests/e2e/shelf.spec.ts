@@ -67,10 +67,10 @@ test('Today says to fill the store; a shelf is filled card by card', async ({ pa
   const b = (await d.boundingBox())!;
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
   await page.mouse.down();
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + 16 * 6, { steps: 12 });
-  await expect(d).toHaveAttribute('aria-valuenow', String(was + 60));
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + 16 * 20, { steps: 20 });
+  await expect(d).toHaveAttribute('aria-valuenow', String(was + 200));
   expect(await pic()).not.toBe(before);
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 });
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 20 });
   await page.mouse.up();
   await expect(d).toHaveAttribute('aria-valuenow', String(was));
   expect(await pic()).toBe(before);
