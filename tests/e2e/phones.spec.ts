@@ -33,9 +33,16 @@ const move = (r: APIRequestContext, id: string, to: string) =>
   r.post(`/api/orders/${id}/status`, { data: { to }, headers: H });
 
 // Nothing may stick out past the side of the screen: on a phone that makes the whole page wobble.
+// The owner app scrolls inside its own frame (.adm-page), so that is measured too.
 const fitsTheScreen = async (page: Page, where: string) =>
   expect(
-    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    await page.evaluate(() =>
+      Math.max(
+        ...[document.documentElement, document.querySelector('.adm-page')]
+          .filter((el): el is Element => !!el)
+          .map((el) => el.scrollWidth - el.clientWidth),
+      ),
+    ),
     `${where} scrolls sideways`,
   ).toBeLessThanOrEqual(1);
 
@@ -179,6 +186,44 @@ test('the owner app: PIN typed with a thumb, then every tab works and fits the p
   await fitsTheScreen(page, 'Reports');
   for (const r of ['range-week', 'range-month', 'range-day']) await page.getByTestId(r).tap();
   await reachable(page, 'dl-bills');
+});
+
+// Since iOS 26 an iPhone can leave a bar that is fixed to the bottom of the screen floating where the
+// top of the keyboard was (owner's screenshot, 2026-12-14). The owner app's bar is the foot of its own
+// scrolling frame instead: after typing in a sheet, and with the page scrolled to its end, it sits on
+// the bottom edge of the screen, the window itself never scrolls, and the last line is above it.
+test('the owner app’s tab bar stays on the bottom edge: after typing, and scrolled to the end', async ({ page }) => {
+  await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), OWNER);
+  await page.goto('/admin');
+  await page.getByTestId('tab-offers').tap();
+  const bar = page.locator('.adm .tabs');
+  const size = page.viewportSize()!;
+  const onTheEdge = async (where: string) => {
+    const b = (await bar.boundingBox())!;
+    expect(Math.abs(b.y + b.height - size.height), `${where}: the bar is on the bottom edge`).toBeLessThanOrEqual(1);
+  };
+  await onTheEdge('Offers');
+
+  // type in a sheet, then close it
+  await page.getByTestId('new-code').tap();
+  await page.getByTestId('dc-code').tap();
+  await page.keyboard.type('keys');
+  await page.getByTestId('dc-code').blur();
+  await page.goBack(); // Back closes the sheet
+  await expect(page.getByTestId('dc-code')).toHaveCount(0);
+  await onTheEdge('after typing');
+
+  // scrolled to the end: the frame moved, the window did not, and the last line is clear of the bar
+  const moved = await page.evaluate(() => {
+    const f = document.querySelector('.adm-page')!;
+    f.scrollTop = f.scrollHeight;
+    return f.scrollTop;
+  });
+  expect(moved).toBeGreaterThan(0);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await onTheEdge('scrolled to the end');
+  await reachable(page, 'customers-open');
+  await fitsTheScreen(page, 'Offers');
 });
 
 test('the owner app’s System and Technical pages on a phone, with or without notifications and a clipboard', async ({

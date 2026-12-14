@@ -22,6 +22,7 @@ import { Shelves } from './StoreShelf';
 import { StoreSheet, type Sheet } from './StoreStack';
 import { BackButton, Bubble, byName, newKey, NO_NET, Toast, type ToastMsg } from './storeKit';
 import type { Ctx } from './shared';
+import { pageScroller } from '../scroller';
 
 const UNDO_MS = 5000;
 
@@ -207,7 +208,7 @@ export function Store(p: Ctx & { back: () => void }) {
               onClick={() => {
                 setPage(i);
                 setDrop(null);
-                window.scrollTo({ top: 0 });
+                pageScroller().scrollTo({ top: 0 });
               }}
             >
               {n}

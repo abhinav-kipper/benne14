@@ -1313,6 +1313,47 @@
   max-width: 480px;
   z-index: 5;
 }
+/* The owner app scrolls inside its own frame, and the tab bar is the foot of that frame (sticky), not
+   something fixed to the screen. Since iOS 26 an iPhone can leave a bar fixed to the bottom of the
+   screen floating where the top of the keyboard was, after the keyboard closes (WebKit bug 297779).
+   The screen being shown and the bar are the only two rows; sheets and notes stay fixed. Code that
+   scrolls the page goes through pageScroller() (app/admin/scroller.ts). */
+html:has(.adm-page),
+html:has(.adm-page) body {
+  height: 100%;
+  overflow: hidden;
+}
+.adm-page {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior-y: none;
+}
+.adm-page > .adm {
+  min-height: 100%;
+  padding-bottom: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  row-gap: 30px; /* the room under the last line, as when the bar lay over the page's 110px foot */
+}
+/* each page fills the width, as it did in the page's own flow (a page centred with auto margins
+   would otherwise shrink to its contents in a grid) */
+.adm-page > .adm > :not(.tabs):not(.update) {
+  width: 100%;
+  box-sizing: border-box;
+}
+/* the pages that hide the bar keep the whole 110px under their last line */
+.adm-page > .adm:has(> .ck),
+.adm-page > .adm:has(> .st) {
+  padding-bottom: 80px;
+}
+.adm-page > .adm > .tabs {
+  grid-row: 2;
+  position: sticky;
+  bottom: 0;
+  left: auto;
+  transform: none;
+}
 /* a newer version is live: one line sitting on the tabs, tapped when the owner is ready */
 .adm .update {
   position: fixed;
