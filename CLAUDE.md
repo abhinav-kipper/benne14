@@ -91,7 +91,7 @@ Commands: `npm run dev` · `npm run check` (typecheck, lint, format check, unit 
 - A setting only takes effect after a redeploy, and only in the environments it is ticked for. `PAYMENTS` exists twice in Vercel, once for Production and once for Preview: edit each on its own (making one cover both fails with "already exists").
 - InstaCollect needs `PAYMENTS=instacollect` plus `EASEBUZZ_WIRE_KEY` and `EASEBUZZ_WIRE_SALT`. The gateway's `EASEBUZZ_KEY` is refused by InstaCollect ("Invalid key"). Owner app → System → Technical detail → Check InstaCollect proves the keys with no money moving.
 - Test mode is off unless `TEST_MODE=1` (previews only). Card and cash at the kiosk are not Vercel settings: owner app → Offers → On the kiosk → Card / Cash, each off by default (UPI only).
-- WhatsApp messages need `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_ID` (Meta's Cloud API) and migration 0024; `GET /api/health` shows `whatsapp`. Without them nothing is sent and the kiosk's number box stays "offers". The two switches are in the owner app → Offers → WhatsApp, off by default.
+- WhatsApp messages need `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_ID` (Meta's Cloud API) and migration 0024; `GET /api/health` shows `whatsapp`. Without them nothing is sent and the kiosk's number box stays "offers". The two switches are off by default and set through `POST /api/admin/whatsapp`; the owner app's card for them was taken out until the account is set up (`docs/whatsapp.md`).
 - Keys go into Vercel, never the chat. The Wire pair was once pasted in chat (2026-11-21): ask Easebuzz for a fresh pair before launch.
 
 ## Debugging a live problem

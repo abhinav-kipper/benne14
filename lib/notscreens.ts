@@ -16,6 +16,7 @@ export const NOT_THE_SCREENS = [
   'app/api/seen/', // …and its "a menu was opened" count
   'lib/menupage.ts',
   'lib/seen.ts',
+  'lib/thanks.ts', // a thank-you on WhatsApp: only the owner app reads it
   'lib/visitroad.ts', // a day of kiosk visits, counted: only the owner app's route reads it
   'lib/visitview.ts', // …and what the owner app's Kiosk page draws from it
   'lib/notscreens.ts',
