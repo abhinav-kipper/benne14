@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react';
 import { admin, api, usePoll, type SystemReport } from '@/lib/client';
 import { closingWords, type ClosingView } from '@/lib/closing';
+import type { StoreView } from '@/lib/shelf';
 import { SystemLine, SystemNote } from './System';
 import { istDay, istHour, type Order, type OrderStatus } from '@/lib/orders';
 import { hoursLine, weekAgoLine } from '@/lib/reports';
@@ -60,6 +61,19 @@ export function Today(
       }
     }, [pin, onAuthError]),
     30_000,
+  );
+  // the store's one line (lib/shelf-words.ts todayWords): what runs out first, or fill it
+  const [store, setStore] = useState<StoreView | null>(null);
+  usePoll(
+    useCallback(async () => {
+      try {
+        setStore(await admin.shelf(pin));
+      } catch (e) {
+        onAuthError(e);
+        return false;
+      }
+    }, [pin, onAuthError]),
+    60_000,
   );
   const diff = s && y ? s.takings - y.takings : 0;
   const week = s && r?.weekAgo ? weekAgoLine(s.takings, r.weekAgo) : null;
@@ -186,6 +200,16 @@ export function Today(
       </div>
 
       <div className="i-card i-list i-tonight">
+        <button className="i-row i-go" onClick={() => p.go('store')} data-testid="today-store">
+          <span className="i-ico shelf">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 20V4M20 20V4M4 10h16M4 16h16" />
+            </svg>
+          </span>
+          <span className="i-t">Store</span>
+          {store && <span className="i-v i-closing">{store.today}</span>}
+          <Chevron />
+        </button>
         <button className="i-row i-go" onClick={() => p.go('closing')} data-testid="today-closing">
           <span className="i-ico shut">
             <svg viewBox="0 0 24 24" aria-hidden="true">

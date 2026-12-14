@@ -1,5 +1,5 @@
 // The in-memory store's closing checklist: the owner's changes to the list, each night's ticks and
-// the notifications sent (lib/closing.ts). MemoryMoney (./memory-money.ts) extends this.
+// the notifications sent (lib/closing.ts). MemoryShelf (./memory-shelf.ts) extends this.
 import type { Line, SentKind, Tick } from '../closing';
 import { MemorySystem } from './memory-system';
 

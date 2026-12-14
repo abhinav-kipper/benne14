@@ -6,6 +6,7 @@ import { CatalogProvider, useMenu } from '@/components/Catalog';
 import { PinGate, OWNER_PIN_KEY as PIN_KEY } from '@/components/PinGate';
 import { admin, api, ApiError, useLiveOrders, usePoll, useWatch, type SystemReport } from '@/lib/client';
 import { Closing } from './screens/Closing';
+import { Store } from './screens/Store';
 import { System } from './screens/System';
 import { Tech } from './screens/Tech';
 import { History } from './screens/History';
@@ -74,7 +75,7 @@ export default function Admin() {
   // Android's Back on a page that opened from another goes to that page, not out of the app.
   // Technical and Kiosk sit on top of System, so each has its own step: Back never has to add one.
   const under =
-    tab === 'system' || tab === 'tech' || tab === 'kiosk' || tab === 'closing'
+    tab === 'system' || tab === 'tech' || tab === 'kiosk' || tab === 'closing' || tab === 'store'
       ? 'today'
       : tab === 'history'
         ? 'menu'
@@ -90,8 +91,8 @@ export default function Admin() {
   // service worker (public/sw.js) when it was open already. The address is put back to /admin.
   useEffect(() => {
     const show = (url: unknown) => {
-      if (typeof url === 'string' && new URL(url, location.origin).searchParams.get('open') === 'closing')
-        setTab('closing');
+      const open = typeof url === 'string' ? new URL(url, location.origin).searchParams.get('open') : null;
+      if (open === 'closing' || open === 'store') setTab(open);
     };
     show(location.href);
     if (location.search) history.replaceState(history.state, '', location.pathname);
@@ -145,6 +146,7 @@ export default function Admin() {
         {tab === 'tech' && <Tech {...ctx} back={() => setTab('system')} />}
         {tab === 'kiosk' && <KioskPage {...ctx} back={() => setTab('system')} />}
         {tab === 'closing' && <Closing {...ctx} back={() => setTab('today')} />}
+        {tab === 'store' && <Store {...ctx} back={() => setTab('today')} />}
         {tab === 'orders' && <Orders {...ctx} refreshLive={live.refresh} />}
         {tab === 'menu' && <Menu {...ctx} openHistory={() => setTab('history')} />}
         {tab === 'offers' && <Offers {...ctx} />}
@@ -159,7 +161,8 @@ export default function Admin() {
               className={
                 tab === t ||
                 (t === 'menu' && tab === 'history') ||
-                (t === 'today' && (tab === 'system' || tab === 'tech' || tab === 'kiosk' || tab === 'closing'))
+                (t === 'today' &&
+                  (tab === 'system' || tab === 'tech' || tab === 'kiosk' || tab === 'closing' || tab === 'store'))
                   ? 'on'
                   : ''
               }

@@ -21,6 +21,10 @@ export const NOT_THE_SCREENS = [
   'lib/visitview.ts', // …and what the owner app's Kiosk page draws from it
   'lib/notscreens.ts',
   'lib/opnames.ts', // names for the technical page's rows: only the owner app reads them
+  'lib/shelf.ts', // the store and the fridge: only the owner app and its route read these
+  'lib/shelf-things.ts',
+  'lib/shelf-words.ts',
+  'lib/shelf-load.ts',
   'docs/',
   'tests/',
   'prototype/',
