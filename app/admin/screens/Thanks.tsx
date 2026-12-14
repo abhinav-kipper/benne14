@@ -143,6 +143,7 @@ export function ThanksSheet(p: {
   codes: DiscountCode[];
   today: string;
   customers: Customer[];
+  codeBox: boolean; // the kiosk's "Discount code box": without it nobody can type the code
   close: () => void;
   newCode: () => void;
 }) {
@@ -219,6 +220,12 @@ export function ThanksSheet(p: {
               </span>
             </button>
           </div>
+          {t.code && !p.codeBox && (
+            <p className="err" data-testid="thanks-codebox">
+              The kiosk&rsquo;s code box is off, so customers cannot type this code. Switch on &ldquo;Discount code
+              box&rdquo; at the top of Offers first.
+            </p>
+          )}
         </div>
 
         <div className="field">

@@ -353,6 +353,7 @@ export function Offers(p: Ctx) {
           codes={data.codes}
           today={data.today}
           customers={customers}
+          codeBox={data.settings.codes}
           close={() => setThanking(false)}
           newCode={newThanksCode}
         />

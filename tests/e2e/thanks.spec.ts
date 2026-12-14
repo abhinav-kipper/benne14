@@ -94,3 +94,24 @@ test('the owner thanks customers on WhatsApp one tap each, with a code made righ
   await page.getByTestId('thanks-code-none').click();
   await expect(page.getByTestId('thanks-text')).not.toHaveValue(/kiosk/);
 });
+
+test('with the kiosk’s code box off, the sheet says the code cannot be typed', async ({ page, request }) => {
+  await paidWith(request, fresh(), 'Ravi');
+  // only this page is told the box is off: the shared test server keeps its switches
+  await page.route('**/api/admin/offers', async (r) => {
+    if (r.request().method() !== 'GET') return r.fallback();
+    const res = await r.fetch();
+    const body = await res.json();
+    await r.fulfill({ response: res, json: { ...body, settings: { ...body.settings, codes: false } } });
+  });
+  await page.addInitScript((pin) => localStorage.setItem('benne14.ownerPin', pin), PIN);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/admin');
+  await page.getByTestId('tab-offers').click();
+  await page.getByTestId('thanks-open').click();
+  await page.getByTestId('thanks-new-code').click();
+  await page.getByTestId('dc-save').click();
+  await expect(page.getByTestId('thanks-codebox')).toContainText('code box is off');
+  await page.getByTestId('thanks-code-none').click();
+  await expect(page.getByTestId('thanks-codebox')).toHaveCount(0);
+});
