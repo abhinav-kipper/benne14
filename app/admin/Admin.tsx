@@ -123,58 +123,60 @@ export default function Admin() {
   const ctx = { pin, onAuthError };
   return (
     <CatalogProvider value={catalog}>
-      <div className="adm">
-        {tab === 'today' && (
-          <Today
-            {...ctx}
-            live={(live.orders ?? []).filter((o) => !o.test)}
-            refreshLive={live.refresh}
-            go={setTab}
-            sys={sys}
-          />
-        )}
-        {tab === 'system' && (
-          <System
-            {...ctx}
-            sys={sys}
-            reload={loadSys}
-            back={() => setTab('today')}
-            openTech={() => setTab('tech')}
-            openKiosk={() => setTab('kiosk')}
-          />
-        )}
-        {tab === 'tech' && <Tech {...ctx} back={() => setTab('system')} />}
-        {tab === 'kiosk' && <KioskPage {...ctx} back={() => setTab('system')} />}
-        {tab === 'closing' && <Closing {...ctx} back={() => setTab('today')} />}
-        {tab === 'store' && <Store {...ctx} back={() => setTab('today')} />}
-        {tab === 'orders' && <Orders {...ctx} refreshLive={live.refresh} />}
-        {tab === 'menu' && <Menu {...ctx} openHistory={() => setTab('history')} />}
-        {tab === 'offers' && <Offers {...ctx} />}
-        {tab === 'money' && <Money {...ctx} />}
-        {tab === 'reports' && <Reports {...ctx} />}
-        {tab === 'history' && <History {...ctx} back={() => setTab('menu')} />}
-        <Update />
-        <nav className="tabs">
-          {(['today', 'orders', 'menu', 'offers', 'money', 'reports'] as const).map((t) => (
-            <button
-              key={t}
-              className={
-                tab === t ||
-                (t === 'menu' && tab === 'history') ||
-                (t === 'today' &&
-                  (tab === 'system' || tab === 'tech' || tab === 'kiosk' || tab === 'closing' || tab === 'store'))
-                  ? 'on'
-                  : ''
-              }
-              onClick={() => setTab(t)}
-              data-testid={`tab-${t}`}
-            >
-              {ICONS[t]}
-              {t[0].toUpperCase() + t.slice(1)}
-              {t === 'orders' && toConfirm > 0 && <span className="dot">{toConfirm}</span>}
-            </button>
-          ))}
-        </nav>
+      <div className="adm-page">
+        <div className="adm">
+          {tab === 'today' && (
+            <Today
+              {...ctx}
+              live={(live.orders ?? []).filter((o) => !o.test)}
+              refreshLive={live.refresh}
+              go={setTab}
+              sys={sys}
+            />
+          )}
+          {tab === 'system' && (
+            <System
+              {...ctx}
+              sys={sys}
+              reload={loadSys}
+              back={() => setTab('today')}
+              openTech={() => setTab('tech')}
+              openKiosk={() => setTab('kiosk')}
+            />
+          )}
+          {tab === 'tech' && <Tech {...ctx} back={() => setTab('system')} />}
+          {tab === 'kiosk' && <KioskPage {...ctx} back={() => setTab('system')} />}
+          {tab === 'closing' && <Closing {...ctx} back={() => setTab('today')} />}
+          {tab === 'store' && <Store {...ctx} back={() => setTab('today')} />}
+          {tab === 'orders' && <Orders {...ctx} refreshLive={live.refresh} />}
+          {tab === 'menu' && <Menu {...ctx} openHistory={() => setTab('history')} />}
+          {tab === 'offers' && <Offers {...ctx} />}
+          {tab === 'money' && <Money {...ctx} />}
+          {tab === 'reports' && <Reports {...ctx} />}
+          {tab === 'history' && <History {...ctx} back={() => setTab('menu')} />}
+          <Update />
+          <nav className="tabs">
+            {(['today', 'orders', 'menu', 'offers', 'money', 'reports'] as const).map((t) => (
+              <button
+                key={t}
+                className={
+                  tab === t ||
+                  (t === 'menu' && tab === 'history') ||
+                  (t === 'today' &&
+                    (tab === 'system' || tab === 'tech' || tab === 'kiosk' || tab === 'closing' || tab === 'store'))
+                    ? 'on'
+                    : ''
+                }
+                onClick={() => setTab(t)}
+                data-testid={`tab-${t}`}
+              >
+                {ICONS[t]}
+                {t[0].toUpperCase() + t.slice(1)}
+                {t === 'orders' && toConfirm > 0 && <span className="dot">{toConfirm}</span>}
+              </button>
+            ))}
+          </nav>
+        </div>
       </div>
     </CatalogProvider>
   );

@@ -680,7 +680,13 @@ test('the owner sees how the codes did: uses, rupees given away, and the offer i
   await expect(page.getByTestId('code-OPEN30')).toContainText('when dishes reach');
   await expect(page.getByTestId('code-OPEN30')).toContainText('before GST');
   await expect(page.getByTestId('code-used-OPEN30')).toContainText(`Used ${open30.uses} time`);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(
+    await page.evaluate(() =>
+      [document.documentElement, document.querySelector('.adm-page')].every(
+        (el) => !el || el.scrollWidth <= el.clientWidth + 1,
+      ),
+    ),
+  ).toBe(true);
 });
 
 test('afterwards: every code is taken away, and the kiosk has no offer', async ({ request }) => {

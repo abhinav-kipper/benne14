@@ -238,12 +238,12 @@ test('with a finger: a swipe uncovers Delete, a hold moves the line, and the pag
   const first = box(page, before[0]);
   b = (await first.boundingBox())!;
   y = b.y + b.height / 2;
-  const scrolled = await page.evaluate(() => scrollY);
+  const scrolled = await page.evaluate(() => scrollY + (document.querySelector('.adm-page')?.scrollTop ?? 0));
   await touch('touchStart', b.x + 150, y);
   await page.waitForTimeout(600); // held: it lifts
   await expect(page.locator('.ck-float .ck-row')).toHaveCount(1);
   for (let k = 1; k <= 10; k++) await touch('touchMove', b.x + 150, y + (b.height * 1.1 * k) / 10);
-  expect(await page.evaluate(() => scrollY)).toBe(scrolled); // the page did not scroll under it
+  expect(await page.evaluate(() => scrollY + (document.querySelector('.adm-page')?.scrollTop ?? 0))).toBe(scrolled); // the page did not scroll under it
   await touch('touchEnd');
   await expect(page.locator('.ck-float .ck-row')).toHaveCount(0);
   await expect.poll(() => kitchen(request)).toEqual([before[1], before[0], ...before.slice(2)]);

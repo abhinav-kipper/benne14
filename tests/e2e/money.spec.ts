@@ -267,7 +267,13 @@ test('a five-line bill on a day picked from the calendar is one purchase and com
   await page.getByTestId('money-remove').click();
   await expect(row).toHaveCount(0);
   await expect.poll(async () => (await since()).spent).toBe(before.spent);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(
+    await page.evaluate(() =>
+      [document.documentElement, document.querySelector('.adm-page')].every(
+        (el) => !el || el.scrollWidth <= el.clientWidth + 1,
+      ),
+    ),
+  ).toBe(true);
 });
 
 test('a bill is repeated with its rows grey until looked at, and grey rows are asked about once', async ({

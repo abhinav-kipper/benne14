@@ -4,6 +4,7 @@
 // itself when the finger is near the top or bottom edge. Everything here writes transforms straight
 // onto the elements (no React state per move): React only hears the new order at the end.
 import type { Group } from '@/lib/closing';
+import { pageScroller } from '../scroller';
 
 interface Slot {
   el: HTMLElement;
@@ -39,7 +40,7 @@ export class Lift {
     id: string,
     clientY: number,
   ) {
-    const top = (el: Element) => el.getBoundingClientRect().top + window.scrollY;
+    const top = (el: Element) => el.getBoundingClientRect().top + pageScroller().scrollTop;
     this.rows = [...root.querySelectorAll<HTMLElement>('.ck-sw[data-grp]')].map((el) => ({
       el,
       id: el.dataset.id!,
@@ -102,7 +103,7 @@ export class Lift {
   private place() {
     const top = this.y - this.grab;
     this.ghost.style.transform = `translateY(${top}px) scale(${this.calm ? 1 : 1.03})`;
-    const mid = top + window.scrollY + this.me.h / 2;
+    const mid = top + pageScroller().scrollTop + this.me.h / 2;
     const card =
       this.cards.find((c) => mid >= c.top - 20 && mid <= c.bottom + 20) ??
       this.cards.reduce((a, b) =>
@@ -137,9 +138,10 @@ export class Lift {
           ? (this.y - (innerHeight - EDGE)) / EDGE
           : 0;
     if (near) {
-      const before = window.scrollY;
-      window.scrollBy(0, Math.round(near * MAX_SPEED));
-      if (window.scrollY !== before) this.place();
+      const sc = pageScroller();
+      const before = sc.scrollTop;
+      sc.scrollBy(0, Math.round(near * MAX_SPEED));
+      if (sc.scrollTop !== before) this.place();
     }
     this.frame = requestAnimationFrame(this.tick);
   };
@@ -194,7 +196,7 @@ export class Lift {
     };
     if (this.calm) return settle();
     this.ghost.classList.remove('moving');
-    this.ghost.style.transform = `translateY(${land - window.scrollY}px) scale(1)`;
+    this.ghost.style.transform = `translateY(${land - pageScroller().scrollTop}px) scale(1)`;
     this.ghost.addEventListener('transitionend', settle, { once: true });
     setTimeout(settle, 260); // in case the transition never reports
   }
