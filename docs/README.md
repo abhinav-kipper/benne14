@@ -23,6 +23,7 @@ Read `state.md` first. Everything else is reference.
 | `visits.md` | Kiosk visits: the four questions, what the kiosk records and never records, the rule that it cannot affect ordering | Yes |
 | `backups.md` | The nightly database copy: what runs, the three secrets it needs, and how to restore on a bad day | How-to |
 | `superpowers/specs/` | Designs agreed with the owner before a build (first: 2026-12-05, Money: adding costs fast and counting food when it is used) | Until built, then history |
+| `drafts/` | Ideas put on hold before they were agreed, with their mockups (first: the Offers page, 2026-12-14) | Until picked up |
 | `feature-research.md` | What other restaurant systems do that we don't, ranked | Snapshot, 2026-11-15 |
 | `history/` | Plans written before the build. Not how the app works today. | No |
 

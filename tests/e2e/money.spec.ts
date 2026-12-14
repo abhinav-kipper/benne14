@@ -969,6 +969,18 @@ test('food bought by the kilo counts as it is used, and a count of what is left 
   await expect(page.getByTestId('mn-count-next')).toContainText('This ₹1,000 is counted in ');
   const preview = (await cslip.locator('.mn-tot b').textContent()) ?? '';
   await expect(save).toHaveText('Save ₹1,000');
+  // What the tab was last given to show. Other tests sell on this server while this one measures, so
+  // "kept" read from the API a moment later can hold a sale the tab has not fetched yet.
+  let shownKept: number | undefined;
+  page.on('response', async (r) => {
+    if (r.request().method() !== 'GET' || !/\/api\/admin\/money\?from=/.test(r.url()) || r.url().includes('countDay'))
+      return;
+    const k = await r
+      .json()
+      .then((j) => j?.summary?.kept)
+      .catch(() => undefined);
+    if (typeof k === 'number') shownKept = k;
+  });
   await save.click();
   await expect(sheet).toHaveCount(0);
 
@@ -979,7 +991,13 @@ test('food bought by the kilo counts as it is used, and a count of what is left 
   expect(preview).toBe(inr(after.out.food)); // the slip said what the tab now shows
   // (sales taken out of both sides: other tests sell on this server while this one measures)
   expect(after.kept - after.takings - (before.kept - before.takings)).toBe(before.out.food - after.out.food);
-  await expect(page.getByTestId('money-kept')).toHaveText(after.kept < 0 ? `−${inr(-after.kept)}` : inr(after.kept));
+  const asShown = (k: number) => (k < 0 ? `−${inr(-k)}` : inr(k));
+  await expect
+    .poll(
+      async () =>
+        shownKept !== undefined && (await page.getByTestId('money-kept').textContent()) === asShown(shownKept),
+    )
+    .toBe(true);
   expect(await figure(page, 'money-used')).toBe(after.out.food);
   await expect(slip.locator('p').first()).toContainText(`your count of ${short(today())}.`);
   await expect(page.getByTestId('money-store')).toContainText('₹1,000, your count. Tap to change it.');

@@ -43,7 +43,7 @@ export default defineConfig({
     // Owner dashboard: changes prices and sold-out state, so it gets a server of its own.
     {
       name: 'admin',
-      testMatch: /\/(admin|money|kiosk-page|thanks)\.spec\.ts$/,
+      testMatch: /\/(admin|money|kiosk-page)\.spec\.ts$/,
       use: { baseURL: 'http://localhost:3103' },
     },
     // The closing checklist: a server of its own, so its "every order handed over" line sees no other
@@ -51,6 +51,9 @@ export default defineConfig({
     { name: 'closing', testMatch: 'closing.spec.ts', use: { baseURL: 'http://localhost:3111' } },
     // The store and the fridge: a server of its own, so its counts and tubs start from nothing.
     { name: 'shelf', testMatch: 'shelf.spec.ts', use: { baseURL: 'http://localhost:3112' } },
+    // Thanking customers on WhatsApp: a server of its own, because it sells orders and makes a code,
+    // which would move the Money tests' figures and the owner app's latest change while they measure.
+    { name: 'thanks', testMatch: 'thanks.spec.ts', use: { baseURL: 'http://localhost:3113' } },
     // SPARE mode, not what the shop runs: UPI through Easebuzz's payment page. A server with
     // PAYMENTS=easebuzz, talking to a stand-in Easebuzz. Kept green so the spare stays usable.
     { name: 'gateway', testMatch: 'gateway.spec.ts', use: { baseURL: 'http://localhost:3104' } },
@@ -149,6 +152,13 @@ export default defineConfig({
     {
       command: 'npx next start -p 3112',
       url: 'http://localhost:3112',
+      timeout: 60_000,
+      reuseExistingServer: false,
+      env: { ...safeEnv, TEST_MODE: '0', OWNER_PIN: '246810' },
+    },
+    {
+      command: 'npx next start -p 3113',
+      url: 'http://localhost:3113',
       timeout: 60_000,
       reuseExistingServer: false,
       env: { ...safeEnv, TEST_MODE: '0', OWNER_PIN: '246810' },
