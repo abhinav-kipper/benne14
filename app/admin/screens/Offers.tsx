@@ -8,7 +8,7 @@ import { usable, type Customer, type DiscountCode, type KioskSettings, type Kios
 import type { CodeStats } from '@/lib/codestats';
 import { codeWords, offerWords } from './offerWords';
 import { CodeSheet } from './CodeSheet';
-import { thankCodes, ThanksSheet, useThanks, WaButton, WaGlyph } from './Thanks';
+import { thankCodes, ThanksSheet, useThanks, WaGlyph } from './Thanks';
 import { KioskSwitches } from './KioskSwitches';
 import { Chevron, Top, dayLabel, inr, Say, type Ctx } from './shared';
 
@@ -290,7 +290,7 @@ export function Offers(p: Ctx) {
                 </button>
                 {showCust &&
                   (customers ?? []).slice(0, SHOWN).map((c) => (
-                    <div className={'orow' + (c.offers !== false ? ' wa' : '')} key={c.phone} data-testid="customer">
+                    <div className="orow" key={c.phone} data-testid="customer">
                       <div>
                         <b>{c.name ?? 'No name'}</b>
                         <small>
@@ -308,7 +308,6 @@ export function Offers(p: Ctx) {
                           {c.orders} {c.orders === 1 ? 'order' : 'orders'}
                         </small>
                       </div>
-                      {c.offers !== false && <WaButton c={c} t={thanks} />}
                     </div>
                   ))}
               </div>

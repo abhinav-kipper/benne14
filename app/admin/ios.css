@@ -2999,14 +2999,13 @@
 }
 
 /* Offers → Say thank you (Thanks.tsx): a green WhatsApp button per customer that turns into a tick
-   once tapped, the words in a WhatsApp bubble, and a bar of how many are done. */
-.adm .ios .orow.wa {
-  grid-template-columns: 1fr auto 44px;
-  align-items: center;
-}
+   once the owner says the message went, the words in a WhatsApp bubble, a bar of how many are done,
+   and one card at the bottom that asks or offers an Undo. */
 .adm :is(.ios, .sheet.i-sheet) .ty-wa {
   position: relative;
   display: block;
+  border: 0;
+  padding: 0;
   width: 44px;
   height: 44px;
   border-radius: 50%;
@@ -3168,6 +3167,105 @@
 .adm .sheet.i-sheet .ty-row.sent .ty-who {
   opacity: 0.45;
 }
+.adm .sheet.i-sheet .ty-again {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  padding: 10px 0 10px 12px;
+  font-size: 17px;
+  color: var(--i-tint);
+  -webkit-tap-highlight-color: transparent;
+}
+.adm .sheet.i-sheet .ty-again:active {
+  opacity: 0.4;
+}
+/* the card at the bottom: it stays in view however far the list is scrolled */
+.adm .sheet.i-sheet .ty-slip {
+  position: sticky;
+  bottom: 12px;
+  z-index: 2;
+  margin: 18px -4px -94px;
+  padding: 14px 14px 12px;
+  border-radius: 16px;
+  background: rgba(255, 253, 249, 0.86);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow:
+    0 0 0 0.5px var(--i-sep),
+    0 10px 30px rgba(40, 30, 15, 0.2);
+  animation: ty-slip-in 420ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+@keyframes ty-slip-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+.adm .sheet.i-sheet .ty-q b {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+}
+.adm .sheet.i-sheet .ty-q small {
+  display: block;
+  font-size: 13px;
+  color: var(--i-ink2);
+  margin-top: 2px;
+}
+.adm .sheet.i-sheet .ty-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.adm .sheet.i-sheet .ty-btns button {
+  height: 46px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--i-fill);
+  color: var(--i-ink);
+  font-size: 17px;
+  font-weight: 500;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 120ms ease-out;
+}
+.adm .sheet.i-sheet .ty-btns button:active {
+  transform: scale(0.97);
+}
+.adm .sheet.i-sheet .ty-btns button.go {
+  background: #25d366;
+  color: #fff;
+  font-weight: 600;
+}
+.adm .sheet.i-sheet .ty-btns button.go.red {
+  background: #e5484d;
+}
+.adm .sheet.i-sheet .ty-slip.ty-undo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px 10px 14px;
+  background: rgba(28, 26, 21, 0.9);
+  color: #fff;
+  font-size: 15px;
+}
+.adm .sheet.i-sheet .ty-undo svg {
+  width: 20px;
+  height: 20px;
+  color: #25d366;
+  flex: none;
+}
+.adm .sheet.i-sheet .ty-undo span {
+  flex: 1;
+}
+.adm .sheet.i-sheet .ty-undo button {
+  border: 0;
+  background: none;
+  padding: 8px 10px;
+  color: #ffd84d;
+  font-size: 15px;
+  font-weight: 600;
+}
 @media (prefers-reduced-motion: reduce) {
   .adm :is(.ios, .sheet.i-sheet) .ty-wa svg,
   .adm :is(.ios, .sheet.i-sheet) .ty-wa.sent svg {
@@ -3179,5 +3277,13 @@
   }
   .adm .sheet.i-sheet .ty-bar i {
     transition: none;
+  }
+  .adm .sheet.i-sheet .ty-slip {
+    animation-name: ty-slip-fade;
+  }
+}
+@keyframes ty-slip-fade {
+  from {
+    opacity: 0;
   }
 }

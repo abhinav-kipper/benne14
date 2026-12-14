@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstName, greeting, offerLine, swapCode, thanksText, waLink } from '@/lib/thanks';
+import { cleared, firstName, greeting, offerLine, swapCode, thanksText, untick, waLink, withTick } from '@/lib/thanks';
 import type { DiscountCode } from '@/lib/discounts';
 
 const code = (c: Partial<DiscountCode> = {}): DiscountCode => ({
@@ -55,5 +55,17 @@ describe('a thank-you on WhatsApp (lib/thanks.ts)', () => {
     expect(swapCode(mine, 'THANKYOU', 'DIWALI')).toBe('Thanks a lot! Use DIWALI for a treat.');
     expect(swapCode('Use THANKYOUS', 'THANKYOU', 'X')).toBe('Use THANKYOUS'); // a whole code only
     expect(swapCode(mine, null, 'DIWALI')).toBe(mine);
+  });
+
+  it("ticks, unticks and clears one code's list, and leaves the other codes' lists alone", () => {
+    const at = '2026-12-14T10:00:00.000Z';
+    const s0 = { OLD: { '9811111111': at } };
+    const s1 = withTick(s0, 'THANKYOU', '9822222222', at);
+    expect(s1).toEqual({ OLD: { '9811111111': at }, THANKYOU: { '9822222222': at } });
+    const s2 = withTick(s1, 'THANKYOU', '9833333333', at);
+    expect(untick(s2, 'THANKYOU', '9822222222')).toEqual({ ...s0, THANKYOU: { '9833333333': at } });
+    expect(untick(s0, 'NONE', '9822222222')).toEqual({ ...s0, NONE: {} });
+    expect(cleared(s2, 'THANKYOU')).toEqual({ ...s0, THANKYOU: {} });
+    expect(s2.THANKYOU).toHaveProperty('9822222222'); // the old list is never changed in place: undo keeps it
   });
 });
