@@ -18,8 +18,20 @@ test('health: database reachable, staff PIN set', async ({ request }) => {
   if (process.env.SMOKE_EXPECT_LIVE === '1') expect(h.testMode).toBe('off'); // production: no free cash orders
 });
 
+test('a tablet that is not set up as the kiosk is offered the staff PIN pad', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 1280 });
+  await page.goto('/kiosk');
+  await expect(page.getByTestId('kiosk-setup')).toBeVisible();
+});
+
 test('kiosk opens and shows the menu with prices', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 1280 });
+  // This browser is not the shop's tablet, so the kiosk would put its set-up pad over the start screen
+  // as soon as /api/kiosk answers (the test above). Seen as set up, everything else is the live server's.
+  await page.route('**/api/kiosk', async (r) => {
+    const res = await r.fetch();
+    r.fulfill({ response: res, json: { ...(await res.json()), enrolled: true } });
+  });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/kiosk');
