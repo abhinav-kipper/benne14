@@ -81,29 +81,29 @@ test('the owner thanks customers on WhatsApp one tap each, with a code made righ
     await chat.close();
   };
   await open(nameless);
-  await expect(sheet.getByTestId('thanks-ask')).toContainText('Did the message to');
-  await sheet.getByTestId('thanks-notyet').click();
-  await expect(sheet.getByTestId('thanks-ask')).toHaveCount(0);
+  await expect(page.getByTestId('thanks-ask')).toContainText('Did the message to');
+  await page.getByTestId('thanks-notyet').click();
+  await expect(page.getByTestId('thanks-ask')).toHaveCount(0);
   await expect(sheet.getByTestId(`wa-${nameless}`)).not.toHaveClass(/sent/);
   await expect(sheet.getByTestId('thanks-progress')).toContainText(`0 of ${total} sent`);
 
   await open(meena);
-  await expect(sheet.getByTestId('thanks-ask')).toContainText('Did the message to meena sharma go?');
-  await sheet.getByTestId('thanks-sent').click();
+  await expect(page.getByTestId('thanks-ask')).toContainText('Did the message to meena sharma go?');
+  await page.getByTestId('thanks-sent').click();
   await expect(btn).toHaveClass(/sent/);
   await expect(sheet.getByTestId('thanks-progress')).toContainText(`1 of ${total} sent`);
   await expect(sheet.getByTestId('thanks-row').filter({ hasText: 'meena sharma' })).toContainText(/Sent \d+ \w+/);
 
   // every change can be taken back: Undo, and a tap on a tick takes it off
-  await sheet.getByTestId('thanks-undo').click();
+  await page.getByTestId('thanks-undo').click();
   await expect(btn).not.toHaveClass(/sent/);
   await open(meena);
-  await sheet.getByTestId('thanks-sent').click();
+  await page.getByTestId('thanks-sent').click();
   await expect(btn).toHaveClass(/sent/);
   await btn.click(); // the tick: no WhatsApp this time
   await expect(btn).not.toHaveClass(/sent/);
-  await expect(sheet.getByTestId('thanks-undone')).toContainText('Tick taken off');
-  await sheet.getByTestId('thanks-undo').click();
+  await expect(page.getByTestId('thanks-undone')).toContainText('Tick taken off');
+  await page.getByTestId('thanks-undo').click();
   await expect(btn).toHaveClass(/sent/);
 
   await page.reload();

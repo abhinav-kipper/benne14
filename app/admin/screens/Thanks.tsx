@@ -213,7 +213,7 @@ export function ThanksSheet(p: {
   return (
     <>
       <div className="scrim" onClick={p.close} />
-      <div className="sheet i-sheet ty" data-testid="thanks-sheet">
+      <div className={'sheet i-sheet ty' + (wiping || asking || t.undo ? ' slipped' : '')} data-testid="thanks-sheet">
         <Grab close={p.close} />
         <div className="hd">
           <div>
@@ -337,55 +337,55 @@ export function ThanksSheet(p: {
             it off.
           </p>
         </div>
-
-        {/* one card at the bottom: "did it go?", "clear every tick?", or the last change with its Undo */}
-        {wiping ? (
-          <div className="ty-slip" role="alertdialog" aria-label="Start again" data-testid="thanks-wipe">
-            <div className="ty-q">
-              <b>{done === 1 ? 'Take the 1 tick off?' : `Take all ${done} ticks off?`}</b>
-              <small>Nobody gets a message. Everyone shows as not sent yet.</small>
-            </div>
-            <div className="ty-btns">
-              <button onClick={() => setWiping(false)}>Cancel</button>
-              <button
-                className="go red"
-                onClick={() => {
-                  t.clear();
-                  setWiping(false);
-                }}
-                data-testid="thanks-clear"
-              >
-                Clear ticks
-              </button>
-            </div>
-          </div>
-        ) : asking ? (
-          <div className="ty-slip" role="alertdialog" aria-label="Did the message go?" data-testid="thanks-ask">
-            <div className="ty-q">
-              <b>Did the message to {asking.name ?? fmt(asking.phone)} go?</b>
-              <small>Only a sent message gets a tick.</small>
-            </div>
-            <div className="ty-btns">
-              <button onClick={() => t.answer(false)} data-testid="thanks-notyet">
-                Not yet
-              </button>
-              <button className="go" onClick={() => t.answer(true)} data-testid="thanks-sent">
-                Sent
-              </button>
-            </div>
-          </div>
-        ) : (
-          t.undo && (
-            <div className="ty-slip ty-undo" key={t.undo.at} role="status" data-testid="thanks-undone">
-              <TickGlyph />
-              <span>{t.undo.said}</span>
-              <button onClick={t.takeBack} data-testid="thanks-undo">
-                Undo
-              </button>
-            </div>
-          )
-        )}
       </div>
+      {/* one card held at the foot of the screen, over the sheet: "did it go?", "clear every tick?", or
+          the last change with its Undo */}
+      {wiping ? (
+        <div className="ty-slip" role="alertdialog" aria-label="Start again" data-testid="thanks-wipe">
+          <div className="ty-q">
+            <b>{done === 1 ? 'Take the 1 tick off?' : `Take all ${done} ticks off?`}</b>
+            <small>Nobody gets a message. Everyone shows as not sent yet.</small>
+          </div>
+          <div className="ty-btns">
+            <button onClick={() => setWiping(false)}>Cancel</button>
+            <button
+              className="go red"
+              onClick={() => {
+                t.clear();
+                setWiping(false);
+              }}
+              data-testid="thanks-clear"
+            >
+              Clear ticks
+            </button>
+          </div>
+        </div>
+      ) : asking ? (
+        <div className="ty-slip" role="alertdialog" aria-label="Did the message go?" data-testid="thanks-ask">
+          <div className="ty-q">
+            <b>Did the message to {asking.name ?? fmt(asking.phone)} go?</b>
+            <small>Only a sent message gets a tick.</small>
+          </div>
+          <div className="ty-btns">
+            <button onClick={() => t.answer(false)} data-testid="thanks-notyet">
+              Not yet
+            </button>
+            <button className="go" onClick={() => t.answer(true)} data-testid="thanks-sent">
+              Sent
+            </button>
+          </div>
+        </div>
+      ) : (
+        t.undo && (
+          <div className="ty-slip ty-undo" key={t.undo.at} role="status" data-testid="thanks-undone">
+            <TickGlyph />
+            <span>{t.undo.said}</span>
+            <button onClick={t.takeBack} data-testid="thanks-undo">
+              Undo
+            </button>
+          </div>
+        )
+      )}
     </>
   );
 }
