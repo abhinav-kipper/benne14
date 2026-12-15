@@ -13,6 +13,8 @@ open from the launch plan: `docs/go-live.md` and `docs/audit.md` section A.
 
 ## Up next
 
+**Combos made of real dishes (owner asked 2026-12-15, design agreed, nothing built).** A combo's dishes are not counted anywhere (reports, best sellers, kitchen strip, sold out). Design, mockups and the three iterations: `docs/superpowers/specs/2026-12-15-combos-design.md`. Iteration 1 (counting, owner app only, no shop reload, no migration) is next; four questions for the owner are at the end of that file.
+
 **Where the session of 2026-11-30 stopped (pick up here):**
 
 - **Stamp card, PR 94, green, NOT released.** Release after closing on the owner's word (it reloads the shop's screens); then the owner runs `0019_stamp_card.sql` in Supabase and switches on Offers → Stamp card. The rule: one stamp per number per day on a paid bill of ₹150 or more; the fifth visit adds a Ghee Podi Benne Dosa at ₹0. Owner still to ask the accountant about a ₹0 line on the GST bill (before switching on, not before releasing).
