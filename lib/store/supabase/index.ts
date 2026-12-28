@@ -51,8 +51,8 @@ export function supabaseStore(url: string, serviceKey: string, fetchImpl?: typeo
       const [live, test] = await Promise.all([real.listLive(), tests.live()]);
       return test.length ? [...live, ...test].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) : live;
     },
-    setStatus: async (id, to, from) =>
-      (isTestId(id) ? await tests.setStatus(id, to, from) : null) ?? real.setStatus(id, to, from),
+    setStatus: async (id, to, from, by) =>
+      (isTestId(id) ? await tests.setStatus(id, to, from) : null) ?? real.setStatus(id, to, from, by),
     setGiven: async (id, line, count, from) =>
       (isTestId(id) ? await tests.setGiven(id, line, count, from) : null) ?? real.setGiven(id, line, count, from),
     testRun: () => tests.run(),

@@ -102,7 +102,7 @@ jobs:
           - name: failures, clock, API
             projects: robustness
           - name: owner app and phones
-            projects: admin closing shelf thanks android iphone
+            projects: admin closing shelf thanks counter android iphone
           - name: payments, a bad day, a whole day, a rush
             projects: gateway instacollect badday day load whatsapp
     steps:

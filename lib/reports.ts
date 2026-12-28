@@ -3,6 +3,7 @@
 import type { Customer } from './discounts';
 import { packagingOf } from './pricing';
 import {
+  type Confirmer,
   addDays,
   counts,
   daysBetween,
@@ -41,6 +42,9 @@ export interface Summary {
   refunds: { count: number; amount: number };
   discounts: { count: number; amount: number }; // given through codes, already taken off the takings
   split: Record<PayMethod, number>;
+  // Card and cash takings by who confirmed them (migration 0032): the staff's counter app or the owner
+  // app. Orders from before it, and UPI, are in neither.
+  confirmed: Record<Confirmer, { cash: number; card: number; orders: number }>;
   types: Record<OrderType, { orders: number; takings: number }>; // dine-in and takeaway; they add up to the totals
   dishes: DishRow[]; // by quantity, then amount
   extras: { qty: number; amount: number };
@@ -60,6 +64,15 @@ export function summarize(all: Order[], fromDay: string, toDay: string): Summary
 
   const split: Record<PayMethod, number> = { upi: 0, card: 0, cash: 0 };
   for (const o of kept) split[o.payMethod] += o.total;
+  const confirmed: Summary['confirmed'] = {
+    counter: { cash: 0, card: 0, orders: 0 },
+    owner: { cash: 0, card: 0, orders: 0 },
+  };
+  for (const o of kept)
+    if (o.confirmedBy && (o.payMethod === 'cash' || o.payMethod === 'card')) {
+      confirmed[o.confirmedBy][o.payMethod] += o.total;
+      confirmed[o.confirmedBy].orders += 1;
+    }
 
   const dishes = new Map<string, DishRow>();
   const extras = { qty: 0, amount: 0 };
@@ -129,6 +142,7 @@ export function summarize(all: Order[], fromDay: string, toDay: string): Summary
     refunds: { count: refunded.length, amount: refunded.reduce((a, o) => a + (o.refundAmount ?? o.total), 0) },
     discounts: { count: kept.filter((o) => o.savings > 0).length, amount: kept.reduce((a, o) => a + o.savings, 0) },
     split,
+    confirmed,
     types,
     dishes: [...dishes.values()].sort((a, b) => b.qty - a.qty || b.amount - a.amount),
     extras,

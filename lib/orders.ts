@@ -9,6 +9,16 @@ export type PayMethod = 'upi' | 'card' | 'cash';
 export type OrderStatus =
   'pending_payment' | 'awaiting_cash' | 'new' | 'cooking' | 'ready' | 'handed_over' | 'cancelled';
 
+export type Confirmer = 'owner' | 'counter';
+export const CONFIRMER_NAME: Record<Confirmer, string> = { owner: 'Owner app', counter: 'Counter app' };
+// Who to record for this move, if anyone: only an unpaid order being confirmed paid or cancelled,
+// and only the first time (a later move never changes who confirmed it).
+export function confirms(o: Pick<Order, 'status' | 'confirmedBy'>, to: OrderStatus, by?: Confirmer): Confirmer | null {
+  if (!by || o.confirmedBy) return null;
+  if (o.status !== 'awaiting_cash' && o.status !== 'pending_payment') return null;
+  return to === 'new' || to === 'cancelled' ? by : null;
+}
+
 export interface Order {
   id: string;
   token: string; // today's order number: "42"
@@ -29,6 +39,9 @@ export interface Order {
   // Set when a payment gateway (not staff) confirmed the payment: which one, and its reference.
   payGateway?: string | null;
   payRef?: string | null;
+  // Who confirmed a card or cash payment at the counter, or cancelled the order there: the staff's
+  // counter app or the owner app (migration 0032). Missing on UPI orders, older orders and kitchen moves.
+  confirmedBy?: Confirmer | null;
   // The customer's phone number is deliberately not part of an order as screens see it: orders are
   // read by the TV and the phone bill. The dashboard's customer list reads it through the store.
   // Kitchen ticks: how many of each line have already been given to the customer, one count per

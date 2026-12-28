@@ -16,6 +16,9 @@ import {
   LIVE_HOURS,
   UPI_OPEN_MIN,
   type AdminEvent,
+  type Confirmer,
+  CONFIRMER_NAME,
+  confirms,
   type GatewayPayment,
   type Order,
   type OrderEvent,
@@ -176,7 +179,7 @@ export class MemoryStore extends MemoryMoney {
       .map((o) => ({ id: o.id, token: o.token, waited: waitedMs(o) }));
   }
 
-  async setStatus(id: string, to: OrderStatus, from?: OrderStatus) {
+  async setStatus(id: string, to: OrderStatus, from?: OrderStatus, by?: Confirmer) {
     const test = isTestId(id) ? await this.tests.setStatus(id, to, from) : null;
     if (test) return test;
     const o = this.orders.get(id);
@@ -185,8 +188,10 @@ export class MemoryStore extends MemoryMoney {
     if (from && o.status !== from) throw new StoreError(`Order ${o.token} was just changed on another screen`, 409);
     if (!canMove(o.status, to)) throw new StoreError(`Can't move ${o.token} from ${o.status} to ${to}`, 409);
     const now = new Date().toISOString();
+    const mark = confirms(o, to, by);
     const next: Order = {
       ...o,
+      ...(mark ? { confirmedBy: mark } : {}),
       status: to,
       updatedAt: now,
       paidAt: o.paidAt ?? (to === 'new' ? now : null),
@@ -195,7 +200,7 @@ export class MemoryStore extends MemoryMoney {
       given: unticked(o, to) ? [] : o.given,
     };
     this.orders.set(id, next);
-    this.log(id, { kind: 'status', from: o.status, to, note: null });
+    this.log(id, { kind: 'status', from: o.status, to, note: mark ? CONFIRMER_NAME[mark] : null });
     return next;
   }
 

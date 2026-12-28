@@ -7,7 +7,7 @@ import type { CustomItem, ExtrasLayout, Overrides, SectionsLayout } from '../men
 import type { MonthlyCost, Spend, SpendItem } from '../money';
 import type { StockCount } from '../stock';
 import type { Marks, Move as ShelfMove, Thing as ShelfThing, Tub } from '../shelf';
-import type { AdminEvent, GatewayPayment, Order, OrderEvent, OrderStatus, PlaceOrderInput } from '../orders';
+import type { AdminEvent, Confirmer, GatewayPayment, Order, OrderEvent, OrderStatus, PlaceOrderInput } from '../orders';
 import type { WaKind, WaRow, WaSettings, WaStatus } from '../whatsapp';
 import type { Alert, Device, DeviceKind, ErrorEntry } from '../system';
 import type { Seen } from '../seen';
@@ -29,7 +29,8 @@ export interface Store {
   listCollected(limit: number): Promise<{ id: string; token: string; waited: number }[]>;
   // `from`: the status the caller last saw. If the order has moved on since (another tablet), the
   // change is refused with 409 instead of silently undoing the other tablet's tap.
-  setStatus(id: string, to: OrderStatus, from?: OrderStatus): Promise<Order>;
+  // `by`: who confirmed a card or cash payment, or cancelled it at the counter (recorded once).
+  setStatus(id: string, to: OrderStatus, from?: OrderStatus, by?: Confirmer): Promise<Order>;
   // Kitchen ticks (migration 0008): `count` of line number `line` are ready to collect.
   // Only for orders on the kitchen rail (new, cooking), else 409; a tick on a new order starts it.
   // `from`: the count the tablet showed before the tap. If the line holds something else by now
