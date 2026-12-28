@@ -203,7 +203,7 @@ for a small merchant, and whether the amount appears on the machine by itself or
 
 ### Easebuzz card machine (checked 2026-12-28): not with the Wire keys
 - The Wire pair (`EASEBUZZ_WIRE_KEY`/`SALT`) belongs to Easebuzz Neobanking: payouts and InstaCollect (UPI QR, virtual accounts, collect requests). Its docs (docs.easebuzz.in → 3. Neobanking) have no card API. The "EPOS" pages there are a free UPI QR sticker and payment links from the EPOS phone app, not a card machine.
-- Easebuzz's card machine is "POS", under 2. Payment Gateway (an Android machine: chip, swipe, tap, UPI QR, receipts). It mentions billing-system integration ("PC-POS") but publishes no API: "For more details, please reach out to your RM". It would sit under the gateway account (`EASEBUZZ_KEY`), not Wire, and needs an Easebuzz machine (the shop's is Paytm's).
+- Easebuzz's card machine is "POS", under 2. Payment Gateway (an Android machine: chip, swipe, tap, UPI QR, receipts). It mentions billing-system integration ("PC-POS") but publishes no API: "For more details, please reach out to your RM". The docs don't say which keys it takes; Easebuzz's staff told the owner (2026-12-28) that the Wire keys work, which only their API document can confirm. The shop now has an Easebuzz machine.
 - To go further, ask the Easebuzz manager: (1) can the POS machine take an amount sent from our server, and tell us when it is paid (API or webhook)? (2) the API document and test keys for that; (3) is it under our gateway account or Wire, and what does the machine and each card payment cost?
 
 ## Routes looked at and not taken
