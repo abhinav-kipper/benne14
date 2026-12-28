@@ -38,6 +38,15 @@ h1{font:700 22px var(--b);margin:0 0 4px 8px}p.lead{margin:0 0 20px 8px;color:va
 .red{background:var(--chilli)}
 .toast{margin:0 14px 12px;border-radius:16px;background:#e7f1ea;color:#24563a;padding:12px 14px;font-weight:600;font-size:15px}
 .foot{margin-top:auto;padding:10px 22px 16px;font-size:13px;color:var(--ink3);text-align:center}
+.pay{margin:14px 0 12px;border-radius:18px;padding:12px 14px 14px;display:flex;align-items:center;gap:12px}
+.pay.cash{background:#e9f3ec;border:2px solid #bcd9c5}.pay.card{background:#eaeef7;border:2px solid #c3cde4}
+.pay .lbl{flex:1}.pay .how{display:inline-flex;align-items:center;gap:7px;font:800 15px var(--b);letter-spacing:1.3px;text-transform:uppercase}
+.pay.cash .how{color:#2f6a43}.pay.card .how{color:#34477a}.pay .how svg{width:22px;height:22px}
+.pay .sum{font:800 50px/1 var(--d);margin-top:4px}.pay .hint{font-size:14px;color:var(--ink2);margin-top:3px}
+.go{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:18px;padding:12px 14px;background:var(--leaf);color:#fff;text-align:left;box-shadow:0 4px 0 #2b5a3a,0 8px 18px rgba(30,70,40,.25)}
+.go .ck{width:40px;height:40px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none}.go .ck svg{width:24px;height:24px}
+.go .tx{flex:1}.go b{display:block;font:700 20px var(--b)}.go small{display:block;font-size:14px;opacity:.9;margin-top:1px}
+.go .ar{font-size:26px;opacity:.9}
 /* owner app bits */
 .notif{margin:8px 12px;background:rgba(255,255,255,.92);border-radius:20px;padding:12px 14px;box-shadow:0 4px 16px rgba(0,0,0,.12);font-size:14px}
 .notif .a{display:flex;justify-content:space-between;color:var(--ink3);font-size:12px;margin-bottom:4px}.notif b{display:block;font-size:15px}
@@ -64,13 +73,11 @@ h1{font:700 22px var(--b);margin:0 0 4px 8px}p.lead{margin:0 0 20px 8px;color:va
 <div class="top"><div class="logo">Benne <i>14</i></div><div class="tag">Counter</div></div>
 <div class="h">Waiting for payment · 2</div>
 <div class="card"><div class="ord"><div class="tok">14</div><div class="who"><div class="nm">Harry</div><div class="sm">3 items · ordered 2 min ago</div></div></div>
-<div class="amt"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#3e7c51" stroke-width="2"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/></svg></span><span class="k">Take cash</span><span class="v">₹420</span></div>
-<button class="btn">Confirm ₹420 cash received</button><button class="ghost">Customer left without paying</button></div>
+<div class="pay cash"><div class="lbl"><span class="how"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/></svg>Cash</span><div class="sum">₹420</div><div class="hint">Take this much in cash</div></div></div><button class="go"><span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="#3e7c51" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="tx"><b>Got ₹420 cash</b><small>Tap to confirm and send to the kitchen</small></span><span class="ar">›</span></button><button class="ghost">Customer left without paying</button></div>
 <div class="card"><div class="ord"><div class="tok">15</div><div class="who"><div class="nm">Table order</div><div class="sm">1 item · ordered just now</div></div></div>
-<div class="amt"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#3e7c51" stroke-width="2"><rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg></span><span class="k">Card on the machine</span><span class="v">₹180</span></div>
-<button class="btn">Confirm ₹180 card received</button><button class="ghost">Customer left without paying</button></div>
+<div class="pay card"><div class="lbl"><span class="how"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>Card</span><div class="sum">₹180</div><div class="hint">Type ₹180 on the card machine</div></div></div><button class="go"><span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="#3e7c51" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="tx"><b>Card paid ₹180</b><small>Tap when the machine says approved</small></span><span class="ar">›</span></button><button class="ghost">Customer left without paying</button></div>
 </div>
-<p class="cap"><b>2. The list.</b> Each order waiting at the counter: big number, name, cash or card, and the amount to take. The button says exactly what it confirms. Updates by itself, and plays a short sound when a new one comes in.</p></div>
+<p class="cap"><b>2. The list.</b> Each order waiting at the counter: big number, name, cash or card, and the amount to take. A coloured slip says cash or card and the amount to take; the green button below is the one to tap once the money is in. Updates by itself, and plays a short sound when a new one comes in.</p></div>
 
 <div><div class="ph"><div class="sb"><span>13:43</span><span>●●● 4G</span></div>
 <div class="top"><div class="logo">Benne <i>14</i></div><div class="tag">Counter</div></div>
@@ -78,7 +85,7 @@ h1{font:700 22px var(--b);margin:0 0 4px 8px}p.lead{margin:0 0 20px 8px;color:va
 <div class="card"><div class="ord"><div class="tok">14</div><div class="who"><div class="nm">Harry</div><div class="sm">3 items</div></div></div></div>
 <div class="dim"></div>
 <div class="sheet"><div class="grab"></div><div class="tag">Order 14 · Harry</div>
-<div class="q">Did you get ₹420 in cash?</div><div class="s">The order goes to the kitchen, and the owner is told it was confirmed here.</div>
+<div class="q">Got ₹420 in cash?</div><div class="s">The order goes to the kitchen, and the owner is told it was confirmed here.</div>
 <button class="btn">Yes, ₹420 received</button><button class="no">Not yet</button></div></div>
 <p class="cap"><b>3. One check before it counts.</b> A second tap with the amount in it, so a slip of the finger never sends an unpaid order to the kitchen.</p></div>
 
@@ -87,8 +94,7 @@ h1{font:700 22px var(--b);margin:0 0 4px 8px}p.lead{margin:0 0 20px 8px;color:va
 <div class="toast">✓ Order 14 · ₹420 cash confirmed. Sent to the kitchen.</div>
 <div class="h">Waiting for payment · 1</div>
 <div class="card"><div class="ord"><div class="tok">15</div><div class="who"><div class="nm">Table order</div><div class="sm">1 item · ordered 1 min ago</div></div></div>
-<div class="amt"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#3e7c51" stroke-width="2"><rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg></span><span class="k">Card on the machine</span><span class="v">₹180</span></div>
-<button class="btn">Confirm ₹180 card received</button><button class="ghost">Customer left without paying</button></div>
+<div class="pay card"><div class="lbl"><span class="how"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>Card</span><div class="sum">₹180</div><div class="hint">Type ₹180 on the card machine</div></div></div><button class="go"><span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="#3e7c51" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="tx"><b>Card paid ₹180</b><small>Tap when the machine says approved</small></span><span class="ar">›</span></button><button class="ghost">Customer left without paying</button></div>
 </div>
 <p class="cap"><b>4. Done.</b> A short green line says what was confirmed, and the order leaves the list.</p></div>
 
