@@ -178,8 +178,19 @@ export default function Counter() {
       setAsk(null);
       show(r.waiting);
     } catch (e) {
-      // already done on another phone, or the amount changed: say so, and show the list as it is now
-      setErr(e instanceof ApiError && e.message ? e.message : 'No internet. Nothing was changed. Try again.');
+      if (e instanceof ApiError && e.status === 401) {
+        setAsk(null);
+        return signOut(); // the kitchen PIN was changed: ask for it again
+      }
+      // Already done on another phone, or the amount changed: the server says which. No answer at all
+      // may still have reached the server, so the list is asked for again before anything else.
+      setErr(
+        e instanceof ApiError && (e.status === 409 || e.status === 400)
+          ? e.message
+          : e instanceof ApiError
+            ? 'Something went wrong. If the order is still on the list, try again.'
+            : 'No internet. If the order is still on the list, try again.',
+      );
       if (pin) counterApi.list(pin).then(show, () => {});
     } finally {
       setBusy(false);
