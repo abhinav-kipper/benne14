@@ -24,12 +24,15 @@ async function move(req: Request, ctx: Ctx) {
     // Saying an unpaid order is paid is the owner's call (owner PIN): UPI is confirmed by the payment
     // provider, card and cash at the counter by the owner. The kitchen's PIN cannot do it, so a tap
     // in the kitchen can never send an unpaid order through.
-    if (to === 'new' && !isOwner(req)) {
+    // (The staff's counter app confirms card and cash through its own route, /api/counter.)
+    const owner = isOwner(req);
+    if (to === 'new' && !owner) {
       const cur = await store.getOrder(id);
       if (cur && (cur.status === 'pending_payment' || cur.status === 'awaiting_cash'))
         return json({ error: 'Only the owner app can mark an order as paid' }, 403);
     }
-    const moved = await store.setStatus(id, to, from);
+    // An unpaid order the owner marks paid is recorded as confirmed in the owner app (migration 0032).
+    const moved = await store.setStatus(id, to, from, owner && to === 'new' ? 'owner' : undefined);
     // a cancelled UPI order's QR is closed at the gateway, so a late scan is turned away
     if (to === 'cancelled' && moved.payMethod === 'upi') after(() => closeQr(id));
     return json(moved);

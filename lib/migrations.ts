@@ -33,4 +33,5 @@ export const MIGRATIONS = [
   '0029_kiosk_visits',
   '0030_pin_failures',
   '0031_shelf',
+  '0032_confirmed_by',
 ];

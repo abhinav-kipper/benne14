@@ -5,6 +5,7 @@ import { admin, ApiError } from '@/lib/client';
 import { useCatalog } from '@/components/Catalog';
 import { addDays, istDay } from '@/lib/orders';
 import { dishLine, hoursLine, notSelling, payLine, takingsLine } from '@/lib/reports';
+import { Confirmed } from './Confirmed';
 import { Fold } from './Fold';
 import { Glide, useCount, useEaseHeight, useFlip, useHeld } from '../motion';
 import {
@@ -217,6 +218,7 @@ export function Reports(p: Ctx) {
           <Fold id="pay" title="How people paid">
             <Say h={payLine(s.split)} id="say-pay" />
             <Split s={s} />
+            <Confirmed s={s} />
           </Fold>
           <Fold id="dishes" title="What sold" summary={s.dishes.length > 0 && `${s.dishes.length} sold`}>
             <Say h={dishLine(s.dishes)} id="say-dishes" />

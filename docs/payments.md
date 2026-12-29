@@ -201,6 +201,11 @@ for a small merchant, and whether the amount appears on the machine by itself or
 - Other EDC modes (wired USB with .NET/Java SDK, Bluetooth with BT Connect app, one-to-one pairing) don't fit a tablet kiosk.
 - Docs: <https://www.paytmpayments.com/docs/pos-connection-via-payment-request/> · <https://www.paytmpayments.com/docs/api/pos-payment-request-api>
 
+### Easebuzz card machine (checked 2026-12-28): not with the Wire keys
+- The Wire pair (`EASEBUZZ_WIRE_KEY`/`SALT`) belongs to Easebuzz Neobanking: payouts and InstaCollect (UPI QR, virtual accounts, collect requests). Its docs (docs.easebuzz.in → 3. Neobanking) have no card API. The "EPOS" pages there are a free UPI QR sticker and payment links from the EPOS phone app, not a card machine.
+- Easebuzz's card machine is "POS", under 2. Payment Gateway (an Android machine: chip, swipe, tap, UPI QR, receipts). It mentions billing-system integration ("PC-POS") but publishes no API: "For more details, please reach out to your RM". The docs don't say which keys it takes; Easebuzz's staff told the owner (2026-12-28) that the Wire keys work, which only their API document can confirm. The shop now has an Easebuzz machine.
+- To go further, ask the Easebuzz manager: (1) can the POS machine take an amount sent from our server, and tell us when it is paid (API or webhook)? (2) the API document and test keys for that; (3) is it under our gateway account or Wire, and what does the machine and each card payment cost?
+
 ## Routes looked at and not taken
 
 Do **not** build a notification-scraping hack (reading the Paytm app's "₹X received" on a phone): fragile, mismatches, likely against Paytm's app terms. Confirmation always needs the provider to tell our server "paid".

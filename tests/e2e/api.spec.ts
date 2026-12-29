@@ -883,3 +883,49 @@ test('Store: the fridge keeps one tub per batch, however often it is sent', asyn
   // emptying a tub that is gone already changes nothing
   await post({ key: `fridgeE${Date.now()}`, empty: refill.key });
 });
+
+test('the counter app: kitchen PIN only, card and cash at the counter only, and the amount the staff saw', async ({
+  request,
+}) => {
+  const counter = (id: string, data: unknown, pin = PIN, ip = '127.0.0.1') =>
+    request.post(`/api/counter/${id}`, {
+      data: data as object,
+      headers: { 'x-staff-pin': pin, 'x-forwarded-for': ip },
+    });
+  const raw = (body: string) =>
+    request.post(`/api/counter/${NIL}`, {
+      data: body,
+      headers: { 'Content-Type': 'application/json', 'x-staff-pin': PIN },
+    });
+  for (const body of ['{bad', '', 'null', '[]', '"x"']) expect((await raw(body)).status(), `body ${body}`).toBe(400);
+  // no PIN, a wrong PIN (from an address of its own, so the shop's is never locked out)
+  expect((await request.post(`/api/counter/${NIL}`, { data: { action: 'paid', total: 1 } })).status()).toBe(401);
+  expect((await counter(NIL, { action: 'paid', total: 1 }, '0000', '10.9.8.7')).status()).toBe(401);
+  expect((await request.get('/api/counter')).status()).toBe(401);
+  // not an order id, no such order
+  expect((await counter('nope', { action: 'paid', total: 1 })).status()).toBe(404);
+  expect((await counter(NIL, { action: 'paid', total: 1 })).status()).toBe(404);
+
+  const o = await (await place(request, { payMethod: 'cash' })).json();
+  for (const data of [
+    {},
+    { action: 'refund', total: o.total },
+    { action: 'paid' },
+    { action: 'paid', total: String(o.total) },
+    { action: 'paid', total: o.total + 0.5 },
+    { action: 'paid', total: -1 },
+  ])
+    expect((await counter(o.id, data)).status(), JSON.stringify(data)).toBe(400);
+  expect((await counter(o.id, { action: 'paid', total: o.total + 10 })).status()).toBe(409); // a different amount
+  // UPI is the gateway's to confirm, never the counter's
+  const upi = await (await place(request, { payMethod: 'upi' })).json();
+  expect((await counter(upi.id, { action: 'paid', total: upi.total })).status()).toBe(409);
+  // once only: the second tap is told, and the order is not moved twice
+  expect((await counter(o.id, { action: 'paid', total: o.total })).status()).toBe(200);
+  expect((await counter(o.id, { action: 'paid', total: o.total })).status()).toBe(409);
+  expect((await counter(o.id, { action: 'left', total: o.total })).status()).toBe(409); // a paid order is never cancelled
+  expect((await (await request.get(`/api/orders/${o.id}`)).json()).status).toBe('new');
+  // tidy up
+  await status(request, upi.id, { to: 'cancelled' });
+  for (const to of ['cooking', 'ready', 'handed_over']) await status(request, o.id, { to });
+});

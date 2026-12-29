@@ -11,6 +11,8 @@ import {
   PAID,
   plainToken,
   UPI_OPEN_MIN,
+  type Confirmer,
+  confirms,
   type GatewayPayment,
   type Order,
   type OrderEvent,
@@ -116,10 +118,14 @@ export async function listCollected(db: Db, limit: number) {
   }));
 }
 
-export async function setStatus(db: Db, id: string, to: OrderStatus, from?: OrderStatus) {
+export async function setStatus(db: Db, id: string, to: OrderStatus, from?: OrderStatus, by?: Confirmer) {
   const cur = await getOrder(db, id);
   if (!cur) throw new StoreError('Order not found', 404);
-  if (cur.status === to) return cur;
+  if (cur.status === to) {
+    // a repeated kitchen tap is harmless; a second confirm from the counter app is told it was done
+    if (by === 'counter') throw new StoreError(`Order ${cur.token} is no longer waiting at the counter`, 409);
+    return cur;
+  }
   if (from && cur.status !== from) throw new StoreError(`Order ${cur.token} was just changed on another screen`, 409);
   if (!canMove(cur.status, to)) throw new StoreError(`Can't move ${cur.token} from ${cur.status} to ${to}`, 409);
   const now = new Date().toISOString();
@@ -128,14 +134,18 @@ export async function setStatus(db: Db, id: string, to: OrderStatus, from?: Orde
   if (to === 'ready') patch.ready_at = now;
   if (to === 'cooking') patch.ready_at = null;
   if (unticked(cur, to)) patch.given = [];
+  const mark = confirms(cur, to, by);
+  if (mark) patch.confirmed_by = mark;
   // Conditional on the status we read, so two taps on two tablets can't both win.
-  const { data, error } = await db
-    .from('orders')
-    .update(patch)
-    .eq('id', id)
-    .eq('status', cur.status)
-    .select('*')
-    .maybeSingle();
+  const write = (p: Record<string, unknown>) =>
+    db.from('orders').update(p).eq('id', id).eq('status', cur.status).select('*').maybeSingle();
+  let { data, error } = await write(patch);
+  // Before migration 0032 there is no confirmed_by column: the move still happens, unmarked.
+  if (mark && noColumn(error)) {
+    console.error('confirmed_by missing: run supabase/migrations/0032_confirmed_by.sql');
+    delete patch.confirmed_by;
+    ({ data, error } = await write(patch));
+  }
   if (error) throw storeError(error);
   if (!data) throw new StoreError(`Order ${cur.token} was just changed on another screen`, 409);
   return toOrder(data as Row);

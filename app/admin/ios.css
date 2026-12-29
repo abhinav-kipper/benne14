@@ -556,6 +556,51 @@
   color: var(--i-ink2);
   text-decoration: line-through;
 }
+/* Reports → How people paid: card and cash by who confirmed them */
+.adm .ios .i-conf {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.adm .ios .i-conf-h {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--i-ink2);
+  margin-bottom: 2px;
+}
+.adm .ios .i-conf > div:not(.i-conf-h) {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 0;
+  font-size: 15px;
+}
+.adm .ios .i-conf > div:not(.i-conf-h) + div {
+  border-top: 1px solid var(--line);
+}
+.adm .ios .i-conf-n {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--i-ink2);
+}
+.adm .ios .i-conf span {
+  color: var(--i-ink2);
+}
+/* who confirmed a card or cash payment: the staff's counter app, or the owner app (migration 0032) */
+.adm .ios .i-by {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  vertical-align: 1px;
+  background: #efe8d9;
+  color: var(--i-ink2);
+}
+.adm .ios .i-by.counter {
+  background: #fdf0c9;
+  color: #7a5200;
+}
 .adm .ios .i-amt {
   text-align: right;
   flex: none;

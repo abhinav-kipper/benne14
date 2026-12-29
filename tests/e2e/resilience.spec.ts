@@ -27,6 +27,43 @@ test('kitchen shows when it is offline and recovers by itself', async ({ page })
   await expect(page.getByText('No internet, reconnecting')).toHaveCount(0, { timeout: 5000 });
 });
 
+test('counter app: shows when it is offline, recovers by itself, and a confirm that did not go through changes nothing', async ({
+  page,
+  request,
+}) => {
+  const o = await (
+    await request.post('/api/orders', {
+      data: {
+        key: `res-ctr-${Date.now()}`,
+        type: 'takeaway',
+        name: null,
+        payMethod: 'cash',
+        lines: [{ itemId: 'medu-vada', qty: 1, choices: {}, notes: [] }],
+      },
+    })
+  ).json();
+  await page.addInitScript((pin) => localStorage.setItem('benne14.counterPin', pin), '2468');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/counter');
+  await expect(page.getByTestId(`counter-${o.token}`)).toBeVisible();
+  await page.route('**/api/counter', (r) => r.abort('internetdisconnected'));
+  await expect(page.getByTestId('counter-offline')).toBeVisible({ timeout: 10_000 });
+  await page.unroute('**/api/counter');
+  await expect(page.getByTestId('counter-offline')).toHaveCount(0, { timeout: 10_000 });
+  // the confirm itself is lost on the way: the sheet says so and the order still waits
+  await page.route(`**/api/counter/${o.id}`, (r) => r.abort('internetdisconnected'));
+  await page.getByTestId(`counter-confirm-${o.token}`).click();
+  await page.getByTestId('counter-yes').click();
+  await expect(page.getByTestId('counter-error')).toContainText('No internet');
+  expect((await (await request.get(`/api/orders/${o.id}`)).json()).status).toBe('awaiting_cash');
+  await page.unroute(`**/api/counter/${o.id}`);
+  await page.getByTestId('counter-yes').click();
+  await expect(page.getByTestId('counter-done')).toBeVisible();
+  expect((await (await request.get(`/api/orders/${o.id}`)).json()).status).toBe('new');
+  for (const to of ['cooking', 'ready', 'handed_over'])
+    await request.post(`/api/orders/${o.id}/status`, { data: { to }, headers: { 'x-staff-pin': '2468' } });
+});
+
 test('kiosk: a menu that did not load is asked for again while the kiosk stands at its start', async ({ page }) => {
   let asked = 0;
   await page.route('**/api/menu', (r) => (asked++ < 1 ? r.abort('internetdisconnected') : r.fallback()));

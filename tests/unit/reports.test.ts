@@ -81,6 +81,27 @@ describe('owner reports', () => {
     expect(s.split).toEqual({ upi: 491, card: 51, cash: 102 });
   });
 
+  it('splits card and cash takings by who confirmed them: the counter app, the owner app, or not recorded', () => {
+    const marked = [
+      order(day, '10:00', 'handed_over', 'cash', tea, { confirmedBy: 'counter' }),
+      order(day, '10:05', 'new', 'cash', dosa, { confirmedBy: 'counter' }),
+      order(day, '10:10', 'ready', 'card', tea, { confirmedBy: 'owner' }),
+      order(day, '10:15', 'cancelled', 'cash', tea, { confirmedBy: 'counter' }), // customer left: no money
+      order(day, '10:20', 'handed_over', 'card', tea, {
+        confirmedBy: 'counter',
+        refundedAt: '2026-11-13T05:00:00Z',
+        refundReason: 'Wrong order',
+        refundAmount: 51,
+      }), // refunded: not takings
+    ];
+    expect(summarize(marked, day, day).confirmed).toEqual({
+      counter: { cash: 51 + 491, card: 0, orders: 2 },
+      owner: { cash: 0, card: 51, orders: 1 },
+    });
+    // orders from before the counter app (nobody recorded) count in neither
+    expect(s.confirmed).toEqual({ counter: { cash: 0, card: 0, orders: 0 }, owner: { cash: 0, card: 0, orders: 0 } });
+  });
+
   it('dish amounts exclude extras, which have their own line', () => {
     expect(s.dishes[0]).toMatchObject({ itemId: 'masala-tea', qty: 3, amount: 147 });
     expect(s.dishes[1]).toMatchObject({ itemId: 'masala-dosa', qty: 2, amount: 418 });

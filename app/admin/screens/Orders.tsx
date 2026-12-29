@@ -3,7 +3,7 @@
 // recorded refund, and the bill to hand to a customer who asks later (QR or WhatsApp).
 import { useEffect, useState } from 'react';
 import { admin, api, ApiError, useTodayOrders } from '@/lib/client';
-import { billShare, counts, isPaid, istDay, type Order, type OrderEvent } from '@/lib/orders';
+import { billShare, CONFIRMER_NAME, counts, isPaid, istDay, type Order, type OrderEvent } from '@/lib/orders';
 import { packagingOf } from '@/lib/pricing';
 import { Chevron, PAY, STATUS, Top, inr, inr2, time, type Ctx, openPicker } from './shared';
 import { Grab } from './Grab';
@@ -116,7 +116,14 @@ export function Orders(p: Ctx & { refreshLive: () => void }) {
                     {o.lines.map((l) => `${l.qty} × ${l.name}`).join(', ')}
                     {o.refundReason ? ` · ${o.refundReason}` : ''}
                   </small>
-                  <small>{time(o.createdAt)}</small>
+                  <small>
+                    {time(o.createdAt)}
+                    {o.confirmedBy && (
+                      <span className={`i-by ${o.confirmedBy}`} data-testid={`ord-by-${o.token}`}>
+                        {CONFIRMER_NAME[o.confirmedBy]}
+                      </span>
+                    )}
+                  </small>
                 </span>
                 <span className="i-amt">
                   <b>{inr(o.total)}</b>
@@ -226,6 +233,12 @@ function OrderSheet(p: Ctx & { o: Order; close: () => void; changed: (o: Order) 
             </b>
             <br />
             {o.tokenDay === istDay() ? 'Today' : dayName(o.tokenDay)} {time(o.createdAt)} · {PAY[o.payMethod]}
+            {o.confirmedBy && (
+              <span data-testid="order-by">
+                {o.status === 'cancelled' ? ' · cancelled in the ' : ' · confirmed in the '}
+                {CONFIRMER_NAME[o.confirmedBy].toLowerCase()}
+              </span>
+            )}
             <br />
             <span className="state">{label}</span>
           </div>

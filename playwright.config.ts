@@ -54,6 +54,9 @@ export default defineConfig({
     // Thanking customers on WhatsApp: a server of its own, because it sells orders and makes a code,
     // which would move the Money tests' figures and the owner app's latest change while they measure.
     { name: 'thanks', testMatch: 'thanks.spec.ts', use: { baseURL: 'http://localhost:3113' } },
+    // The staff's counter app: a server of its own, so its cash and card orders never move the owner
+    // app's or the Money tests' figures.
+    { name: 'counter', testMatch: 'counter.spec.ts', use: { baseURL: 'http://localhost:3114' } },
     // SPARE mode, not what the shop runs: UPI through Easebuzz's payment page. A server with
     // PAYMENTS=easebuzz, talking to a stand-in Easebuzz. Kept green so the spare stays usable.
     { name: 'gateway', testMatch: 'gateway.spec.ts', use: { baseURL: 'http://localhost:3104' } },
@@ -159,6 +162,13 @@ export default defineConfig({
     {
       command: 'npx next start -p 3113',
       url: 'http://localhost:3113',
+      timeout: 60_000,
+      reuseExistingServer: false,
+      env: { ...safeEnv, TEST_MODE: '0', OWNER_PIN: '246810' },
+    },
+    {
+      command: 'npx next start -p 3114',
+      url: 'http://localhost:3114',
       timeout: 60_000,
       reuseExistingServer: false,
       env: { ...safeEnv, TEST_MODE: '0', OWNER_PIN: '246810' },

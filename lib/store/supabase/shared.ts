@@ -25,6 +25,7 @@ export interface Row {
   discount_code?: string | null;
   pay_gateway?: string | null;
   pay_ref?: string | null;
+  confirmed_by?: 'owner' | 'counter' | null;
   given?: number[] | null;
   created_at: string;
   updated_at: string;
@@ -107,6 +108,7 @@ export const toOrder = (r: Row): Order => ({
   discountCode: r.discount_code ?? null,
   payGateway: r.pay_gateway ?? null,
   payRef: r.pay_ref ?? null,
+  confirmedBy: r.confirmed_by ?? null,
   given: r.given ?? [],
   createdAt: r.created_at,
   updatedAt: r.updated_at,

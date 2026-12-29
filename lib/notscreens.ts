@@ -25,6 +25,11 @@ export const NOT_THE_SCREENS = [
   'lib/shelf-things.ts',
   'lib/shelf-words.ts',
   'lib/shelf-load.ts',
+  'app/counter/', // the staff's counter app on their own phone (docs/counter.md): no shop screen opens it
+  'app/api/counter/',
+  'lib/counter.ts',
+  'lib/client/counter.ts',
+  'public/counter.webmanifest',
   'docs/',
   'tests/',
   'prototype/',
