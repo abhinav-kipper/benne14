@@ -577,6 +577,11 @@
 .adm .ios .i-conf > div:not(.i-conf-h) + div {
   border-top: 1px solid var(--line);
 }
+.adm .ios .i-conf-n {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--i-ink2);
+}
 .adm .ios .i-conf span {
   color: var(--i-ink2);
 }

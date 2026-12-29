@@ -15,7 +15,7 @@ export const counterApi = {
     return v;
   },
   act: (pin: string, id: string, action: CounterAction, total: number) =>
-    call<{ done: CounterAction; token: string; waiting: CounterOrder[] }>(`/api/counter/${id}`, {
+    call<{ done: CounterAction; token: string; waiting: CounterOrder[] | null }>(`/api/counter/${id}`, {
       method: 'POST',
       headers: { ...staffHeaders(pin), 'content-type': 'application/json' },
       body: JSON.stringify({ action, total }),

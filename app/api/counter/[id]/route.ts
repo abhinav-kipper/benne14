@@ -31,7 +31,9 @@ async function confirm(req: Request, ctx: Ctx) {
       return json({ error: `Order ${order.token} is ₹${order.total}, not ₹${total}. Look again.` }, 409);
     const moved = await store.setStatus(id, action === 'paid' ? 'new' : 'cancelled', 'awaiting_cash', 'counter');
     after(() => pushToAll(store, counterDoneNote(moved, action)).catch(() => {}));
-    return json({ done: action, token: moved.token, waiting: waitingAtCounter(await store.listLive()) });
+    // the list as it is now, for the phone; if it cannot be read, the confirm still stands
+    const waiting = await store.listLive().then(waitingAtCounter, () => null);
+    return json({ done: action, token: moved.token, waiting });
   } catch (e) {
     return fail(e);
   }

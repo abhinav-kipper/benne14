@@ -101,7 +101,7 @@ export default function Counter() {
   const [pin, setPin] = useState<string | null>(null);
   const [ready, setReady] = useState(false); // storage read: until then, neither pad nor list
   const [list, setList] = useState<CounterOrder[] | null>(null);
-  const [offline, setOffline] = useState(false);
+  const [offline, setOffline] = useState<string | null>(null); // why the list cannot be fetched
   const [ask, setAsk] = useState<Ask | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -152,10 +152,11 @@ export default function Counter() {
       if (!pin) return;
       try {
         show(await counterApi.list(pin));
-        setOffline(false);
+        setOffline(null);
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) return signOut(); // the kitchen PIN was changed
-        setOffline(true);
+        // too many wrong PINs from this address: the server's own words say for how long
+        setOffline(e instanceof ApiError && e.status === 429 ? e.message : 'No connection. Trying again…');
         throw e;
       }
     },
@@ -176,7 +177,8 @@ export default function Counter() {
           : `Order ${r.token} cancelled. The customer left.`,
       );
       setAsk(null);
-      show(r.waiting);
+      if (r.waiting) show(r.waiting);
+      else void counterApi.list(pin).then(show, () => {});
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         setAsk(null);
@@ -191,7 +193,15 @@ export default function Counter() {
             ? 'Something went wrong. If the order is still on the list, try again.'
             : 'No internet. If the order is still on the list, try again.',
       );
-      if (pin) counterApi.list(pin).then(show, () => {});
+      // and once the list is in, a sheet for an order no longer on it closes (the message stays)
+      const gone = ask.o.id;
+      void counterApi.list(pin).then(
+        (now) => {
+          show(now);
+          if (!now.some((o) => o.id === gone)) setAsk(null);
+        },
+        () => {},
+      );
     } finally {
       setBusy(false);
     }
@@ -224,7 +234,12 @@ export default function Counter() {
         <main className="ctr-main">
           {offline && (
             <div className="ctr-note bad" data-testid="counter-offline">
-              No connection. Trying again…
+              {offline}
+            </div>
+          )}
+          {!ask && err && (
+            <div className="ctr-note bad" data-testid="counter-error">
+              {err}
             </div>
           )}
           {done && (
@@ -309,7 +324,14 @@ export default function Counter() {
 
       {ask && (
         <>
-          <div className="ctr-dim" onClick={() => !busy && setAsk(null)} />
+          <div
+            className="ctr-dim"
+            onClick={() => {
+              if (busy) return;
+              setAsk(null);
+              setErr(null);
+            }}
+          />
           <div className="ctr-sheet" role="dialog" aria-modal="true" data-testid="counter-sheet">
             <div className="ctr-grab" />
             <div className="ctr-tag">
@@ -340,7 +362,15 @@ export default function Counter() {
             >
               {busy ? 'Saving…' : ask.action === 'paid' ? counterAsk(ask.o).yes : `Yes, cancel order ${ask.o.token}`}
             </button>
-            <button className="ctr-no" data-testid="counter-no" onClick={() => setAsk(null)} disabled={busy}>
+            <button
+              className="ctr-no"
+              data-testid="counter-no"
+              onClick={() => {
+                setAsk(null);
+                setErr(null);
+              }}
+              disabled={busy}
+            >
               {ask.action === 'paid' ? 'Not yet' : 'No, keep it'}
             </button>
           </div>

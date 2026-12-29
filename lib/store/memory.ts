@@ -184,7 +184,11 @@ export class MemoryStore extends MemoryMoney {
     if (test) return test;
     const o = this.orders.get(id);
     if (!o) throw new StoreError('Order not found', 404);
-    if (o.status === to) return o;
+    if (o.status === to) {
+      // a repeated kitchen tap is harmless; a second confirm from the counter app is told it was done
+      if (by === 'counter') throw new StoreError(`Order ${o.token} is no longer waiting at the counter`, 409);
+      return o;
+    }
     if (from && o.status !== from) throw new StoreError(`Order ${o.token} was just changed on another screen`, 409);
     if (!canMove(o.status, to)) throw new StoreError(`Can't move ${o.token} from ${o.status} to ${to}`, 409);
     const now = new Date().toISOString();

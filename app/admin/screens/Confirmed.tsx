@@ -24,6 +24,7 @@ export function Confirmed({ s }: { s: Summary }) {
           <b>{inr(v)}</b>
         </div>
       ))}
+      <p className="i-conf-n">Orders confirmed before the counter app came in are in neither line.</p>
     </div>
   );
 }

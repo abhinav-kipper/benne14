@@ -192,6 +192,20 @@ export function storeContract(name: string, fresh: () => Promise<Store>) {
       await expect(s.setStatus(paid.id, 'cancelled')).rejects.toMatchObject({ status: 409 });
     });
 
+    it('a second counter-app confirm of an order already confirmed is refused, never a quiet success', async () => {
+      const o = await s.placeOrder(input('cash'));
+      await s.setStatus(o.id, 'new', 'awaiting_cash', 'counter'); // the first phone
+      await expect(s.setStatus(o.id, 'new', 'awaiting_cash', 'counter')).rejects.toMatchObject({ status: 409 });
+      const left = await s.placeOrder(input('card'));
+      await s.setStatus(left.id, 'cancelled', 'awaiting_cash', 'counter');
+      await expect(s.setStatus(left.id, 'cancelled', 'awaiting_cash', 'counter')).rejects.toMatchObject({
+        status: 409,
+      });
+      // the kitchen's own repeated tap stays harmless
+      await s.setStatus(o.id, 'cooking', 'new');
+      expect((await s.setStatus(o.id, 'cooking', 'new')).status).toBe('cooking');
+    });
+
     it('records who confirmed a card or cash payment, or cancelled it at the counter, once', async () => {
       const cash = await s.placeOrder(input('cash'));
       const paid = await s.setStatus(cash.id, 'new', 'awaiting_cash', 'counter');

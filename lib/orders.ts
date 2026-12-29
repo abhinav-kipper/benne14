@@ -39,8 +39,9 @@ export interface Order {
   // Set when a payment gateway (not staff) confirmed the payment: which one, and its reference.
   payGateway?: string | null;
   payRef?: string | null;
-  // Who confirmed a card or cash payment at the counter, or cancelled the order there: the staff's
-  // counter app or the owner app (migration 0032). Missing on UPI orders, older orders and kitchen moves.
+  // Who moved an unpaid order on: the staff's counter app (card and cash only) or the owner app (any
+  // payment, UPI included when the owner marks one paid) (migration 0032). Missing on orders Easebuzz
+  // confirmed, on orders from before it, and on kitchen moves.
   confirmedBy?: Confirmer | null;
   // The customer's phone number is deliberately not part of an order as screens see it: orders are
   // read by the TV and the phone bill. The dashboard's customer list reads it through the store.
