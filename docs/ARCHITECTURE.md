@@ -55,7 +55,8 @@ supabase/migrations/                SQL, run by hand in order; logged in schema_
 
 `pending_payment` (UPI QR showing) → `awaiting_cash` (customer says paid / card / cash at counter) →
 `new` → `cooking` → `ready` → `handed_over`; `cancelled` from the unpaid states. Allowed moves are the
-`NEXT` table in `lib/orders.ts`. Every staff move carries the status the tablet last saw, and the server
+`NEXT` table in `lib/orders.ts`. Card and cash orders leave `awaiting_cash` from the owner app or the
+staff's counter app (`docs/counter.md`), and the order records which (`confirmed_by`). Every staff move carries the status the tablet last saw, and the server
 refuses it (409) if the order moved on, so two tablets can't undo each other.
 
 ## Rules that keep it correct
