@@ -64,7 +64,7 @@ refuses it (409) if the order moved on, so two tablets can't undo each other.
 - **The server prices every order** from `mergeCatalog(store.getOverrides())`. The kiosk sends dish ids
   and choices only. A sold-out dish is refused.
 - **Checkout is idempotent** (one key per checkout): retries and double taps make one order.
-- **Screens poll** (kitchen and TV every 3 s while an order is open; every 5 s and 15 s when none is; sooner after a missed answer) through `usePoll`: paused while hidden, backing off
+- **Screens poll** (kitchen and TV every 3 s while an order is open; every 5 s and 15 s when none is) through `usePoll`: paused while hidden, backing off
   after failures, with a visible offline state. No Realtime.
 - **Unfinished orders stay live for 6 hours** regardless of date; history and reports are per IST day.
 - **Open screens reload themselves after a deploy** (`/api/version` vs the build they loaded); the kiosk

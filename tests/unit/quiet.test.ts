@@ -22,8 +22,11 @@ describe('how long the kitchen and the TV wait before asking again', () => {
   it('is the quiet pace when none is', () => {
     expect(paceOf(true, true, BUSY_MS, 15_000)).toBe(15_000);
   });
-  it('is a second and a half after a missed answer, busy or quiet, so a dropped connection clears as fast as ever', () => {
+  it('counts a missed answer from a second and a half, busy or quiet, so the retries are the ones it always had', () => {
     expect(paceOf(false, false, BUSY_MS, 15_000)).toBe(1500);
     expect(paceOf(true, false, BUSY_MS, 15_000)).toBe(1500);
+  });
+  it('is a second and a half while the TV is holding news back', () => {
+    expect(paceOf(false, true, BUSY_MS, 15_000, true)).toBe(1500);
   });
 });

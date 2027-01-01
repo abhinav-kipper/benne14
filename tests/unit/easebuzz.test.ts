@@ -222,7 +222,7 @@ describe('payments still open are re-checked by the screens that are always on',
     ] as const;
     const t0 = 1_000_000;
     expect(ordersToRecheck([...orders], t0)).toEqual(['a', 'd']);
-    expect(ordersToRecheck([...orders], t0 + 5_000)).toEqual([]); // the kitchen polls every 1.5 s: don't hammer the gateway
+    expect(ordersToRecheck([...orders], t0 + 5_000)).toEqual([]); // the screens ask every few seconds: don't hammer the gateway
     expect(ordersToRecheck([...orders], t0 + 15_000)).toEqual(['a', 'd']);
     vi.unstubAllEnvs();
     vi.stubEnv('EASEBUZZ_KEY', '');

@@ -13,7 +13,7 @@ import {
   useWatch,
 } from '@/lib/client';
 import { useBoardAwake } from './awake';
-import { useHeld } from './hold';
+import { newsWatch, useHeld } from './hold';
 import { useBoardSound } from './sound';
 
 const PROMOS = ['ghee-podi-thatte-idli', 'ghee-podi-benne-dosa', 'medu-vada'];
@@ -81,11 +81,12 @@ function heroLines(p: ReturnType<typeof parts>, max: number): SideLine[] {
 }
 
 export default function Board() {
-  const { orders: live, online } = useLiveOrders(BUSY_MS, QUIET_MS);
+  const [news] = useState(newsWatch);
+  const { orders: live, online } = useLiveOrders(BUSY_MS, QUIET_MS, 'wall', undefined, news);
   // what is announced, a few seconds behind the kitchen's taps (hold.ts); everything below draws this
   const orders = useHeld(live);
   // "reconnecting" is for customers to know the numbers may be stale. One missed answer is not that:
-  // on the shop's Wi-Fi it happens every few seconds and the next answer is a second behind. The
+  // on the shop's Wi-Fi it happens every few seconds and the next answer is a few seconds behind. The
   // sign shows once the TV has gone RECONNECT_AFTER_MS without an answer, and goes with the next one.
   const [stale, setStale] = useState(false);
   useEffect(() => {

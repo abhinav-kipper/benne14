@@ -24,7 +24,9 @@ before). With none open they ask every 5 s and 15 s, as before. What was checked
 - An order reaches the kitchen at most 1.5 s later than before. The first order of a quiet spell could
   already take up to 5 s.
 - The cook's own taps show at once; they never wait for the next check.
-- The TV holds "ready" back 7 s on purpose (`app/board/hold.ts`), so the change is lost in that.
+- The TV holds "ready" back 7 s on purpose (`app/board/hold.ts`), counted from when it first hears of
+  it, so the call comes at most 1.5 s later than before. During those 7 s the TV asks every 1.5 s:
+  otherwise a "Ready" tapped by mistake and undone after a few seconds could still be called out.
 - After a missed answer the screens retry at the old pace (`paceOf`). Without this the TV would show
   "reconnecting" after two missed answers, which the shop's Wi-Fi produces all day.
 - Payment is not affected: the kiosk asks about its own order, and late payments are re-checked at
@@ -36,7 +38,7 @@ Being told ("push") was looked at on 2027-01-01 and left for later.
 
 - **Held open through Vercel it costs more.** A connection keeps a server awake, and Vercel charges
   for its memory the whole time: 2 GB for 12 hours at $0.0167 a GB-hour is about $0.40 a day, against
-  $0.14 a day for all the asking.
+  $0.14 a day for every request the app gets, about $0.09 of it the order lists.
 - **Through Supabase Realtime it would be cheap**, sent as a bare "something changed" with no order in
   it, after which the screen asks. It would save about $1 a month more than the 3 s pace does.
 - Either way the asking stays as a safety net: the shop's Wi-Fi drops many times an hour, and a
