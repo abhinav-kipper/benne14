@@ -82,7 +82,7 @@ test('lunch rush: 150 orders in a burst, every one numbered once, while three sc
       await new Promise((r) => setTimeout(r, every));
     }
   };
-  // (asked far more often than the real 1.5 s, so the short burst is polled all the way through)
+  // (asked far more often than the real 3 s, so the short burst is polled all the way through)
   const screens = [
     poller('/api/orders', 150),
     poller('/api/orders?view=board', 150),

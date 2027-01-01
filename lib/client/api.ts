@@ -56,7 +56,7 @@ export function mayBeKiosk(): boolean {
 // the kitchen working while the shop's address is locked out for somebody's wrong PINs.
 const STAFF_KEY = 'benne14.staffKey';
 const STAFF_KEY_COOKIE = 'b14sk';
-let staffKey: string | null | undefined; // read once: the kitchen sends it every second and a half
+let staffKey: string | null | undefined; // read once: the kitchen sends it with every check for orders
 export function staffHeaders(pin: string): Record<string, string> {
   if (staffKey === undefined) {
     try {

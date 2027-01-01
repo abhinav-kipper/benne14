@@ -354,7 +354,7 @@ for (const [path, name, quietMax, quietMin] of [
   ['/board', 'TV', 2, 0],
   ['/kitchen', 'kitchen', 4, 1],
 ] as const)
-  test(`${name}: asks rarely while the shop is quiet, and at full speed from the first open order`, async ({
+  test(`${name}: asks rarely while the shop is quiet, and every three seconds from the first open order`, async ({
     page,
   }) => {
     let open = false;
@@ -376,7 +376,7 @@ for (const [path, name, quietMax, quietMin] of [
     await page.goto(path);
     await expect.poll(() => asked).toBeGreaterThan(0);
     // quiet: over nine seconds the TV asks once at most (every 15 s), the kitchen about twice (every 5 s);
-    // at the old pace it was six times in nine seconds
+    // at the open-order pace it would be three times
     await page.waitForTimeout(1000);
     asked = 0;
     await page.waitForTimeout(9000);
@@ -390,13 +390,14 @@ for (const [path, name, quietMax, quietMin] of [
     });
     await page.waitForTimeout(400);
     expect(asked).toBeLessThanOrEqual(1);
-    // an order opens: with the next answer the screen is back to every second and a half
+    // an order opens: with the next answer the screen is back to every three seconds
     open = true;
     await expect.poll(() => asked, { timeout: 20_000 }).toBeGreaterThan(0);
     await page.waitForTimeout(500);
     asked = 0;
-    await page.waitForTimeout(9000); // six at full speed; a quiet screen would manage two at most
+    await page.waitForTimeout(15_000); // five at most; a quiet screen would manage three
     expect(asked, times.join(' ')).toBeGreaterThanOrEqual(4);
+    expect(asked, times.join(' ')).toBeLessThanOrEqual(5);
     if (path === '/board') {
       // the Collected row is asked for when an order leaves, not every ten seconds
       const before = collected;

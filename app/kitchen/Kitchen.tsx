@@ -5,6 +5,7 @@ import { PinGate } from '@/components/PinGate';
 import {
   api,
   ApiError,
+  BUSY_MS,
   useAutoReload,
   useChallengeHeal,
   useAwake,
@@ -25,7 +26,7 @@ import { Tray } from './Tray';
 import { useKitchenMenu, useKitchenSound, useRailOverflow } from './hooks';
 
 const DOWN_AFTER_MS = 20_000;
-// With no order being paid for, cooked or waiting, the kitchen asks this often instead of every 1.5 s.
+// With no order being paid for, cooked or waiting, the kitchen asks this often instead of every 3 s.
 const QUIET_MS = 5000;
 const PIN_KEY = 'benne14.staffPin';
 const PIN_COOKIE = 'b14staff'; // the tablet's browser empties its storage: lib/client/keep.ts
@@ -57,7 +58,7 @@ export default function Kitchen() {
     setPin(null);
   }, []);
   // The kitchen's list needs its PIN; nothing is asked until the PIN is known.
-  const { orders, setOrders, online, refresh, noteLocalChange } = useLiveOrders(1500, QUIET_MS, pin, pinRefused);
+  const { orders, setOrders, online, refresh, noteLocalChange } = useLiveOrders(BUSY_MS, QUIET_MS, pin, pinRefused);
   // The tablet asks for its key (lib/client/api.ts staffHeaders) when it loads, and once a minute
   // until it has one: the key is what keeps this screen working if someone's wrong PINs get the
   // shop's address locked.
