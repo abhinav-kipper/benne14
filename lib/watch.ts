@@ -115,7 +115,7 @@ export async function watch(store: Store): Promise<{ fresh: number; gone: number
 }
 
 // Called from requests the shop's screens make anyway (the kitchen and TV ask for orders every
-// couple of seconds): run the check at most once a minute per server, after the reply has gone out.
+// few seconds): run the check at most once a minute per server, after the reply has gone out.
 const EVERY_MS = 60_000;
 let last = 0;
 export function watchIsDue(now = Date.now()): boolean {

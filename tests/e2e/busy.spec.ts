@@ -352,9 +352,9 @@ test('kiosk waits for the start screen before reloading for a new version', asyn
 // ---- Lighter checking: a quiet shop is asked about less often ----
 for (const [path, name, quietMax, quietMin] of [
   ['/board', 'TV', 2, 0],
-  ['/kitchen', 'kitchen', 4, 1],
+  ['/kitchen', 'kitchen', 2, 1],
 ] as const)
-  test(`${name}: asks rarely while the shop is quiet, and at full speed from the first open order`, async ({
+  test(`${name}: asks rarely while the shop is quiet, and every three seconds from the first open order`, async ({
     page,
   }) => {
     let open = false;
@@ -376,7 +376,7 @@ for (const [path, name, quietMax, quietMin] of [
     await page.goto(path);
     await expect.poll(() => asked).toBeGreaterThan(0);
     // quiet: over nine seconds the TV asks once at most (every 15 s), the kitchen about twice (every 5 s);
-    // at the old pace it was six times in nine seconds
+    // at the open-order pace it would be three times
     await page.waitForTimeout(1000);
     asked = 0;
     await page.waitForTimeout(9000);
@@ -390,13 +390,14 @@ for (const [path, name, quietMax, quietMin] of [
     });
     await page.waitForTimeout(400);
     expect(asked).toBeLessThanOrEqual(1);
-    // an order opens: with the next answer the screen is back to every second and a half
+    // an order opens: with the next answer the screen is back to every three seconds
     open = true;
     await expect.poll(() => asked, { timeout: 20_000 }).toBeGreaterThan(0);
     await page.waitForTimeout(500);
     asked = 0;
-    await page.waitForTimeout(9000); // six at full speed; a quiet screen would manage two at most
+    await page.waitForTimeout(15_000); // five at most; a quiet screen would manage three
     expect(asked, times.join(' ')).toBeGreaterThanOrEqual(4);
+    expect(asked, times.join(' ')).toBeLessThanOrEqual(5);
     if (path === '/board') {
       // the Collected row is asked for when an order leaves, not every ten seconds
       const before = collected;
@@ -404,6 +405,31 @@ for (const [path, name, quietMax, quietMin] of [
       await expect.poll(() => collected, { timeout: 5000 }).toBeGreaterThan(before);
     }
   });
+
+test('TV: an order made ready is checked on again quickly until it is called, in case the tap is undone', async ({
+  page,
+}) => {
+  let status = 'cooking';
+  let asked = 0;
+  const line = { itemId: 'medu-vada', name: 'Medu Vada', qty: 1, choices: [], notes: [] };
+  await page.route('**/api/orders?view=board', async (route) => {
+    asked++;
+    await route.fulfill({
+      json: [{ id: 'w1', token: '902', status, lines: [line], given: [0], readyAt: new Date().toISOString() }],
+    });
+  });
+  await page.goto('/board');
+  await expect(page.getByTestId('board-prep-902')).toBeVisible();
+  status = 'ready';
+  asked = 0;
+  await expect.poll(() => asked, { timeout: 6000, intervals: [50] }).toBe(1); // the TV has heard it is ready
+  await page.waitForTimeout(5500);
+  expect(asked).toBeGreaterThanOrEqual(4); // three more; at the three-second pace it would be one
+  status = 'cooking'; // undone within the seven seconds
+  await page.waitForTimeout(4000);
+  await expect(page.getByTestId('board-hero')).toHaveCount(0);
+  await expect(page.getByTestId('board-prep-902')).toBeVisible();
+});
 
 // ---- The host's "verify your browser" check ----
 // What the host sends in place of the shop's answer while it is challenging an address.

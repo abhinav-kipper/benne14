@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hold, HOLD_MS, type Held } from '@/app/board/hold';
+import { hold, HOLD_MS, newsWatch, type Held } from '@/app/board/hold';
 import type { Order } from '@/lib/orders';
 
 const o = (given: number[], status: Order['status'] = 'cooking', id = 'a') =>
@@ -72,5 +72,26 @@ describe('the TV waits before it says there is more to collect', () => {
     expect(shown(m)).toBe('cooking:2,0');
     expect(shown(m, 'b')).toBe('new:0,0');
     expect(hold(m, [], 99_000).size).toBe(0); // orders that left the list are forgotten
+  });
+});
+
+// While something is held back the TV asks at the old, faster pace: a "Ready" tapped by mistake and
+// undone must be seen as undone before the wait is over, or the customer is called for nothing.
+describe('the TV asks more often while it holds news back', () => {
+  const o = (status: string) => [{ id: 'a', status, lines: [], given: [] }] as unknown as Order[];
+  it('from the answer with the news until the wait is over', () => {
+    const news = newsWatch();
+    expect(news(o('ready'), 0)).toBe(false); // the first answer: already waiting when the TV started
+    expect(news(o('cooking'), 1000)).toBe(false);
+    expect(news(o('ready'), 2000)).toBe(true);
+    expect(news(o('ready'), 2000 + HOLD_MS - 1)).toBe(true);
+    expect(news(o('ready'), 2000 + HOLD_MS)).toBe(false);
+  });
+  it('not for an order that only starts cooking or is handed over', () => {
+    const news = newsWatch();
+    news([], 0);
+    expect(news(o('new'), 1000)).toBe(false);
+    expect(news(o('cooking'), 2000)).toBe(false);
+    expect(news(o('handed_over'), 3000)).toBe(false);
   });
 });

@@ -133,7 +133,18 @@ export function usePoll(fn: () => Promise<boolean | void>, ms: number | (() => n
 export const isQuiet = (orders: Pick<Order, 'status'>[]) =>
   orders.every((o) => o.status === 'handed_over' || o.status === 'cancelled');
 
-// Live orders for the kitchen, TV and dashboard. Polling (1.5 s) instead of Supabase Realtime: simple,
+// How often the kitchen and the TV ask while an order is open. It was every 1.5 s until 2027-01-01:
+// the requests are most of what the app costs to run, and an order still shows at most a second and a half later.
+// (A tap on the kitchen's own screen never waits for this: it shows at once.)
+export const BUSY_MS = 3000;
+// The old pace is kept for two moments. After a missed answer the waits are counted up from it
+// (usePoll: 3 s, then 4 s), as they always were: counted from BUSY_MS, two missed answers would put
+// "reconnecting" on the TV. And while the TV holds back an order just made ready (app/board/hold.ts).
+const FAST_MS = 1500;
+export const paceOf = (quiet: boolean, up: boolean, busyMs: number, quietMs: number, news = false) =>
+  !up || news ? FAST_MS : quiet ? quietMs : busyMs;
+
+// Live orders for the kitchen, TV and dashboard. Polling instead of Supabase Realtime: simple,
 // and fast enough for a few devices; `online` turns false after a failed fetch so screens can show it.
 // With `quietMs`, a screen asks only that often while the shop is quiet (isQuiet), and goes back to
 // `intervalMs` with the first answer that has an open order in it: an order appears on the pay
@@ -142,17 +153,19 @@ export const isQuiet = (orders: Pick<Order, 'status'>[]) =>
 // (the kitchen's, the owner's). With no PIN yet (null) nothing is asked. `onDenied` is called when
 // the server refuses the PIN (it was changed): the screen forgets it and asks again.
 export function useLiveOrders(
-  intervalMs = 1500,
+  intervalMs = BUSY_MS,
   quietMs = intervalMs,
   who: 'wall' | string | null = 'wall',
   onDenied?: () => void,
+  hasNews?: (orders: Order[]) => boolean, // told each answer: true while it must be checked again soon
 ) {
   const denied = useRef(onDenied);
   denied.current = onDenied;
   const [orders, setOrders] = useState<Order[] | null>(null);
   const quiet = useRef(false);
   quiet.current = !!orders && isQuiet(orders);
-  const up = useRef(true); // after a missed answer it asks at full speed again, so signs clear as fast as ever
+  const up = useRef(true); // did the last answer come? After a missed one the waits are the shorter ones (paceOf)
+  const news = useRef(false);
   const [online, setOnline] = useState(true);
   const localAt = useRef(0);
   const refresh = usePoll(
@@ -165,6 +178,7 @@ export function useLiveOrders(
         if (started >= localAt.current) setOrders(data);
         // read by the very next wait, before React has drawn again
         quiet.current = isQuiet(data);
+        news.current = hasNews?.(data) ?? false;
         up.current = true;
         setOnline(true);
       } catch (e) {
@@ -178,7 +192,7 @@ export function useLiveOrders(
         return false;
       }
     },
-    quietMs === intervalMs ? intervalMs : () => (quiet.current && up.current ? quietMs : intervalMs),
+    quietMs === intervalMs ? intervalMs : () => paceOf(quiet.current, up.current, intervalMs, quietMs, news.current),
     who !== null,
   );
   const noteLocalChange = useCallback(() => {

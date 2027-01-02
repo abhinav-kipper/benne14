@@ -3,9 +3,17 @@ import { useEffect, useState } from 'react';
 import { useMenu } from '@/components/Catalog';
 import { itemById, photoFor, type MenuItem } from '@/lib/menu';
 import { isPartReady, minutesSince, partLabel, parts, readySince } from '@/lib/orders';
-import { useAutoReload, useCollected, useHoldToReload, useLiveOrders, useNightlyReload, useWatch } from '@/lib/client';
+import {
+  BUSY_MS,
+  useAutoReload,
+  useCollected,
+  useHoldToReload,
+  useLiveOrders,
+  useNightlyReload,
+  useWatch,
+} from '@/lib/client';
 import { useBoardAwake } from './awake';
-import { useHeld } from './hold';
+import { newsWatch, useHeld } from './hold';
 import { useBoardSound } from './sound';
 
 const PROMOS = ['ghee-podi-thatte-idli', 'ghee-podi-benne-dosa', 'medu-vada'];
@@ -15,7 +23,7 @@ const DONE_MAX = 5; // collected numbers that fit under it
 // Without an answer for this long, the TV says "reconnecting". Two missed answers in a row, with the
 // waits between tries, are about seven seconds: those pass unseen.
 const RECONNECT_AFTER_MS = 8000;
-// With no order being paid for, cooked or waiting, the TV asks this often instead of every 1.5 s.
+// With no order being paid for, cooked or waiting, the TV asks this often instead of every 3 s.
 const QUIET_MS = 15_000;
 const MINI_MAX = 24; // ready orders shown besides the big one; past that the last tile says "+N"
 
@@ -73,11 +81,12 @@ function heroLines(p: ReturnType<typeof parts>, max: number): SideLine[] {
 }
 
 export default function Board() {
-  const { orders: live, online } = useLiveOrders(1500, QUIET_MS);
+  const [news] = useState(newsWatch);
+  const { orders: live, online } = useLiveOrders(BUSY_MS, QUIET_MS, 'wall', undefined, news);
   // what is announced, a few seconds behind the kitchen's taps (hold.ts); everything below draws this
   const orders = useHeld(live);
   // "reconnecting" is for customers to know the numbers may be stale. One missed answer is not that:
-  // on the shop's Wi-Fi it happens every few seconds and the next answer is a second behind. The
+  // on the shop's Wi-Fi it happens every few seconds and the next answer is a few seconds behind. The
   // sign shows once the TV has gone RECONNECT_AFTER_MS without an answer, and goes with the next one.
   const [stale, setStale] = useState(false);
   useEffect(() => {

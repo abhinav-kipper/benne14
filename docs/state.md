@@ -13,7 +13,7 @@ open from the launch plan: `docs/go-live.md` and `docs/audit.md` section A.
 
 ## Up next
 
-**The counter app, built 2026-12-28 on `claude/eager-pasteur-rsr8la`, NOT released** (`docs/counter.md`): staff confirm card and cash at `/counter` with the kitchen PIN; the owner is told and each order is marked "Counter app" or "Owner app" (Orders, the order's history, Reports → How people paid). Needs migration `0032_confirmed_by` (works without it, records nobody). It reloads the shop's screens (the order model and store change): release before noon or after closing, on the owner's word.
+**Slower checks, built 2027-01-01 on `claude/eager-pasteur-rsr8la`, NOT released:** the kitchen and TV ask for orders every 3 s instead of 1.5 s while one is open. It reloads the shop's screens: release before noon or after closing, on the owner's word. Why, and what was weighed: `docs/hosting-cost.md`.
 
 **Where the session of 2026-11-30 stopped (pick up here):**
 
@@ -214,3 +214,4 @@ open from the launch plan: `docs/go-live.md` and `docs/audit.md` section A.
 - 2026-10-25 — Light theme for all prototype screens; build plan + CLAUDE.md.
 - 2026-10 — Design prototype (kiosk, kitchen, TV board) and Hindi-voiced walkthrough video.
 - 2026-12-13 — The Store and the Fridge (owner approved the mockup, `prototype/store.html`): owner app → Today → Store. The store's five shelves and the fridge's three, drawn as they look; tap a thing to drag its count (its card shows the last five entries with the date and who, and a wrong one swipes away with Undo), Bought, Threw some away, add, change or move a thing by holding it, To buy (with Send on WhatsApp) and the weekly count. The fridge keeps one tub per batch with the night's tape colour; tap a tub to set what is left, Refill or Empty it; To make and the night check. Setup fills each shelf card by card. Released 2026-12-14 (PR 126, before shop hours: it reloads the kiosk, kitchen and TV once); it needs migration 0031 before anything saves. The 11:30 am reminder and the night warning are release 2. `docs/store.md`.
+- 2026-12-29 — The staff's counter app, released at 6:01 am (PR 132, `docs/counter.md`): staff confirm card and cash at `/counter` with the kitchen PIN; the owner's phone is told each time and the order is marked "Counter app" or "Owner app" (Orders, the order's history, Reports). Migration `0032_confirmed_by` is run.

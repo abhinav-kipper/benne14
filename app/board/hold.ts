@@ -7,7 +7,7 @@
 // given one after another within the wait arrive on the TV together, as one piece of news.
 import { useEffect, useRef, useState } from 'react';
 import type { Order } from '@/lib/orders';
-import { collectable } from './sound';
+import { collectable, rose } from './sound';
 
 export const HOLD_MS = 7000;
 
@@ -36,6 +36,19 @@ export function hold(before: Map<string, Held> | null, orders: Order[], now: num
     out.set(o.id, now - since >= HOLD_MS ? { shown: o } : { shown: base, next: o, since });
   }
   return out;
+}
+
+// Is the TV holding news back? Given each answer as it comes. Meanwhile the TV asks at a faster pace
+// (lib/client/poll.ts paceOf), so a tap undone in the wait is seen as undone before the wait is over.
+export function newsWatch() {
+  let before: Map<string, number> | null = null;
+  let until = 0;
+  return (orders: Order[], now = Date.now()) => {
+    const count = collectable(orders);
+    if (before && rose(before, count)) until = now + HOLD_MS;
+    before = count;
+    return now < until;
+  };
 }
 
 export function useHeld(orders: Order[] | null): Order[] | null {
